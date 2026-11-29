@@ -798,6 +798,34 @@ test('live teacher availability, student booking, messaging, meeting link and ca
     await expect(studentActivity.getByText('Grade 10 / 10', { exact: true })).toBeVisible();
     await republishActivity.click();
     await expect(page.getByRole('button', { name: 'Run again', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Math K–10' }).click();
+    await expect(page.getByRole('heading', { name: 'Count and Match' })).toBeVisible();
+    await page.getByLabel('Grade', { exact: true }).selectOption('5');
+    await expect(page.getByRole('heading', { name: 'Decimal Number Line' })).toBeVisible();
+    await expect(duration).toHaveValue('4');
+    await page.getByRole('button', { name: 'Preview activity' }).click();
+    await expect(page.getByRole('img', { name: /A number line marked/ })).toBeVisible();
+    const grade = page.getByLabel('Grade', { exact: true });
+    const mathActivity = page.getByLabel('Math activity', { exact: true });
+    for (let gradeNumber = 0; gradeNumber <= 10; gradeNumber++) {
+      await grade.selectOption(String(gradeNumber));
+      await expect(mathActivity.locator('option')).toHaveCount(5);
+    }
+    await mathActivity.selectOption('math-trig-ratios');
+    await expect(page.getByRole('heading', { name: 'Choose the Trig Ratio' })).toBeVisible();
+    await page.getByRole('button', { name: 'Preview activity' }).click();
+    await expect(page.getByRole('img', { name: /Triangle A highlights/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Customize a copy' }).click();
+    await page.getByLabel('Course for template copy').selectOption(String(liveCourse.id));
+    await expect(page.getByRole('link', { name: 'Open activity editor (new tab)' })).toHaveAttribute('href', /mathTemplate=math-trig-ratios/);
+    await page.getByRole('button', { name: 'Launch for class', exact: true }).click();
+    await expect(studentActivity.getByRole('img', { name: /Triangle A highlights/ })).toBeVisible();
+    for (const [ratio, triangle] of [['sin θ', 'Triangle A'], ['cos θ', 'Triangle B'], ['tan θ', 'Triangle C']]) {
+      await studentActivity.getByRole('button', { name: ratio, exact: true }).click();
+      await studentActivity.getByRole('button', { name: 'Place in ' + triangle }).click();
+    }
+    await studentActivity.getByRole('button', { name: 'Finish activity' }).click();
+    await expect(page.getByText(/Correct.*3 of 3 correct/)).toBeVisible();
     await student.getByRole('button', { name: 'Back to whiteboard' }).click();
     await page.getByRole('button', { name: 'Back to whiteboard' }).click();
     await expect(student.getByRole('link', { name: 'Open video call' })).toHaveAttribute('href', 'https://meet.example.com/sikai-e2e');

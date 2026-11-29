@@ -36,11 +36,22 @@ public class AssignmentActivityController {
     private final Db db;
     private final CatalogService catalog;
     private final ObjectMapper json;
+    private final MathActivityLibrary math;
 
-    public AssignmentActivityController(Db db, CatalogService catalog, ObjectMapper json) {
+    public AssignmentActivityController(Db db, CatalogService catalog, ObjectMapper json, MathActivityLibrary math) {
         this.db = db;
         this.catalog = catalog;
         this.json = json;
+        this.math = math;
+    }
+
+    @GetMapping("/activities/templates/{id}")
+    public Object template(@PathVariable long courseId, @PathVariable String id,
+                           @AuthenticationPrincipal AuthService.User user) {
+        catalog.owner(courseId, user);
+        var template = math.get(id);
+        return Map.of("title", template.title(), "instructions", template.instructions(), "activity", template.activity(),
+            "image", java.util.Objects.toString(template.image(), ""));
     }
 
     @PostMapping("/activities")
@@ -122,6 +133,7 @@ public class AssignmentActivityController {
         var result = new HashMap<String,Object>(Map.of("title", record.get("title"), "instructions", record.get("instructions"),
             "mode", definition.mode(), "targets", definition.targets(), "cards", cards, "graded", record.get("max_points") != null));
         if (definition.imageAlt() != null) result.put("imageAlt", definition.imageAlt());
+        if (record.get("grade") instanceof Number grade) result.put("grade", grade);
         if (record.get("activity_image") != null) result.put("image", record.get("activity_image"));
         if (Boolean.FALSE.equals(record.get("activity_published"))) result.put("unpublished", true);
         return result;

@@ -195,6 +195,22 @@ export class AssignmentActivityComponent {
         this.lessons.set(result.lessons.map(lesson => ({ id: lesson.id, label: lesson.title })));
         const lesson = Number(this.query.get('lesson'));
         if (this.lessons().some(item => item.id === lesson)) this.lessonId = lesson;
+        const templateId = this.query.get('mathTemplate');
+        if (templateId) {
+          const template = await this.api.request<{
+            title: string; instructions: string; image: string;
+            activity: { mode: Activity['mode']; targets: ActivityTarget[]; cards: AnswerCard[]; imageAlt?: string };
+          }>('GET', this.path + '/activities/templates/' + encodeURIComponent(templateId));
+          this.title = template.title;
+          this.instructions = template.instructions;
+          this.mode = template.activity.mode;
+          this.targets = template.activity.targets;
+          this.cards = template.activity.cards;
+          this.imageAlt = template.activity.imageAlt ?? '';
+          this.picture.set(template.image);
+          this.nextTarget = Math.max(...this.targets.map(target => target.id)) + 1;
+          this.nextCard = Math.max(...this.cards.map(card => card.id)) + 1;
+        }
       } else {
         const submission = this.submissionId ? '/submissions/' + encodeURIComponent(this.submissionId) : '';
         this.published.set(await this.api.request<PublishedActivity>('GET', this.path + '/' + this.assignmentId + submission + '/activity'));

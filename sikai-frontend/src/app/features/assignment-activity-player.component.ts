@@ -11,6 +11,7 @@ export interface Activity {
   graded?: boolean;
   image?: string;
   imageAlt?: string;
+  grade?: number;
   unpublished?: boolean;
 }
 export interface Placement { cardId: number; targetId: number; }
@@ -20,23 +21,28 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
   selector: 'app-assignment-activity-player',
   standalone: true,
   imports: [NgTemplateOutlet],
+  host: { '[class.primary-math]': 'primaryMath()', '[class.kindergarten-math]': 'activity().grade === 0' },
   template: `
     @if (!readonlyMode() && !closed() && !finished()) { <p>Drag a card, or select a card and then select a target.</p> }
     @if (loading()) { <p role="status">Loading saved placements…</p> }
     @if (alreadySubmitted() && !finished()) { <p>Your earlier graded submission is saved. You can still finish this round.</p> }
     <div class="panel bank" (dragover)="$event.preventDefault()" (drop)="drop($event, 0)">
-      <div class="heading"><h2>Card bank</h2>
+      <div class="heading"><h2>{{ activity().grade === 0 ? 'Pick a card' : 'Card bank' }}</h2>
         @if (!locked()) { <button type="button" [disabled]="selected() == null" (click)="place(0)">Return selected card</button> }
       </div>
       <div class="cards">
         @for (card of bank(); track card.id) {
-          <button type="button" class="card" [disabled]="locked()" [draggable]="!locked()" [attr.aria-pressed]="selected() === card.id"
-                  (dragstart)="beginDrag($event, card.id)" (click)="select(card.id)">{{ card.label }}</button>
+          <button type="button" class="card" [class.shape-text]="isShapeText(card.label)" [disabled]="locked()" [draggable]="!locked()" [attr.aria-pressed]="selected() === card.id"
+                  [attr.aria-label]="isShapeText(card.label) ? shapeNames[card.label] ?? card.label : null"
+                  (dragstart)="beginDrag($event, card.id)" (click)="select(card.id)">
+            <ng-container *ngTemplateOutlet="visualLabel; context: {$implicit: card.label}" />
+          </button>
         } @empty { <span>All cards placed.</span> }
       </div>
     </div>
     @if (activity().mode === 'label') {
-      <figure class="picture-targets">
+      <figure class="picture-targets" [attr.tabindex]="primaryMath() ? 0 : null"
+        [attr.aria-label]="primaryMath() ? 'Activity picture. Scroll horizontally if needed.' : null">
         <div class="picture">
           <img [src]="activity().image" [alt]="activity().imageAlt || ''" />
           @for (target of activity().targets; track target.id; let index = $index) {
@@ -57,18 +63,42 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
       </div>
     }
     <ng-template #targetControls let-target="target" let-pin="pin">
-          <button type="button" class="target-label" [attr.aria-label]="'Place in ' + target.label"
-                  [title]="target.label" [disabled]="locked() || selected() == null" (click)="place(target.id)">{{ pin ?? target.label }}</button>
+          @let shape = pin == null ? shapeNames[target.label] : undefined;
+          <button type="button" class="target-label" [class.shape-text]="pin == null && isShapeText(target.label)"
+                  [class.shape-target]="!!shape" [class.pattern-target]="pin == null && !shape && isShapeText(target.label)"
+                  [attr.aria-label]="'Place in ' + (shape ?? target.label)"
+                  [title]="shape ?? target.label" [disabled]="locked() || selected() == null" (click)="place(target.id)">
+            @if (shape) {
+              <span [class]="'shape-graphic ' + shape" aria-hidden="true"></span>
+            } @else if (pin != null) { {{ pin }} }
+            @else { <ng-container *ngTemplateOutlet="visualLabel; context: {$implicit: target.label}" /> }
+          </button>
           <div class="cards">
             @for (card of cardsAt(target.id); track card.id) {
-              <button type="button" class="card" [disabled]="locked()" [draggable]="!locked()"
+              <button type="button" class="card" [class.shape-text]="isShapeText(card.label)" [disabled]="locked()" [draggable]="!locked()"
                       [class.incorrect]="incorrect().includes(card.id) || reviewIncorrect().includes(card.id)"
                       [attr.aria-label]="reviewIncorrect().includes(card.id) ? card.label + ', incorrect placement'
-                        : incorrect().includes(card.id) ? card.label + ', try another target' : null"
+                        : incorrect().includes(card.id) ? card.label + ', try another target'
+                        : isShapeText(card.label) ? shapeNames[card.label] ?? card.label : null"
                       [attr.aria-pressed]="selected() === card.id"
-                      (dragstart)="beginDrag($event, card.id)" (click)="select(card.id)">{{ card.label }}</button>
+                      (dragstart)="beginDrag($event, card.id)" (click)="select(card.id)">
+                <ng-container *ngTemplateOutlet="visualLabel; context: {$implicit: card.label}" />
+              </button>
             } @empty { @if (pin == null) { <span>Drop a card here</span> } }
           </div>
+    </ng-template>
+    <ng-template #visualLabel let-label>
+      @if (isShapeText(label)) {
+        <span class="shape-sequence" aria-hidden="true">
+          @for (token of shapeTokens(label); track $index) {
+            @if (shapeNames[token]; as shape) {
+              <span [class]="'shape-graphic ' + shape"></span>
+            } @else if (token === '___') {
+              <span class="shape-blank"></span>
+            } @else { <span class="shape-operator">{{ token }}</span> }
+          }
+        </span>
+      } @else { {{ label }} }
     </ng-template>
     <div class="heading"><p role="status">{{ announcement() }}</p>
       @if (!locked()) {
@@ -89,6 +119,7 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
     }
   `,
   styles: [`
+    :host { display: block; min-width: 0; }
     .bank, .target { padding: 12px; }
     .heading, .cards { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .heading { justify-content: space-between; margin: 6px 0; }
@@ -112,11 +143,107 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
     .card.incorrect { border-color: #a14b16; background: #fff1df; }
     .card:disabled { opacity: 1; cursor: default; }
     span { font-size: .85rem; color: #465861; }
+    .shape-text { font-size: 1.45rem; line-height: 1.45; }
+    :host(.primary-math) .shape-text { font-size: clamp(1.75rem, 4vw, 2.25rem); }
+    :host(.primary-math) .card, :host(.primary-math) .target-label { min-height: 48px; }
+    :host(.primary-math) .card:not(.shape-text), :host(.primary-math) .target-label:not(.shape-text) { font-size: 1.1rem; }
+    :host(.primary-math) .picture-targets { overflow-x: auto; padding: 6px 6px 36px; }
+    :host(.primary-math) .picture { min-width: 520px; }
+    :host(.primary-math) .picture-pin .target-label { width: 46px; height: 46px; min-height: 46px; }
+    :host(.primary-math) .picture-pin .card { min-height: 34px; }
+    .target-label.shape-target {
+      display: grid;
+      place-items: center;
+      min-height: 112px;
+      padding: 16px 8px;
+    }
+    .shape-graphic { display: block; width: 64px; height: 64px; background: #154c4a; }
+    .shape-graphic.circle { border-radius: 50%; }
+    .shape-graphic.triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .shape-graphic.rectangle { width: 88px; height: 54px; border: 5px solid #154c4a; background: transparent; }
+    .shape-graphic.star { clip-path: polygon(50% 0%, 63% 34%, 100% 38%, 72% 62%, 79% 100%, 50% 80%, 21% 100%, 28% 62%, 0% 38%, 37% 34%); }
+    .shape-sequence { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 7px; }
+    .shape-sequence .shape-graphic { width: 26px; height: 26px; }
+    .shape-sequence .rectangle { width: 34px; height: 23px; border-width: 3px; }
+    .shape-blank { width: 28px; height: 25px; border-bottom: 3px solid #154c4a; }
+    .shape-operator { font-size: 1.5rem; font-weight: 700; }
+    .card.shape-text { min-width: 54px; min-height: 54px; }
+    .target-label.pattern-target { min-height: 72px; }
+    :host(.kindergarten-math) .card:not(.shape-text),
+    :host(.kindergarten-math) .target-label:not(.shape-text) { font-size: 1.3rem; }
+    :host(.kindergarten-math) .bank .card { min-height: 56px; padding-inline: 14px; }
+    :host(.kindergarten-math) .targets { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+    :host(.kindergarten-math) .targets .target-label { min-height: 68px; text-align: center; }
+    :host(.kindergarten-math) .targets .shape-target { min-height: 112px; }
+    :host(.kindergarten-math) .shape-text { font-size: 2rem; line-height: 1.45; }
+    :host(.kindergarten-math) .picture { min-width: 640px; }
+    :host(.kindergarten-math) .picture-pin .target-label { width: 52px; height: 52px; min-height: 52px; }
+    :host(.kindergarten-math) .bank {
+      background: #fff8e4;
+      border: 2px solid #f0cf7a;
+      border-radius: 16px;
+    }
+    :host(.kindergarten-math) .bank h2 { color: #53330e; }
+    :host(.kindergarten-math) .target:not(.picture-pin) {
+      background: #fff;
+      border: 2px dashed #a3c0d7;
+      border-radius: 16px;
+    }
+    :host(.kindergarten-math) .targets .target-label {
+      background: #eaf5ff;
+      border-color: #a3c0d7;
+      border-radius: 11px;
+      color: #183b58;
+    }
+    :host(.kindergarten-math) .card {
+      border: 2px solid #bfacd3;
+      border-radius: 11px;
+      background: #fbf5ff;
+      color: #31204a;
+    }
+    :host(.kindergarten-math) .card[aria-pressed=true] {
+      background: #e0edff;
+      border-color: #2854a0;
+    }
+    :host(.kindergarten-math) .card.incorrect {
+      background: #fff1df;
+      border-color: #a14b16;
+    }
+    :host(.kindergarten-math) .shape-graphic.circle { background: #1274a8; }
+    :host(.kindergarten-math) .shape-graphic.triangle { background: #d75516; }
+    :host(.kindergarten-math) .shape-graphic.square { background: #7744a7; }
+    :host(.kindergarten-math) .shape-graphic.rectangle { border-color: #208065; }
+    :host(.kindergarten-math) .shape-graphic.star { background: #b36c08; }
+    :host(.kindergarten-math) .shape-blank {
+      min-height: 32px;
+      width: 34px;
+      border: 2px dashed #5c819d;
+      border-radius: 8px;
+      background: white;
+    }
+    :host(.kindergarten-math) .picture-targets {
+      background: #f1f8ff;
+      border: 2px solid #b5ccdf;
+      border-radius: 16px;
+    }
   `],
 })
 export class AssignmentActivityPlayerComponent implements OnDestroy {
   private readonly api = inject(ApiService);
   readonly activity = input.required<Activity>();
+  readonly shapeNames: Partial<Record<string, string>> = {
+    '●': 'circle', '▲': 'triangle', '■': 'square', '▭': 'rectangle', '★': 'star',
+  };
+  readonly primaryMath = computed(() => {
+    const grade = this.activity().grade;
+    return grade !== undefined && grade >= 0 && grade <= 5;
+  });
+
+  isShapeText(text: string): boolean {
+    return /^[●▲■▭★+_\s]+$/.test(text) && /[●▲■▭★]/.test(text);
+  }
+
+  shapeTokens(text: string): string[] { return text.trim().split(/\s+/); }
   readonly resource = input('');
   readonly closed = input(false);
   readonly readonlyMode = input(false);

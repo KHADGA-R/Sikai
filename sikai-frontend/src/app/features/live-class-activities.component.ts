@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
 import { Activity, AssignmentActivityPlayerComponent, Placement } from './assignment-activity-player.component';
@@ -27,17 +28,66 @@ interface Run {
   grade?: { score: number; maxPoints: number; feedback: string };
 }
 interface LibraryItem { id: string; title: string; courseTitle: string; published: boolean; }
+interface MathTemplate { id: string; title: string; grade: number; instructions: string; minutes: number; }
 
 @Component({
   selector: 'app-live-class-activities',
   standalone: true,
-  imports: [AssignmentActivityPlayerComponent, ThemeIconComponent],
+  imports: [AssignmentActivityPlayerComponent, ThemeIconComponent, RouterLink],
   template: `
       <aside class="panel activity-panel" aria-label="Class activities" [hidden]="!open()">
         <div class="heading"><h2>Class activities</h2>
           <button type="button" (click)="setOpen(false)">Back to whiteboard</button>
         </div>
         @if (teacher()) {
+          <div class="activity-actions" role="group" aria-label="Activity library">
+            <button type="button" [attr.aria-pressed]="!mathMode()" (click)="showLibrary(false)">My activities</button>
+            <button type="button" [attr.aria-pressed]="mathMode()" (click)="showLibrary(true)">Math K–10</button>
+          </div>
+          @if (mathMode()) {
+            <label>Grade
+              <select aria-label="Grade" [value]="grade()" (change)="selectGrade($any($event.target).value)">
+                @for (gradeNumber of grades; track gradeNumber) {
+                  <option [value]="gradeNumber">{{gradeNumber === 0 ? 'Kindergarten' : 'Grade ' + gradeNumber}}</option>
+                }
+              </select>
+            </label>
+            @if (gradeTemplates().length > 1) {
+              <label>Math activity
+                <select aria-label="Math activity" [value]="choice()" (change)="selectMathTemplate($any($event.target).value)">
+                  @for (item of gradeTemplates(); track item.id) {
+                    <option [value]="item.id" [selected]="item.id === choice()">{{item.title}}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (mathLoading()) { <p role="status">Loading math activities…</p> }
+            @if (mathError()) {
+              <p class="error-note" role="alert">{{mathError()}}</p><button type="button" (click)="loadMath()">Retry</button>
+            }
+            @if (mathSelection(); as template) {
+              <div class="math-template">
+                <h3>{{template.title}}</h3>
+                <p>{{template.instructions}}</p>
+                <small>Suggested time · {{template.minutes}} minutes</small>
+              </div>
+              <button type="button" [disabled]="busy()" (click)="chooseCopyCourse()">Customize a copy</button>
+              @if (copyCourses(); as courses) {
+                @if (courses.length) {
+                  <label>Save a copy to
+                    <select aria-label="Course for template copy" [value]="copyCourse()" (change)="copyCourse.set($any($event.target).value)">
+                      <option value="">Choose a course</option>
+                      @for (course of courses; track course.id) { <option [value]="course.id">{{course.title}}</option> }
+                    </select>
+                  </label>
+                  @if (copyCourse()) {
+                    <a class="template-copy-link" [routerLink]="['/courses', copyCourse(), 'assignments', 'new-activity']"
+                      [queryParams]="{ mathTemplate: template.id }" target="_blank" rel="opener">Open activity editor (new tab)</a>
+                  }
+                } @else { <p>Publish a course to save a customized copy.</p> }
+              }
+            }
+          } @else {
           <label>Activity
             <select aria-label="Choose activity" [value]="choice()" (change)="select($any($event.target).value)">
               <option value="">Choose an activity</option>
@@ -49,13 +99,14 @@ interface LibraryItem { id: string; title: string; courseTitle: string; publishe
           <button type="button" [disabled]="libraryLoading()" (click)="loadLibrary()">
             {{ libraryLoading() ? 'Refreshing activities…' : 'Refresh activities' }}
           </button>
+          }
           <label>Time limit (minutes)
             <input type="number" aria-label="Time limit (minutes)" min="1" max="120" step="1" placeholder="No time limit"
                    [value]="duration()" [disabled]="busy()" (input)="duration.set($any($event.target).value)" />
           </label>
           @if (!validDuration()) { <p class="error-note">Enter a whole number from 1 to 120 minutes.</p> }
-          @if (libraryError()) { <p class="error-note" role="alert">{{ libraryError() }}</p> }
-          @else if (libraryLoaded() && !library().length) {
+          @if (!mathMode() && libraryError()) { <p class="error-note" role="alert">{{ libraryError() }}</p> }
+          @else if (!mathMode() && libraryLoaded() && !library().length) {
             <p>No activities found. Use this teacher account to publish a drag-and-drop activity in a published course.</p>
           }
           <div class="heading">
@@ -66,7 +117,7 @@ interface LibraryItem { id: string; title: string; courseTitle: string; publishe
                   {{ selected.published ? 'Unpublish activity' : 'Republish activity' }}
                 </button>
               }
-              <button type="button" class="button primary" [disabled]="busy() || !selection()?.published || !validDuration()" (click)="launch(choice())">
+              <button type="button" class="button primary" [disabled]="busy() || !(mathSelection() || selection()?.published) || !validDuration()" (click)="launch(choice())">
                 {{ choice() && choice() === run()?.assignmentId ? 'Run again' : 'Launch for class' }}
               </button>
             </div>
@@ -199,6 +250,10 @@ interface LibraryItem { id: string; title: string; courseTitle: string; publishe
     button { border: 1px solid #bbcfc8; border-radius: 6px; background: white; color: #1d3434; padding: 5px 7px; }
     .instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
     .activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .activity-actions button[aria-pressed=true] { background: #e1f1ec; border-color: #88aa9d; font-weight: 700; }
+    .math-template { border: 1px solid #dceae4; background: #f2f8f4; border-radius: 8px; padding: 10px; }
+    .math-template h3, .math-template p { margin: 0 0 5px; }
+    .template-copy-link { color: #004c45; text-decoration: underline; }
     .activity-timer { display: inline-flex; gap: 8px; align-items: center; padding: 5px 9px; border-radius: 8px;
       color: #174b42; background: #e7f4ee; font-variant-numeric: tabular-nums; }
     .activity-timer.timer-low { color: #862830; background: #fdf0ef; }
@@ -217,6 +272,16 @@ export class LiveClassActivitiesComponent {
     return this.showRanking() ? [...students].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity)) : students;
   });
   readonly library = signal<LibraryItem[]>([]);
+  readonly grades = Array.from({ length: 11 }, (_, grade) => grade);
+  readonly grade = signal(0);
+  readonly mathMode = signal(false);
+  readonly mathTemplates = signal<MathTemplate[]>([]);
+  readonly gradeTemplates = computed(() => this.mathTemplates().filter(item => item.grade === this.grade()));
+  readonly mathLoading = signal(false);
+  readonly mathError = signal('');
+  readonly mathSelection = computed(() => this.mathMode() ? this.mathTemplates().find(item => item.id === this.choice()) : undefined);
+  readonly copyCourses = signal<{id: number; title: string}[] | null>(null);
+  readonly copyCourse = signal('');
   readonly selection = computed(() => this.library().find(item => item.id === this.choice()));
   readonly libraryLoaded = signal(false);
   readonly libraryLoading = signal(false);
@@ -273,6 +338,52 @@ export class LiveClassActivitiesComponent {
 
   select(id: string): void { this.choice.set(id); this.preview.set(null); }
 
+  showLibrary(math: boolean): void {
+    if (this.mathMode() === math) return;
+    this.mathMode.set(math);
+    this.select('');
+    this.duration.set('');
+    this.copyCourses.set(null);
+    this.copyCourse.set('');
+    if (math) void this.loadMath();
+    else void this.loadLibrary();
+  }
+
+  selectGrade(value: string): void {
+    this.grade.set(Number(value));
+    this.selectMathTemplate(this.gradeTemplates()[0]?.id ?? '');
+  }
+
+  selectMathTemplate(id: string): void {
+    const template = this.gradeTemplates().find(item => item.id === id);
+    this.select(template?.id ?? '');
+    this.duration.set(template ? String(template.minutes) : '');
+  }
+
+  async loadMath(): Promise<void> {
+    if (this.mathLoading()) return;
+    this.mathLoading.set(true);
+    this.mathError.set('');
+    try {
+      if (!this.mathTemplates().length) {
+        this.mathTemplates.set(await this.api.request<MathTemplate[]>('GET', this.path() + '/math'));
+      }
+      if (this.mathMode()) this.selectGrade(String(this.grade()));
+    } catch (error) {
+      this.mathError.set(error instanceof Error ? error.message : 'Unable to load math activities.');
+    } finally { this.mathLoading.set(false); }
+  }
+
+  async chooseCopyCourse(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      const courses = await this.api.request<{id: number; title: string; published: boolean}[]>('GET', '/instructor/courses');
+      if (this.mathMode()) this.copyCourses.set(courses.filter(course => course.published));
+    } catch (error) { this.showError(error); }
+    finally { this.busy.set(false); }
+  }
+
   async loadPreview(): Promise<void> {
     const id = this.choice();
     if (!id || this.busy()) return;
@@ -293,7 +404,7 @@ export class LiveClassActivitiesComponent {
       const items = await this.api.request<LibraryItem[]>('GET', this.path() + '/library');
       if (this.stopped) return;
       this.library.set(items);
-      if (!items.some(item => item.id === this.choice())) this.select('');
+      if (!this.mathMode() && !items.some(item => item.id === this.choice())) this.select('');
       this.libraryLoaded.set(true);
     } catch (error) {
       if (!this.stopped) this.libraryError.set(error instanceof Error ? error.message : 'Unable to refresh the activity list.');

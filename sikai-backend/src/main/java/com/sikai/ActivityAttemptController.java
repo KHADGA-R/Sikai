@@ -20,14 +20,16 @@ public class ActivityAttemptController {
     private final WhiteboardService boards;
     private final AssignmentController assignments;
     private final AssignmentActivityController activities;
+    private final MathActivityLibrary math;
 
     public ActivityAttemptController(Db db, ObjectMapper json, WhiteboardService boards, AssignmentController assignments,
-                                     AssignmentActivityController activities) {
+                                     AssignmentActivityController activities, MathActivityLibrary math) {
         this.db = db;
         this.json = json;
         this.boards = boards;
         this.assignments = assignments;
         this.activities = activities;
+        this.math = math;
     }
 
     public record Placement(@Positive int cardId, @Positive int targetId) {}
@@ -64,13 +66,18 @@ public class ActivityAttemptController {
     public Object classroom(@PathVariable String slotId, @AuthenticationPrincipal AuthService.User user) throws Exception {
         boolean teacher = user.id().equals(boards.access(slotId, user).get("owner_id"));
         var rows = db.list("""
-            SELECT r.id,r.assignment_id,r.started_at,r.ended_at,r.deadline_at,r.revealed,r.summary_shared,
+            SELECT r.id,r.assignment_id,r.template_id,r.started_at,r.ended_at,r.deadline_at,r.revealed,r.summary_shared,
                    a.title,a.instructions,a.activity_definition,a.max_points,a.activity_published
-            FROM live_activity_run r JOIN course_assignment a ON a.id=r.assignment_id
+            FROM live_activity_run r LEFT JOIN course_assignment a ON a.id=r.assignment_id
             WHERE r.slot_id=? ORDER BY r.started_at DESC,r.id DESC LIMIT 1
             """, slotId);
         if (rows.isEmpty()) return Map.of("active", false);
         var row = rows.get(0);
+        String source = (String) row.get("assignment_id");
+        if (row.get("template_id") instanceof String templateId) {
+            source = templateId;
+            row.putAll(templateRecord(math.get(templateId), false));
+        }
         String runId = (String) row.get("id");
         boolean published = Boolean.TRUE.equals(row.get("activity_published"));
         if (!teacher && !published && !finishedRound(runId, user.id())) return Map.of("active", false);
@@ -78,11 +85,11 @@ public class ActivityAttemptController {
         var result = new HashMap<String,Object>();
         result.put("active", true);
         result.put("runId", runId);
-        result.put("assignmentId", row.get("assignment_id"));
+        result.put("assignmentId", source);
         result.put("published", published);
         result.put("round", db.one("""
-            SELECT COUNT(*) AS total FROM live_activity_run WHERE slot_id=? AND assignment_id=?
-            """, slotId, row.get("assignment_id")).get("total"));
+            SELECT COUNT(*) AS total FROM live_activity_run WHERE slot_id=? AND COALESCE(assignment_id,template_id)=?
+            """, slotId, source).get("total"));
         long now = System.currentTimeMillis();
         result.put("closed", closed(row, now));
         result.put("expired", row.get("ended_at") == null
@@ -140,7 +147,12 @@ public class ActivityAttemptController {
                          @AuthenticationPrincipal AuthService.User user) {
         requireTeacher(slotId, user);
         db.one("SELECT id FROM live_slot WHERE id=? FOR UPDATE", slotId);
-        db.one("""
+        String assignmentId = input.assignmentId();
+        String templateId = null;
+        if (assignmentId.startsWith("math-")) {
+            templateId = math.get(assignmentId).id();
+            assignmentId = null;
+        } else db.one("""
             SELECT a.id FROM course_assignment a JOIN course c ON c.id=a.course_id
             WHERE a.id=? AND c.owner_id=? AND c.published=TRUE AND a.activity_definition IS NOT NULL AND a.activity_published
             FOR UPDATE
@@ -151,8 +163,8 @@ public class ActivityAttemptController {
         db.update("UPDATE live_activity_run SET ended_at=? WHERE slot_id=? AND ended_at IS NULL", now, slotId);
         String id = Db.id();
         Long deadline = input.durationMinutes() == null ? null : now + input.durationMinutes() * 60_000L;
-        db.update("INSERT INTO live_activity_run(id,slot_id,assignment_id,started_at,deadline_at) VALUES(?,?,?,?,?)",
-            id, slotId, input.assignmentId(), startedAt, deadline);
+        db.update("INSERT INTO live_activity_run(id,slot_id,assignment_id,template_id,started_at,deadline_at) VALUES(?,?,?,?,?,?)",
+            id, slotId, assignmentId, templateId, startedAt, deadline);
         return Map.of("runId", id);
     }
 
@@ -160,11 +172,22 @@ public class ActivityAttemptController {
     public Object preview(@PathVariable String slotId, @PathVariable String assignmentId,
                           @AuthenticationPrincipal AuthService.User user) throws Exception {
         requireTeacher(slotId, user);
+        if (assignmentId.startsWith("math-")) {
+            var template = math.get(assignmentId);
+            return AssignmentActivityController.playable(template.record(), template.activity());
+        }
         var row = db.one("""
             SELECT a.title,a.instructions,a.activity_definition,a.max_points,a.activity_image FROM course_assignment a JOIN course c ON c.id=a.course_id
             WHERE a.id=? AND c.owner_id=? AND c.published=TRUE AND a.activity_definition IS NOT NULL
             """, assignmentId, user.id());
         return AssignmentActivityController.playable(row, definition(row));
+    }
+
+    @GetMapping(LIVE + "/math")
+    public Object mathLibrary(@PathVariable String slotId, @AuthenticationPrincipal AuthService.User user) {
+        requireTeacher(slotId, user);
+        return math.all().stream().map(template -> Map.of("id", template.id(), "grade", template.grade(),
+            "title", template.title(), "instructions", template.instructions(), "minutes", template.minutes())).toList();
     }
 
     @PatchMapping(LIVE + "/{runId}")
@@ -203,15 +226,14 @@ public class ActivityAttemptController {
 
     @GetMapping(LIVE + "/{runId}/picture")
     public Object livePicture(@PathVariable String slotId, @PathVariable String runId,
-                              @AuthenticationPrincipal AuthService.User user) {
+                              @AuthenticationPrincipal AuthService.User user) throws Exception {
         var slot = boards.access(slotId, user);
         var scope = liveScope(slotId, runId, false);
         Db.require(user.id().equals(slot.get("owner_id")) || Boolean.TRUE.equals(scope.assignment().get("activity_published"))
             || finishedRound(runId, user.id()), NOT_FOUND, "This activity is unpublished");
-        return db.one("""
-            SELECT a.activity_image AS "image" FROM course_assignment a JOIN live_activity_run r ON r.assignment_id=a.id
-            WHERE r.id=? AND r.slot_id=? AND a.activity_image IS NOT NULL
-            """, runId, slotId);
+        var image = scope.assignment().get("activity_image");
+        Db.require(image != null, NOT_FOUND, "Activity picture not found");
+        return Map.of("image", image);
     }
 
     @PutMapping(LIVE + "/{runId}/attempt")
@@ -244,15 +266,26 @@ public class ActivityAttemptController {
         return new Scope(id, id, row, !Boolean.TRUE.equals(row.get("activity_published")));
     }
 
-    private Scope liveScope(String slotId, String runId, boolean lock) {
-        String query = "SELECT assignment_id,ended_at,deadline_at FROM live_activity_run WHERE slot_id=? AND id=?";
+    private Scope liveScope(String slotId, String runId, boolean lock) throws Exception {
+        String query = "SELECT assignment_id,template_id,ended_at,deadline_at FROM live_activity_run WHERE slot_id=? AND id=?";
         var run = db.one(query, slotId, runId);
+        if (run.get("template_id") instanceof String templateId) {
+            if (lock) run = db.one(query + " FOR UPDATE", slotId, runId);
+            return new Scope(runId, null, templateRecord(math.get(templateId), !lock), closed(run, System.currentTimeMillis()));
+        }
         String assignmentId = (String) run.get("assignment_id");
-        var row = db.one("SELECT activity_definition,max_points,activity_published FROM course_assignment WHERE id=?" +
+        var row = db.one("SELECT activity_definition,max_points,activity_published,activity_image FROM course_assignment WHERE id=?" +
             (lock ? " FOR UPDATE" : ""), assignmentId);
         if (lock) run = db.one(query + " FOR UPDATE", slotId, runId);
         return new Scope(runId, assignmentId, row,
             !Boolean.TRUE.equals(row.get("activity_published")) || closed(run, System.currentTimeMillis()));
+    }
+
+    private Map<String,Object> templateRecord(MathActivityLibrary.Template template, boolean withImage) throws Exception {
+        var row = template.record();
+        row.put("activity_definition", json.writeValueAsString(template.activity()));
+        if (!withImage) row.remove("activity_image");
+        return row;
     }
 
     private boolean finishedRound(String runId, String studentId) {
