@@ -1,0 +1,2111 @@
+[
+  {
+    "grade": 0,
+    "topic": "Counting and comparing (K.CC)",
+    "objective": "Count, read, and compare groups up to 20.",
+    "activities": [
+      {
+        "id": "math-cc-0-dot-dash",
+        "title": "Dot Dash",
+        "directions": "Count the objects or find the missing number.",
+        "prompts": [
+          "● ● ●",
+          "● ● ● ● ●",
+          "● ● ● ● ● ● ●"
+        ],
+        "answers": [
+          "3",
+          "5",
+          "7"
+        ]
+      },
+      {
+        "id": "math-cc-0-number-train",
+        "title": "Number Train",
+        "directions": "Count the objects or find the missing number.",
+        "prompts": [
+          "6, 7, ___",
+          "11, 12, ___",
+          "18, 19, ___"
+        ],
+        "answers": [
+          "8",
+          "13",
+          "20"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 0,
+    "topic": "Putting together and taking apart (K.OA)",
+    "objective": "Model addition and subtraction within 10 and find partners that make 10.",
+    "activities": [
+      {
+        "id": "math-cc-0-snack-time",
+        "title": "Snack Time",
+        "directions": "Match each story or number sentence to its answer.",
+        "prompts": [
+          "2 apples and 3 apples",
+          "7 crackers take away 4",
+          "4 berries and 2 berries"
+        ],
+        "answers": [
+          "5",
+          "3",
+          "6"
+        ]
+      },
+      {
+        "id": "math-cc-0-ten-partners",
+        "title": "Ten Partners",
+        "directions": "Match each story or number sentence to its answer.",
+        "prompts": [
+          "4 + ___ = 10",
+          "7 + ___ = 10",
+          "2 + ___ = 10"
+        ],
+        "answers": [
+          "6",
+          "3",
+          "8"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 0,
+    "topic": "Teen numbers (K.NBT)",
+    "objective": "Build teen numbers from one group of ten and extra ones.",
+    "activities": [
+      {
+        "id": "math-cc-0-ten-and-friends",
+        "title": "Ten and Friends",
+        "directions": "Match each model or clue to a teen number.",
+        "prompts": [
+          "10 and 2 more",
+          "10 and 5 more",
+          "10 and 8 more"
+        ],
+        "answers": [
+          "12",
+          "15",
+          "18"
+        ]
+      },
+      {
+        "id": "math-cc-0-secret-teen",
+        "title": "Secret Teen",
+        "directions": "Match each model or clue to a teen number.",
+        "prompts": [
+          "One ten and one one",
+          "One ten and six ones",
+          "One ten and nine ones"
+        ],
+        "answers": [
+          "11",
+          "16",
+          "19"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 0,
+    "topic": "Attributes and sorting (K.MD)",
+    "objective": "Compare measurable attributes and count objects in categories.",
+    "activities": [
+      {
+        "id": "math-cc-0-toy-shelf",
+        "title": "Toy Shelf",
+        "directions": "Read each mini story and pick its answer.",
+        "prompts": [
+          "4 blocks and 2 toy cars, how many blocks?",
+          "5 cubes and 3 balls, how many balls?",
+          "6 crayons and 2 pens, how many crayons?"
+        ],
+        "answers": [
+          "4",
+          "3",
+          "6"
+        ]
+      },
+      {
+        "id": "math-cc-0-compare-the-pair",
+        "title": "Compare the Pair",
+        "directions": "Read each mini story and pick its answer.",
+        "prompts": [
+          "A 2-cube crayon and a 5-cube pencil. Which is longer?",
+          "A mug holds 3 cups and a jug holds 6. Which holds more?",
+          "One rock is heavier than one leaf. Which is lighter?"
+        ],
+        "answers": [
+          "Pencil",
+          "Jug",
+          "Leaf"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 0,
+    "topic": "Shapes and position (K.G)",
+    "objective": "Recognize flat and solid shapes and describe their position.",
+    "activities": [
+      {
+        "id": "math-cc-0-shape-safari",
+        "title": "Shape Safari",
+        "directions": "Match each clue to a shape or position word.",
+        "prompts": [
+          "Flat shape with three sides",
+          "Solid shape like a ball",
+          "Solid shape like a dice block"
+        ],
+        "answers": [
+          "Triangle",
+          "Sphere",
+          "Cube"
+        ]
+      },
+      {
+        "id": "math-cc-0-where-is-it",
+        "title": "Where Is It?",
+        "directions": "Match each clue to a shape or position word.",
+        "prompts": [
+          "A book over a table",
+          "A shoe beneath a bench",
+          "A cup next to a plate"
+        ],
+        "answers": [
+          "Above",
+          "Below",
+          "Beside"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 1,
+    "topic": "Addition and subtraction (1.OA)",
+    "objective": "Solve joining and separating problems within 20 and find unknown addends.",
+    "activities": [
+      {
+        "id": "math-cc-1-playground-numbers",
+        "title": "Playground Numbers",
+        "directions": "Match each story or expression to its result.",
+        "prompts": [
+          "7 kids join 8 kids",
+          "14 kids, 5 leave",
+          "6 kids join 7 kids"
+        ],
+        "answers": [
+          "15",
+          "9",
+          "13"
+        ]
+      },
+      {
+        "id": "math-cc-1-mystery-addends",
+        "title": "Mystery Addends",
+        "directions": "Match each story or expression to its result.",
+        "prompts": [
+          "9 + ___ = 14",
+          "___ + 6 = 13",
+          "3 + ___ = 7"
+        ],
+        "answers": [
+          "5",
+          "7",
+          "4"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 1,
+    "topic": "Place value and tens (1.NBT)",
+    "objective": "Read two-digit numbers and reason about adding and subtracting tens.",
+    "activities": [
+      {
+        "id": "math-cc-1-bundle-the-sticks",
+        "title": "Bundle the Sticks",
+        "directions": "Match each clue or calculation to its number.",
+        "prompts": [
+          "4 tens and 6 ones",
+          "7 tens and 2 ones",
+          "9 tens and no ones"
+        ],
+        "answers": [
+          "46",
+          "72",
+          "90"
+        ]
+      },
+      {
+        "id": "math-cc-1-ten-more-ten-less",
+        "title": "Ten More, Ten Less",
+        "directions": "Match each clue or calculation to its number.",
+        "prompts": [
+          "10 more than 32",
+          "10 less than 67",
+          "30 + 40"
+        ],
+        "answers": [
+          "42",
+          "57",
+          "70"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 1,
+    "topic": "Length and time (1.MD)",
+    "objective": "Measure in equal units and tell time to the hour or half hour.",
+    "activities": [
+      {
+        "id": "math-cc-1-measure-the-desk",
+        "title": "Measure the Desk",
+        "directions": "Match each measurement or time clue to its reading.",
+        "prompts": [
+          "Four cubes end to end",
+          "Seven cubes end to end",
+          "Ten cubes end to end"
+        ],
+        "answers": [
+          "4 units",
+          "7 units",
+          "10 units"
+        ]
+      },
+      {
+        "id": "math-cc-1-clock-helpers",
+        "title": "Clock Helpers",
+        "directions": "Match each measurement or time clue to its reading.",
+        "prompts": [
+          "Half past two",
+          "Nine o’clock",
+          "Half past six"
+        ],
+        "answers": [
+          "2:30",
+          "9:00",
+          "6:30"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 1,
+    "topic": "Classroom data (1.MD)",
+    "objective": "Read small categories, compare totals, and answer how many more or fewer.",
+    "activities": [
+      {
+        "id": "math-cc-1-read-the-pet-chart",
+        "title": "Read the Pet Chart",
+        "directions": "Pets chart: cats 7, dogs 5, fish 3. Match the question to its answer.",
+        "prompts": [
+          "How many chose fish?",
+          "How many chose cats?",
+          "How many more chose cats than dogs?"
+        ],
+        "answers": [
+          "3",
+          "7",
+          "2"
+        ]
+      },
+      {
+        "id": "math-cc-1-pet-chart-detective",
+        "title": "Pet Chart Detective",
+        "directions": "Pets chart: cats 7, dogs 5, fish 3. Match the question to its answer.",
+        "prompts": [
+          "How many chose cats or fish?",
+          "How many chose dogs?",
+          "How many votes are there in all?"
+        ],
+        "answers": [
+          "10",
+          "5",
+          "15"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 1,
+    "topic": "Building and partitioning shapes (1.G)",
+    "objective": "Distinguish defining attributes and divide shapes into equal shares.",
+    "activities": [
+      {
+        "id": "math-cc-1-shape-builder",
+        "title": "Shape Builder",
+        "directions": "Match each clue to its shape or share name.",
+        "prompts": [
+          "Two identical squares placed edge to edge",
+          "A flat shape with three straight sides",
+          "A flat shape with four equal sides and four right corners"
+        ],
+        "answers": [
+          "Rectangle",
+          "Triangle",
+          "Square"
+        ]
+      },
+      {
+        "id": "math-cc-1-equal-shares",
+        "title": "Equal Shares",
+        "directions": "Match each clue to its shape or share name.",
+        "prompts": [
+          "A sandwich cut into 2 equal pieces",
+          "A paper split into 4 equal pieces",
+          "One whole made from two equal halves"
+        ],
+        "answers": [
+          "Halves",
+          "Quarters",
+          "One whole"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 2,
+    "topic": "Fluency and early multiplication (2.OA)",
+    "objective": "Solve addition and subtraction stories and use arrays or equal groups.",
+    "activities": [
+      {
+        "id": "math-cc-2-classroom-shop",
+        "title": "Classroom Shop",
+        "directions": "Match each problem to its value.",
+        "prompts": [
+          "36 stickers plus 27 stickers",
+          "72 beads minus 19 beads",
+          "45 pencils plus 26 pencils"
+        ],
+        "answers": [
+          "63",
+          "53",
+          "71"
+        ]
+      },
+      {
+        "id": "math-cc-2-rows-and-pairs",
+        "title": "Rows and Pairs",
+        "directions": "Match each problem to its value.",
+        "prompts": [
+          "3 rows of 4",
+          "2 rows of 5",
+          "4 rows of 4"
+        ],
+        "answers": [
+          "12",
+          "10",
+          "16"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 2,
+    "topic": "Hundreds and regrouping (2.NBT)",
+    "objective": "Read and compare three-digit numbers and add or subtract within 1,000.",
+    "activities": [
+      {
+        "id": "math-cc-2-hundreds-hotel",
+        "title": "Hundreds Hotel",
+        "directions": "Match each clue or calculation to the result.",
+        "prompts": [
+          "5 hundreds, 0 tens, 3 ones",
+          "4 hundreds, 2 tens, 7 ones",
+          "300 + 90 + 8"
+        ],
+        "answers": [
+          "503",
+          "427",
+          "398"
+        ]
+      },
+      {
+        "id": "math-cc-2-regrouping-rescue",
+        "title": "Regrouping Rescue",
+        "directions": "Match each clue or calculation to the result.",
+        "prompts": [
+          "435 + 187",
+          "760 − 285",
+          "609 + 172"
+        ],
+        "answers": [
+          "622",
+          "475",
+          "781"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 2,
+    "topic": "Length, time, and money (2.MD)",
+    "objective": "Measure and compare lengths, read clocks, and count coins.",
+    "activities": [
+      {
+        "id": "math-cc-2-ruler-relay",
+        "title": "Ruler Relay",
+        "directions": "Match each measurement or real-world question to the result.",
+        "prompts": [
+          "From 2 cm to 11 cm",
+          "From 5 cm to 19 cm",
+          "A 23 cm ribbon minus 7 cm"
+        ],
+        "answers": [
+          "9 cm",
+          "14 cm",
+          "16 cm"
+        ]
+      },
+      {
+        "id": "math-cc-2-clock-and-coin-stops",
+        "title": "Clock and Coin Stops",
+        "directions": "Match each measurement or real-world question to the result.",
+        "prompts": [
+          "Quarter past four",
+          "Quarter to eight",
+          "One quarter plus two dimes and a nickel"
+        ],
+        "answers": [
+          "4:15",
+          "7:45",
+          "50 cents"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 2,
+    "topic": "Graphs and measurement data (2.MD)",
+    "objective": "Compare categories and reason about a set of measurements.",
+    "activities": [
+      {
+        "id": "math-cc-2-read-the-fruit-graph",
+        "title": "Read the Fruit Graph",
+        "directions": "Match the question to its answer using the values in the prompt.",
+        "prompts": [
+          "Apples 8, pears 5. How many more apples?",
+          "Pears 5, plums 2. How many together?",
+          "Apples 8, pears 5, plums 2. Total?"
+        ],
+        "answers": [
+          "3",
+          "7",
+          "15"
+        ]
+      },
+      {
+        "id": "math-cc-2-measure-and-tally",
+        "title": "Measure and Tally",
+        "directions": "Match the question to its answer using the values in the prompt.",
+        "prompts": [
+          "Lengths 2, 2, 3, 4. How many are 2?",
+          "Lengths 1, 3, 5. What is the longest?",
+          "Lengths 2, 4, 4, 4. How many measurements?"
+        ],
+        "answers": [
+          "2",
+          "5",
+          "4"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 2,
+    "topic": "Shape attributes and shares (2.G)",
+    "objective": "Recognize shapes by their attributes and partition rectangles into equal parts.",
+    "activities": [
+      {
+        "id": "math-cc-2-shape-clues",
+        "title": "Shape Clues",
+        "directions": "Match each clue to its shape or result.",
+        "prompts": [
+          "Three sides",
+          "Five sides",
+          "Six sides"
+        ],
+        "answers": [
+          "Triangle",
+          "Pentagon",
+          "Hexagon"
+        ]
+      },
+      {
+        "id": "math-cc-2-paper-pieces",
+        "title": "Paper Pieces",
+        "directions": "Match each clue to its shape or result.",
+        "prompts": [
+          "2 rows of 3 equal squares",
+          "3 rows of 4 equal squares",
+          "A circle cut into thirds"
+        ],
+        "answers": [
+          "6 squares",
+          "12 squares",
+          "3 equal shares"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 3,
+    "topic": "Multiplication and division (3.OA)",
+    "objective": "Interpret products and quotients, use related facts, and solve two-step stories.",
+    "activities": [
+      {
+        "id": "math-cc-3-team-challenge",
+        "title": "Team Challenge",
+        "directions": "Match each story or calculation to its answer.",
+        "prompts": [
+          "6 teams of 7",
+          "56 players in groups of 8",
+          "3 bags of 9 plus 4 loose items"
+        ],
+        "answers": [
+          "42",
+          "7",
+          "31"
+        ]
+      },
+      {
+        "id": "math-cc-3-fact-families",
+        "title": "Fact Families",
+        "directions": "Match each story or calculation to its answer.",
+        "prompts": [
+          "7 × 8",
+          "45 ÷ 5",
+          "6 × 7"
+        ],
+        "answers": [
+          "56",
+          "9",
+          "42"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 3,
+    "topic": "Rounding and place value (3.NBT)",
+    "objective": "Round whole numbers and use place value for multi-digit arithmetic.",
+    "activities": [
+      {
+        "id": "math-cc-3-nearest-wins",
+        "title": "Nearest Wins",
+        "directions": "Find the result of each prompt.",
+        "prompts": [
+          "Nearest ten to 87",
+          "Nearest hundred to 263",
+          "Nearest hundred to 641"
+        ],
+        "answers": [
+          "90",
+          "300",
+          "600"
+        ]
+      },
+      {
+        "id": "math-cc-3-quick-calculations",
+        "title": "Quick Calculations",
+        "directions": "Find the result of each prompt.",
+        "prompts": [
+          "347 + 286",
+          "802 − 367",
+          "8 × 40"
+        ],
+        "answers": [
+          "633",
+          "435",
+          "320"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 3,
+    "topic": "Fractions on the number line (3.NF)",
+    "objective": "Identify unit fractions, find equivalent fractions, and compare fractions with common parts.",
+    "activities": [
+      {
+        "id": "math-cc-3-fraction-walk",
+        "title": "Fraction Walk",
+        "directions": "Match each model or comparison clue to a fraction.",
+        "prompts": [
+          "One of four equal steps from zero",
+          "Three of five equal steps from zero",
+          "Four of three equal steps from zero"
+        ],
+        "answers": [
+          "1/4",
+          "3/5",
+          "4/3"
+        ]
+      },
+      {
+        "id": "math-cc-3-fraction-pairs",
+        "title": "Fraction Pairs",
+        "directions": "Match each model or comparison clue to a fraction.",
+        "prompts": [
+          "Equivalent to 1/2 with denominator 6",
+          "Equivalent to 2/3 with denominator 12",
+          "Greater of 2/8 and 5/8"
+        ],
+        "answers": [
+          "3/6",
+          "8/12",
+          "5/8"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 3,
+    "topic": "Time, measurement, and data (3.MD)",
+    "objective": "Solve elapsed-time problems and read scaled graphs and measurements.",
+    "activities": [
+      {
+        "id": "math-cc-3-time-travelers",
+        "title": "Time Travelers",
+        "directions": "Match each prompt to a time or value.",
+        "prompts": [
+          "From 2:10 to 2:35",
+          "15 minutes after 3:50",
+          "35 minutes before 8:00"
+        ],
+        "answers": [
+          "25 min",
+          "4:05",
+          "7:25"
+        ]
+      },
+      {
+        "id": "math-cc-3-read-the-scale",
+        "title": "Read the Scale",
+        "directions": "Match each prompt to a time or value.",
+        "prompts": [
+          "3 graph bars of 4 votes each",
+          "5 symbols with 2 students each",
+          "1 L plus 2 L"
+        ],
+        "answers": [
+          "12 votes",
+          "10 students",
+          "3 L"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 3,
+    "topic": "Area, perimeter, and quadrilaterals (3.MD, 3.G)",
+    "objective": "Distinguish area from perimeter and recognize common quadrilaterals.",
+    "activities": [
+      {
+        "id": "math-cc-3-fence-and-floor",
+        "title": "Fence and Floor",
+        "directions": "Match each shape clue to the correct measurement or name.",
+        "prompts": [
+          "Area of a 3 by 5 rectangle",
+          "Perimeter of a 3 by 5 rectangle",
+          "Perimeter of a square with side 6"
+        ],
+        "answers": [
+          "15 square units",
+          "16 units",
+          "24 units"
+        ]
+      },
+      {
+        "id": "math-cc-3-shape-club",
+        "title": "Shape Club",
+        "directions": "Match each shape clue to the correct measurement or name.",
+        "prompts": [
+          "Four sides, four right angles, all sides equal",
+          "Four sides and four right angles, adjacent sides unequal",
+          "Four equal sides, no right angles"
+        ],
+        "answers": [
+          "Square",
+          "Non-square rectangle",
+          "Non-square rhombus"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 4,
+    "topic": "Multiplicative reasoning (4.OA)",
+    "objective": "Solve multiplicative comparisons and identify factors, multiples, and patterns.",
+    "activities": [
+      {
+        "id": "math-cc-4-times-as-many",
+        "title": "Times as Many",
+        "directions": "Match each clue to the number that fits.",
+        "prompts": [
+          "Amy has 7. Ben has 4 times as many.",
+          "24 is 3 times what number?",
+          "A 6-pack bought 9 times"
+        ],
+        "answers": [
+          "28",
+          "8",
+          "54"
+        ]
+      },
+      {
+        "id": "math-cc-4-factor-patrol",
+        "title": "Factor Patrol",
+        "directions": "Match each clue to the number that fits.",
+        "prompts": [
+          "Only prime number among 9, 11, and 15",
+          "Missing factor in 6 × ___ = 42",
+          "Next number in 12, 18, 24, ___"
+        ],
+        "answers": [
+          "11",
+          "7",
+          "30"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 4,
+    "topic": "Multi-digit whole numbers (4.NBT)",
+    "objective": "Use place value, multiplication, division, and remainders to solve problems.",
+    "activities": [
+      {
+        "id": "math-cc-4-number-lab",
+        "title": "Number Lab",
+        "directions": "Match each prompt to its answer.",
+        "prompts": [
+          "Value of the 7 in 74,206",
+          "Round 44,562 to nearest thousand",
+          "29,400 + 2,700"
+        ],
+        "answers": [
+          "70,000",
+          "45,000",
+          "32,100"
+        ]
+      },
+      {
+        "id": "math-cc-4-quotient-quest",
+        "title": "Quotient Quest",
+        "directions": "Match each prompt to its answer.",
+        "prompts": [
+          "84 ÷ 4",
+          "96 ÷ 7, remainder only",
+          "34 × 16"
+        ],
+        "answers": [
+          "21",
+          "5",
+          "544"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 4,
+    "topic": "Equivalent fractions and decimal notation (4.NF)",
+    "objective": "Compare equivalent fractions, operate with like denominators, and relate tenths to hundredths.",
+    "activities": [
+      {
+        "id": "math-cc-4-fraction-kitchen",
+        "title": "Fraction Kitchen",
+        "directions": "Match each expression or decimal clue to its simplest or equivalent form.",
+        "prompts": [
+          "3/8 + 2/8",
+          "7/10 − 4/10",
+          "4 × 1/6"
+        ],
+        "answers": [
+          "5/8",
+          "3/10",
+          "2/3"
+        ]
+      },
+      {
+        "id": "math-cc-4-decimal-detective",
+        "title": "Decimal Detective",
+        "directions": "Match each expression or decimal clue to its simplest or equivalent form.",
+        "prompts": [
+          "7/10 as a decimal",
+          "13/100 as a decimal",
+          "Greater of 0.36 and 0.63"
+        ],
+        "answers": [
+          "0.7",
+          "0.13",
+          "0.63"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 4,
+    "topic": "Units, data, and angles (4.MD)",
+    "objective": "Convert within a measurement system, use fractional data, and add angle measures.",
+    "activities": [
+      {
+        "id": "math-cc-4-unit-switch",
+        "title": "Unit Switch",
+        "directions": "Match each situation to its answer.",
+        "prompts": [
+          "3 m in centimeters",
+          "2 h in minutes",
+          "2 kg and 250 g in grams"
+        ],
+        "answers": [
+          "300 cm",
+          "120 min",
+          "2250 g"
+        ]
+      },
+      {
+        "id": "math-cc-4-angles-and-measurements",
+        "title": "Angles and Measurements",
+        "directions": "Match each situation to its answer.",
+        "prompts": [
+          "30° and 50° adjacent angles",
+          "A right angle split into 25° and what?",
+          "Ribbon lengths 1/4 ft and 1/2 ft combined"
+        ],
+        "answers": [
+          "80°",
+          "65°",
+          "3/4 ft"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 4,
+    "topic": "Lines and symmetry (4.G)",
+    "objective": "Classify lines and shapes and recognize line symmetry.",
+    "activities": [
+      {
+        "id": "math-cc-4-line-detectives",
+        "title": "Line Detectives",
+        "directions": "Match each clue to its type or symmetry count.",
+        "prompts": [
+          "Two lines meeting at 90°",
+          "Two coplanar lines that never meet",
+          "A line with two endpoints"
+        ],
+        "answers": [
+          "Perpendicular",
+          "Parallel",
+          "Line segment"
+        ]
+      },
+      {
+        "id": "math-cc-4-symmetry-studio",
+        "title": "Symmetry Studio",
+        "directions": "Match each clue to its type or symmetry count.",
+        "prompts": [
+          "Lines of symmetry in a square",
+          "Lines of symmetry in a non-square rectangle",
+          "Lines of symmetry in a scalene triangle"
+        ],
+        "answers": [
+          "4",
+          "2",
+          "0"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 5,
+    "topic": "Patterns and expressions (5.OA)",
+    "objective": "Interpret expressions with grouping symbols and compare numerical patterns.",
+    "activities": [
+      {
+        "id": "math-cc-5-operation-order",
+        "title": "Operation Order",
+        "directions": "Match each expression or pattern clue to its value.",
+        "prompts": [
+          "3 × (4 + 5)",
+          "18 ÷ (2 + 4)",
+          "2 × (9 − 4) + 1"
+        ],
+        "answers": [
+          "27",
+          "3",
+          "11"
+        ]
+      },
+      {
+        "id": "math-cc-5-two-pattern-tracks",
+        "title": "Two Pattern Tracks",
+        "directions": "Match each expression or pattern clue to its value.",
+        "prompts": [
+          "A starts at 0 and adds 2. What is the third term?",
+          "B starts at 0 and adds 5. What is the fourth term?",
+          "Two rules add 2 and add 4 from zero. Ratio B to A?"
+        ],
+        "answers": [
+          "4",
+          "15",
+          "2 to 1"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 5,
+    "topic": "Decimal place value and operations (5.NBT)",
+    "objective": "Compare, round, and calculate with decimals and multi-digit numbers.",
+    "activities": [
+      {
+        "id": "math-cc-5-decimal-shop",
+        "title": "Decimal Shop",
+        "directions": "Match each decimal or calculation to its result.",
+        "prompts": [
+          "4.06 + 2.8",
+          "9 − 3.47",
+          "2.4 × 0.5"
+        ],
+        "answers": [
+          "6.86",
+          "5.53",
+          "1.2"
+        ]
+      },
+      {
+        "id": "math-cc-5-place-value-zoom",
+        "title": "Place-Value Zoom",
+        "directions": "Match each decimal or calculation to its result.",
+        "prompts": [
+          "Round 7.486 to the nearest tenth",
+          "Value of the 6 in 3.064",
+          "16.8 ÷ 4"
+        ],
+        "answers": [
+          "7.5",
+          "0.06",
+          "4.2"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 5,
+    "topic": "Fraction operations (5.NF)",
+    "objective": "Add and subtract unlike fractions, multiply fractions, and divide in supported cases.",
+    "activities": [
+      {
+        "id": "math-cc-5-recipe-mix",
+        "title": "Recipe Mix",
+        "directions": "Match each problem to its simplest fraction or whole-number answer.",
+        "prompts": [
+          "1/2 + 2/3",
+          "5/6 − 1/4",
+          "3/4 of 20"
+        ],
+        "answers": [
+          "7/6",
+          "7/12",
+          "15"
+        ]
+      },
+      {
+        "id": "math-cc-5-sharing-fractions",
+        "title": "Sharing Fractions",
+        "directions": "Match each problem to its simplest fraction or whole-number answer.",
+        "prompts": [
+          "1/3 of 3/5",
+          "1/2 pie shared between 3 people",
+          "How many 1/4-cup servings in 3 cups?"
+        ],
+        "answers": [
+          "1/5",
+          "1/6",
+          "12"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 5,
+    "topic": "Conversions, data, and volume (5.MD)",
+    "objective": "Convert units, use fractional measurements, and calculate rectangular-prism volume.",
+    "activities": [
+      {
+        "id": "math-cc-5-measurement-mix",
+        "title": "Measurement Mix",
+        "directions": "Match each measurement to its answer.",
+        "prompts": [
+          "2.5 m in centimeters",
+          "3 hours in seconds",
+          "Combine data points 1/4, 1/2, 3/4 ft"
+        ],
+        "answers": [
+          "250 cm",
+          "10,800 s",
+          "1 1/2 ft"
+        ]
+      },
+      {
+        "id": "math-cc-5-box-builder",
+        "title": "Box Builder",
+        "directions": "Match each measurement to its answer.",
+        "prompts": [
+          "Volume of a 4 by 3 by 2 prism",
+          "Volume of a 5 by 2 by 6 prism",
+          "Base area 12 and height 7"
+        ],
+        "answers": [
+          "24 cubic units",
+          "60 cubic units",
+          "84 cubic units"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 5,
+    "topic": "Coordinate plane and shape hierarchy (5.G)",
+    "objective": "Interpret points in the first quadrant and classify quadrilaterals by shared properties.",
+    "activities": [
+      {
+        "id": "math-cc-5-treasure-map",
+        "title": "Treasure Map",
+        "directions": "Match each clue to its point or classification.",
+        "prompts": [
+          "Move right 5 and up 2 from origin",
+          "Start at (1, 4), move right 3",
+          "Point on y-axis with y of 7"
+        ],
+        "answers": [
+          "(5, 2)",
+          "(4, 4)",
+          "(0, 7)"
+        ]
+      },
+      {
+        "id": "math-cc-5-family-of-shapes",
+        "title": "Family of Shapes",
+        "directions": "Match each clue to its point or classification.",
+        "prompts": [
+          "All squares are also this four-right-angle shape",
+          "All rectangles are also this opposite-sides-parallel shape",
+          "A polygon family that includes every rhombus"
+        ],
+        "answers": [
+          "Rectangles",
+          "Parallelograms",
+          "Quadrilaterals"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 6,
+    "topic": "Ratios, rates, and percents (6.RP)",
+    "objective": "Use ratio reasoning, unit rates, and percents to solve problems.",
+    "activities": [
+      {
+        "id": "math-cc-6-market-rates",
+        "title": "Market Rates",
+        "directions": "Match each real-world calculation to its result.",
+        "prompts": [
+          "12 apples cost $6. Cost per apple?",
+          "90 miles in 2 hours",
+          "7 packs of 3 tickets"
+        ],
+        "answers": [
+          "$0.50",
+          "45 mph",
+          "21 tickets"
+        ]
+      },
+      {
+        "id": "math-cc-6-percent-stops",
+        "title": "Percent Stops",
+        "directions": "Match each real-world calculation to its result.",
+        "prompts": [
+          "25% of 80",
+          "50% of 36",
+          "10% of 150"
+        ],
+        "answers": [
+          "20",
+          "18",
+          "15"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 6,
+    "topic": "Division, integers, and rational numbers (6.NS)",
+    "objective": "Divide fractions and decimals and reason about negatives and absolute values.",
+    "activities": [
+      {
+        "id": "math-cc-6-number-line-navigator",
+        "title": "Number Line Navigator",
+        "directions": "Match each expression or clue to its value.",
+        "prompts": [
+          "Absolute value of −9",
+          "Opposite of 7",
+          "Smaller of −2 and −10"
+        ],
+        "answers": [
+          "9",
+          "−7",
+          "−10"
+        ]
+      },
+      {
+        "id": "math-cc-6-quotient-cafe",
+        "title": "Quotient Cafe",
+        "directions": "Match each expression or clue to its value.",
+        "prompts": [
+          "3/4 ÷ 1/4",
+          "1/2 ÷ 2/3",
+          "4.8 ÷ 0.6"
+        ],
+        "answers": [
+          "3",
+          "3/4",
+          "8"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 6,
+    "topic": "Expressions and equations (6.EE)",
+    "objective": "Evaluate expressions, use equivalent forms, and solve one-step equations and inequalities.",
+    "activities": [
+      {
+        "id": "math-cc-6-expression-engine",
+        "title": "Expression Engine",
+        "directions": "Match each equation or expression to its result.",
+        "prompts": [
+          "3x + 2 with x at 4",
+          "Simplify 5x + 2x",
+          "Expand 4(x + 3)"
+        ],
+        "answers": [
+          "14",
+          "7x",
+          "4x + 12"
+        ]
+      },
+      {
+        "id": "math-cc-6-solve-it",
+        "title": "Solve It",
+        "directions": "Match each equation or expression to its result.",
+        "prompts": [
+          "5x = 35",
+          "x + 12 = 17",
+          "x − 4 > 3"
+        ],
+        "answers": [
+          "7",
+          "5",
+          "x > 7"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 6,
+    "topic": "Area, volume, and surface area (6.G)",
+    "objective": "Use area formulas, nets, and volume formulas to solve geometry problems.",
+    "activities": [
+      {
+        "id": "math-cc-6-shape-workshop",
+        "title": "Shape Workshop",
+        "directions": "Match each model to its measurement.",
+        "prompts": [
+          "Triangle base 10, height 4",
+          "Parallelogram base 8, height 5",
+          "Distance from (2, 3) to (7, 3)"
+        ],
+        "answers": [
+          "20 square units",
+          "40 square units",
+          "5 units"
+        ]
+      },
+      {
+        "id": "math-cc-6-build-the-net",
+        "title": "Build the Net",
+        "directions": "Match each model to its measurement.",
+        "prompts": [
+          "Surface area of cube with side 3",
+          "Volume of a 4 by 5 by 6 prism",
+          "Volume of a prism with sides 2, 3, and 1/2"
+        ],
+        "answers": [
+          "54 square units",
+          "120 cubic units",
+          "3 cubic units"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 6,
+    "topic": "Statistical questions and summaries (6.SP)",
+    "objective": "Ask statistical questions, summarize a data set, and interpret variability.",
+    "activities": [
+      {
+        "id": "math-cc-6-question-lab",
+        "title": "Question Lab",
+        "directions": "Match each question or data clue to the answer.",
+        "prompts": [
+          "How many pets does each student have?",
+          "How many pets does Mia have?",
+          "Data set 1, 2, 2, 3. Which value appears most?"
+        ],
+        "answers": [
+          "Statistical question",
+          "Non-statistical question",
+          "2"
+        ]
+      },
+      {
+        "id": "math-cc-6-describe-the-data",
+        "title": "Describe the Data",
+        "directions": "Match each question or data clue to the answer.",
+        "prompts": [
+          "Median of 2, 5, 6, 10, 12",
+          "Mean of 2, 4, 9",
+          "Range of 3, 6, 7, 11"
+        ],
+        "answers": [
+          "6",
+          "5",
+          "8"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 7,
+    "topic": "Proportions and percent change (7.RP)",
+    "objective": "Identify proportional relationships and solve percent increase or decrease problems.",
+    "activities": [
+      {
+        "id": "math-cc-7-proportion-finder",
+        "title": "Proportion Finder",
+        "directions": "Match each situation or equation to its result.",
+        "prompts": [
+          "In y = 4x, how much output for one input?",
+          "If 3 tickets cost $24, how much for 5?",
+          "Scale 1:3, drawing length 7 cm"
+        ],
+        "answers": [
+          "4",
+          "$40",
+          "21 cm"
+        ]
+      },
+      {
+        "id": "math-cc-7-percent-change",
+        "title": "Percent Change",
+        "directions": "Match each situation or equation to its result.",
+        "prompts": [
+          "Increase $50 by 20%",
+          "Decrease $80 by 15%",
+          "8% tax on a $25 purchase"
+        ],
+        "answers": [
+          "$60",
+          "$68",
+          "$27 total"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 7,
+    "topic": "Rational number arithmetic (7.NS)",
+    "objective": "Apply all four operations to positive and negative rational numbers.",
+    "activities": [
+      {
+        "id": "math-cc-7-signed-number-rally",
+        "title": "Signed Number Rally",
+        "directions": "Match each expression to its result.",
+        "prompts": [
+          "−4.5 + 2",
+          "−2/3 + 1/6",
+          "5 − (−7)"
+        ],
+        "answers": [
+          "−2.5",
+          "−1/2",
+          "12"
+        ]
+      },
+      {
+        "id": "math-cc-7-multiply-and-divide",
+        "title": "Multiply and Divide",
+        "directions": "Match each expression to its result.",
+        "prompts": [
+          "−3/4 × 8",
+          "−12 ÷ (−3)",
+          "−2.5 × 0.4"
+        ],
+        "answers": [
+          "−6",
+          "4",
+          "−1"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 7,
+    "topic": "Expressions, equations, and inequalities (7.EE)",
+    "objective": "Rewrite expressions and solve multi-step equations and inequalities in context.",
+    "activities": [
+      {
+        "id": "math-cc-7-rewrite-the-rule",
+        "title": "Rewrite the Rule",
+        "directions": "Match each problem to its result.",
+        "prompts": [
+          "Expand 3(x − 4)",
+          "Combine 2x + 7 − x",
+          "Factor 6x + 9"
+        ],
+        "answers": [
+          "3x − 12",
+          "x + 7",
+          "3(2x + 3)"
+        ]
+      },
+      {
+        "id": "math-cc-7-solve-the-mystery",
+        "title": "Solve the Mystery",
+        "directions": "Match each problem to its result.",
+        "prompts": [
+          "2x + 5 = 17",
+          "3(x − 2) = 15",
+          "2x + 4 ≤ 14"
+        ],
+        "answers": [
+          "6",
+          "7",
+          "x ≤ 5"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 7,
+    "topic": "Scale, angle, area, and volume (7.G)",
+    "objective": "Use scale, angle facts, circle formulas, and area or volume models.",
+    "activities": [
+      {
+        "id": "math-cc-7-angle-and-scale",
+        "title": "Angle and Scale",
+        "directions": "Match each problem to its measurement.",
+        "prompts": [
+          "Scale drawing 4 cm at 1 cm to 5 m",
+          "Supplement of a 125° angle",
+          "Complement of a 37° angle"
+        ],
+        "answers": [
+          "20 m",
+          "55°",
+          "53°"
+        ]
+      },
+      {
+        "id": "math-cc-7-circle-and-solid",
+        "title": "Circle and Solid",
+        "directions": "Match each problem to its measurement.",
+        "prompts": [
+          "Circle with radius 4, circumference",
+          "Circle with radius 4, area",
+          "Prism with base area 14 and height 3"
+        ],
+        "answers": [
+          "8π",
+          "16π",
+          "42 cubic units"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 7,
+    "topic": "Sampling, comparisons, and probability (7.SP)",
+    "objective": "Use samples to make reasonable inferences, compare data, and find probabilities.",
+    "activities": [
+      {
+        "id": "math-cc-7-fair-survey",
+        "title": "Fair Survey",
+        "directions": "Match each scenario to its answer.",
+        "prompts": [
+          "Randomly draw 20 names from the whole school",
+          "Ask only students in the chess club about school clubs",
+          "Mean scores 8 and 11. Difference?"
+        ],
+        "answers": [
+          "Random sample",
+          "Biased sample",
+          "3"
+        ]
+      },
+      {
+        "id": "math-cc-7-chance-games",
+        "title": "Chance Games",
+        "directions": "Match each scenario to its answer.",
+        "prompts": [
+          "Roll a 6 on a fair six-sided die",
+          "Flip two heads in two fair flips",
+          "Pick red from 3 red and 2 blue"
+        ],
+        "answers": [
+          "1/6",
+          "1/4",
+          "3/5"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 8,
+    "topic": "Irrational numbers and exponents (8.NS, 8.EE)",
+    "objective": "Approximate irrational numbers and use exponent and scientific-notation rules.",
+    "activities": [
+      {
+        "id": "math-cc-8-root-detective",
+        "title": "Root Detective",
+        "directions": "Match each clue to its value or range.",
+        "prompts": [
+          "Between which whole numbers does √18 lie?",
+          "Exact value of √81",
+          "Approximate √2 to the nearest tenth"
+        ],
+        "answers": [
+          "4 and 5",
+          "9",
+          "1.4"
+        ]
+      },
+      {
+        "id": "math-cc-8-power-sprint",
+        "title": "Power Sprint",
+        "directions": "Match each clue to its value or range.",
+        "prompts": [
+          "2³ × 2⁴",
+          "10⁻³ as a decimal",
+          "0.00045 in scientific notation"
+        ],
+        "answers": [
+          "128",
+          "0.001",
+          "4.5 × 10⁻⁴"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 8,
+    "topic": "Linear equations and systems (8.EE)",
+    "objective": "Solve one-variable linear equations and identify solutions of simple systems.",
+    "activities": [
+      {
+        "id": "math-cc-8-equation-balance",
+        "title": "Equation Balance",
+        "directions": "Match each equation or system to its solution.",
+        "prompts": [
+          "3x + 8 = 2x + 13",
+          "4(x − 1) = 20",
+          "2x + 3 = 2x + 5"
+        ],
+        "answers": [
+          "5",
+          "6",
+          "No solution"
+        ]
+      },
+      {
+        "id": "math-cc-8-lines-meet",
+        "title": "Lines Meet",
+        "directions": "Match each equation or system to its solution.",
+        "prompts": [
+          "y = x, y = 4",
+          "y = x + 1, y = 2x",
+          "y = 2x + 1, y = 2x + 3"
+        ],
+        "answers": [
+          "(4, 4)",
+          "(1, 2)",
+          "Parallel, no solution"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 8,
+    "topic": "Functions and rates of change (8.F)",
+    "objective": "Evaluate functions and compare rates and starting values.",
+    "activities": [
+      {
+        "id": "math-cc-8-function-machines",
+        "title": "Function Machines",
+        "directions": "Match the situation to the function output or feature.",
+        "prompts": [
+          "f(x) = 3x − 2 at x of 4",
+          "g(x) = x² at x of −3",
+          "h(x) = x + 7 at x of 0"
+        ],
+        "answers": [
+          "10",
+          "9",
+          "7"
+        ]
+      },
+      {
+        "id": "math-cc-8-read-the-rate",
+        "title": "Read the Rate",
+        "directions": "Match the situation to the function output or feature.",
+        "prompts": [
+          "In y = −2x + 3, slope",
+          "In y = 6x − 1, initial value",
+          "Through (0, 1) and (2, 9), slope"
+        ],
+        "answers": [
+          "−2",
+          "−1",
+          "4"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 8,
+    "topic": "Transformations, right triangles, and volume (8.G)",
+    "objective": "Reason about congruence and similarity, calculate distances, and find solid volumes.",
+    "activities": [
+      {
+        "id": "math-cc-8-move-the-figure",
+        "title": "Move the Figure",
+        "directions": "Match each transformation or calculation to its result.",
+        "prompts": [
+          "Reflect (3, 2) across x-axis",
+          "Dilate (2, 1) by factor 3 at origin",
+          "Translate (1, 4) right 2 and down 1"
+        ],
+        "answers": [
+          "(3, −2)",
+          "(6, 3)",
+          "(3, 3)"
+        ]
+      },
+      {
+        "id": "math-cc-8-measure-the-model",
+        "title": "Measure the Model",
+        "directions": "Match each transformation or calculation to its result.",
+        "prompts": [
+          "Hypotenuse with legs 6 and 8",
+          "Cylinder r = 2, h = 3, volume",
+          "Cone r = 3, h = 5, volume"
+        ],
+        "answers": [
+          "10",
+          "12π",
+          "15π"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 8,
+    "topic": "Scatter plots and two-way tables (8.SP)",
+    "objective": "Describe association and interpret counts and relative frequencies.",
+    "activities": [
+      {
+        "id": "math-cc-8-scatter-plot-stories",
+        "title": "Scatter Plot Stories",
+        "directions": "Match each pattern or data clue to its interpretation.",
+        "prompts": [
+          "As practice time rises, scores generally rise",
+          "As outside temperature rises, heating cost falls",
+          "Dots have no clear trend"
+        ],
+        "answers": [
+          "Positive association",
+          "Negative association",
+          "No association"
+        ]
+      },
+      {
+        "id": "math-cc-8-table-detective",
+        "title": "Table Detective",
+        "directions": "Match each pattern or data clue to its interpretation.",
+        "prompts": [
+          "6 of 8 choir students play an instrument",
+          "3 of 12 art students play an instrument",
+          "Combined 9 of 20 students play an instrument"
+        ],
+        "answers": [
+          "75%",
+          "25%",
+          "45%"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 9,
+    "topic": "Algebra I · Quantities and units",
+    "objective": "Use units and reasonable precision to interpret a model.",
+    "activities": [
+      {
+        "id": "math-cc-9-units-in-action",
+        "title": "Units in Action",
+        "directions": "Match each situation to its unit rate or measurement.",
+        "prompts": [
+          "150 meters in 30 seconds",
+          "4.5 L divided among 9 bottles",
+          "Distance at 60 mph for 2.5 hours"
+        ],
+        "answers": [
+          "5 m/s",
+          "0.5 L per bottle",
+          "150 miles"
+        ]
+      },
+      {
+        "id": "math-cc-9-precision-patrol",
+        "title": "Precision Patrol",
+        "directions": "Match each situation to its unit rate or measurement.",
+        "prompts": [
+          "Round 3.496 meters to the nearest tenth",
+          "Convert 1.2 kilometers to meters",
+          "Cost per kilogram for $18 and 4 kg"
+        ],
+        "answers": [
+          "3.5 m",
+          "1,200 m",
+          "$4.50/kg"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 9,
+    "topic": "Algebra I · Expressions and polynomials",
+    "objective": "Interpret structure, multiply polynomials, and factor useful expressions.",
+    "activities": [
+      {
+        "id": "math-cc-9-structure-hunt",
+        "title": "Structure Hunt",
+        "directions": "Match each expression to an equivalent form.",
+        "prompts": [
+          "Factor x² − 16",
+          "Factor x² + 7x + 12",
+          "Factor 3x² − 6x"
+        ],
+        "answers": [
+          "(x − 4)(x + 4)",
+          "(x + 3)(x + 4)",
+          "3x(x − 2)"
+        ]
+      },
+      {
+        "id": "math-cc-9-polynomial-builder",
+        "title": "Polynomial Builder",
+        "directions": "Match each expression to an equivalent form.",
+        "prompts": [
+          "(x + 3)(x + 2)",
+          "(x − 4)²",
+          "(2x + 1)(x − 3)"
+        ],
+        "answers": [
+          "x² + 5x + 6",
+          "x² − 8x + 16",
+          "2x² − 5x − 3"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 9,
+    "topic": "Algebra I · Equations and inequalities",
+    "objective": "Model constraints and solve equations, inequalities, and systems.",
+    "activities": [
+      {
+        "id": "math-cc-9-model-and-solve",
+        "title": "Model and Solve",
+        "directions": "Match each model to its solution or interpretation.",
+        "prompts": [
+          "$5 entry plus $3 per ride costs $17. Rides?",
+          "3x − 7 ≥ 8",
+          "2(x + 3) = 18"
+        ],
+        "answers": [
+          "4",
+          "x ≥ 5",
+          "6"
+        ]
+      },
+      {
+        "id": "math-cc-9-systems-challenge",
+        "title": "Systems Challenge",
+        "directions": "Match each model to its solution or interpretation.",
+        "prompts": [
+          "y = 2x and y = x + 4",
+          "x + y = 10 and x − y = 2",
+          "y = 3x and y = 3x − 2"
+        ],
+        "answers": [
+          "(4, 8)",
+          "(6, 4)",
+          "No solution"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 9,
+    "topic": "Algebra I · Linear and exponential functions",
+    "objective": "Use function notation and distinguish constant difference from constant factor.",
+    "activities": [
+      {
+        "id": "math-cc-9-function-features",
+        "title": "Function Features",
+        "directions": "Match each function feature or sequence to its answer.",
+        "prompts": [
+          "f(3) for f(x) = −2x + 5",
+          "Initial value of 8 × 1.2ᵗ",
+          "Growth factor of 50 × 0.9ᵗ"
+        ],
+        "answers": [
+          "−1",
+          "8",
+          "0.9"
+        ]
+      },
+      {
+        "id": "math-cc-9-model-the-pattern",
+        "title": "Model the Pattern",
+        "directions": "Match each function feature or sequence to its answer.",
+        "prompts": [
+          "5, 8, 11, 14",
+          "2, 6, 18, 54",
+          "40, 20, 10, 5"
+        ],
+        "answers": [
+          "Linear, add 3",
+          "Exponential, multiply by 3",
+          "Exponential decay, multiply by 1/2"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 9,
+    "topic": "Algebra I · Quadratic functions",
+    "objective": "Connect zeros, vertices, and forms of a quadratic.",
+    "activities": [
+      {
+        "id": "math-cc-9-quadratic-quest",
+        "title": "Quadratic Quest",
+        "directions": "Match each expression or graph feature to its answer.",
+        "prompts": [
+          "Zeros of (x − 2)(x + 5)",
+          "Vertex of (x − 3)² + 1",
+          "Opening of −x² + 4x + 1"
+        ],
+        "answers": [
+          "2 and −5",
+          "(3, 1)",
+          "Down"
+        ]
+      },
+      {
+        "id": "math-cc-9-complete-and-compare",
+        "title": "Complete and Compare",
+        "directions": "Match each expression or graph feature to its answer.",
+        "prompts": [
+          "x² + 6x + 9",
+          "Minimum of (x + 4)² − 2",
+          "Axis of symmetry of (x − 5)² + 1"
+        ],
+        "answers": [
+          "(x + 3)²",
+          "−2",
+          "x = 5"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 9,
+    "topic": "Algebra I · Data and models",
+    "objective": "Compare center and spread and interpret a linear model and residual.",
+    "activities": [
+      {
+        "id": "math-cc-9-compare-the-samples",
+        "title": "Compare the Samples",
+        "directions": "Match each data or model clue to its value.",
+        "prompts": [
+          "Median of 2, 3, 7, 9, 10",
+          "Range of 4, 5, 10, 13",
+          "Mean of 4, 7, 13"
+        ],
+        "answers": [
+          "7",
+          "9",
+          "8"
+        ]
+      },
+      {
+        "id": "math-cc-9-model-check",
+        "title": "Model Check",
+        "directions": "Match each data or model clue to its value.",
+        "prompts": [
+          "Slope in predicted y = 4x + 3",
+          "Predicted value at x of 2",
+          "Actual is 14 and predicted is 11. Residual?"
+        ],
+        "answers": [
+          "4",
+          "11",
+          "3"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 10,
+    "topic": "Geometry · Transformations and congruence",
+    "objective": "Use rigid motions and valid triangle congruence criteria.",
+    "activities": [
+      {
+        "id": "math-cc-10-move-without-stretching",
+        "title": "Move Without Stretching",
+        "directions": "Match each clue to its image or criterion.",
+        "prompts": [
+          "Reflect (4, −1) across y-axis",
+          "Rotate (3, 2) 90° counterclockwise",
+          "Translate (−2, 1) three units right"
+        ],
+        "answers": [
+          "(−4, −1)",
+          "(−2, 3)",
+          "(1, 1)"
+        ]
+      },
+      {
+        "id": "math-cc-10-triangle-match",
+        "title": "Triangle Match",
+        "directions": "Match each clue to its image or criterion.",
+        "prompts": [
+          "Three corresponding sides equal",
+          "Two sides and their included angle equal",
+          "Two angles and their included side equal"
+        ],
+        "answers": [
+          "SSS",
+          "SAS",
+          "ASA"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 10,
+    "topic": "Geometry · Proof and constructions",
+    "objective": "Use geometric definitions and identify valid proof steps.",
+    "activities": [
+      {
+        "id": "math-cc-10-proof-pairs",
+        "title": "Proof Pairs",
+        "directions": "Match each statement to its justification or construction.",
+        "prompts": [
+          "Opposite angles at an intersection are congruent",
+          "Two angles on a straight line total 180°",
+          "A triangle’s interior angles total 180°"
+        ],
+        "answers": [
+          "Vertical angles theorem",
+          "Linear pair",
+          "Triangle angle sum"
+        ]
+      },
+      {
+        "id": "math-cc-10-construction-clues",
+        "title": "Construction Clues",
+        "directions": "Match each statement to its justification or construction.",
+        "prompts": [
+          "Points equally distant from two endpoints",
+          "Points equally distant from two sides of an angle",
+          "All points a fixed distance from a center"
+        ],
+        "answers": [
+          "Perpendicular bisector",
+          "Angle bisector",
+          "Circle"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 10,
+    "topic": "Geometry · Similarity and right triangles",
+    "objective": "Use similarity, scale factors, and trigonometric ratios.",
+    "activities": [
+      {
+        "id": "math-cc-10-scale-challenge",
+        "title": "Scale Challenge",
+        "directions": "Match each situation to the corresponding ratio or length.",
+        "prompts": [
+          "Side 6 maps to 15. Scale factor?",
+          "Scale factor 3. Area factor?",
+          "A 10 m pole casts a 5 m shadow. Height for an 8 m shadow?"
+        ],
+        "answers": [
+          "5/2",
+          "9",
+          "16 m"
+        ]
+      },
+      {
+        "id": "math-cc-10-trig-toolbox",
+        "title": "Trig Toolbox",
+        "directions": "Match each situation to the corresponding ratio or length.",
+        "prompts": [
+          "Opposite 3, hypotenuse 5. Sine?",
+          "Adjacent 12, hypotenuse 13. Cosine?",
+          "Opposite 5, adjacent 12. Tangent?"
+        ],
+        "answers": [
+          "3/5",
+          "12/13",
+          "5/12"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 10,
+    "topic": "Geometry · Circles and coordinates",
+    "objective": "Use circle relationships, distance, slope, and coordinate equations.",
+    "activities": [
+      {
+        "id": "math-cc-10-circle-track",
+        "title": "Circle Track",
+        "directions": "Match each clue to its measure or equation.",
+        "prompts": [
+          "A 60° arc in a circle of radius 6. Arc length?",
+          "A 90° sector in a circle of radius 4. Area?",
+          "Inscribed angle intercepts a 100° arc"
+        ],
+        "answers": [
+          "2π",
+          "4π",
+          "50°"
+        ]
+      },
+      {
+        "id": "math-cc-10-coordinate-detective",
+        "title": "Coordinate Detective",
+        "directions": "Match each clue to its measure or equation.",
+        "prompts": [
+          "Distance from (1, 1) to (4, 5)",
+          "Midpoint of (2, 4) and (6, 8)",
+          "Circle centered at (0, 0), radius 3"
+        ],
+        "answers": [
+          "5",
+          "(4, 6)",
+          "x² + y² = 9"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 10,
+    "topic": "Geometry · Solids and modeling",
+    "objective": "Use volumes and geometric measurements to model real situations.",
+    "activities": [
+      {
+        "id": "math-cc-10-solid-workshop",
+        "title": "Solid Workshop",
+        "directions": "Match each model to its exact volume or cost.",
+        "prompts": [
+          "Cylinder radius 3 and height 4",
+          "Cone radius 3 and height 4",
+          "Sphere radius 6"
+        ],
+        "answers": [
+          "36π cubic units",
+          "12π cubic units",
+          "288π cubic units"
+        ]
+      },
+      {
+        "id": "math-cc-10-design-studio",
+        "title": "Design Studio",
+        "directions": "Match each model to its exact volume or cost.",
+        "prompts": [
+          "Floor area of a 6 m by 8 m room",
+          "Carpet for 48 m² at $10 per m²",
+          "Diagonal of a 6 m by 8 m room"
+        ],
+        "answers": [
+          "48 m²",
+          "$480",
+          "10 m"
+        ]
+      }
+    ]
+  },
+  {
+    "grade": 10,
+    "topic": "Geometry pathway · Probability",
+    "objective": "Use conditional probability and test whether events are independent.",
+    "activities": [
+      {
+        "id": "math-cc-10-chance-lab",
+        "title": "Chance Lab",
+        "directions": "Match each clue or situation to its probability or classification.",
+        "prompts": [
+          "Red card given that it is a heart in a deck",
+          "Heart given that the card is red",
+          "Roll an even number and then a 6 on separate dice rolls"
+        ],
+        "answers": [
+          "1",
+          "1/2",
+          "1/12"
+        ]
+      },
+      {
+        "id": "math-cc-10-independent-or-related",
+        "title": "Independent or Related?",
+        "directions": "Match each clue or situation to its probability or classification.",
+        "prompts": [
+          "Two flips of a fair coin",
+          "Two card draws without replacement",
+          "If P(A) is 1/4 and P(B) is 1/2 and independent, P(both)?"
+        ],
+        "answers": [
+          "Independent",
+          "Dependent",
+          "1/8"
+        ]
+      }
+    ]
+  }
+]

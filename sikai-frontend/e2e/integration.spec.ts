@@ -809,8 +809,10 @@ test('live teacher availability, student booking, messaging, meeting link and ca
     const mathActivity = page.getByLabel('Math activity', { exact: true });
     for (let gradeNumber = 0; gradeNumber <= 10; gradeNumber++) {
       await grade.selectOption(String(gradeNumber));
-      await expect(mathActivity.locator('option')).toHaveCount(5);
+      await expect(mathActivity.locator('option')).toHaveCount(gradeNumber >= 9 ? 17 : 15);
     }
+    await mathActivity.selectOption('math-cc-10-trig-toolbox');
+    await expect(page.getByText('Use similarity, scale factors, and trigonometric ratios.', { exact: false })).toBeVisible();
     await mathActivity.selectOption('math-trig-ratios');
     await expect(page.getByRole('heading', { name: 'Choose the Trig Ratio' })).toBeVisible();
     await page.getByRole('button', { name: 'Preview activity' }).click();

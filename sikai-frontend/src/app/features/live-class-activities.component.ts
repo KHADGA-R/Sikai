@@ -28,7 +28,7 @@ interface Run {
   grade?: { score: number; maxPoints: number; feedback: string };
 }
 interface LibraryItem { id: string; title: string; courseTitle: string; published: boolean; }
-interface MathTemplate { id: string; title: string; grade: number; instructions: string; minutes: number; }
+interface MathTemplate { id: string; title: string; grade: number; instructions: string; minutes: number; topic: string; objective: string; }
 
 @Component({
   selector: 'app-live-class-activities',
@@ -55,8 +55,12 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
             @if (gradeTemplates().length > 1) {
               <label>Math activity
                 <select aria-label="Math activity" [value]="choice()" (change)="selectMathTemplate($any($event.target).value)">
-                  @for (item of gradeTemplates(); track item.id) {
-                    <option [value]="item.id" [selected]="item.id === choice()">{{item.title}}</option>
+                  @for (group of mathTopics(); track group.topic) {
+                    <optgroup [label]="group.topic">
+                      @for (item of group.items; track item.id) {
+                        <option [value]="item.id" [selected]="item.id === choice()">{{item.title}}</option>
+                      }
+                    </optgroup>
                   }
                 </select>
               </label>
@@ -68,6 +72,7 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
             @if (mathSelection(); as template) {
               <div class="math-template">
                 <h3>{{template.title}}</h3>
+                @if (template.objective) { <p><strong>Learning goal</strong> · {{template.objective}}</p> }
                 <p>{{template.instructions}}</p>
                 <small>Suggested time · {{template.minutes}} minutes</small>
               </div>
@@ -277,6 +282,15 @@ export class LiveClassActivitiesComponent {
   readonly mathMode = signal(false);
   readonly mathTemplates = signal<MathTemplate[]>([]);
   readonly gradeTemplates = computed(() => this.mathTemplates().filter(item => item.grade === this.grade()));
+  readonly mathTopics = computed(() => {
+    const topics = new Map<string, MathTemplate[]>();
+    for (const item of this.gradeTemplates()) {
+      const topic = item.topic || 'Extra practice';
+      if (!topics.has(topic)) topics.set(topic, []);
+      topics.get(topic)!.push(item);
+    }
+    return Array.from(topics, ([topic, items]) => ({ topic, items }));
+  });
   readonly mathLoading = signal(false);
   readonly mathError = signal('');
   readonly mathSelection = computed(() => this.mathMode() ? this.mathTemplates().find(item => item.id === this.choice()) : undefined);

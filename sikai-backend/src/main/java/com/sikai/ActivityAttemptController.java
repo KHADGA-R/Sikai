@@ -187,7 +187,8 @@ public class ActivityAttemptController {
     public Object mathLibrary(@PathVariable String slotId, @AuthenticationPrincipal AuthService.User user) {
         requireTeacher(slotId, user);
         return math.all().stream().map(template -> Map.of("id", template.id(), "grade", template.grade(),
-            "title", template.title(), "instructions", template.instructions(), "minutes", template.minutes())).toList();
+            "title", template.title(), "instructions", template.instructions(), "minutes", template.minutes(),
+            "topic", template.topic(), "objective", template.objective())).toList();
     }
 
     @PatchMapping(LIVE + "/{runId}")

@@ -1,5 +1,7 @@
 package com.sikai;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.*;
 import org.springframework.stereotype.Component;
@@ -9,7 +11,11 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Component
 public class MathActivityLibrary {
     record Template(String id, int grade, String title, String instructions, int minutes,
-                    AssignmentActivityController.Definition activity, String image) {
+                    AssignmentActivityController.Definition activity, String image, String topic, String objective) {
+        Template(String id, int grade, String title, String instructions, int minutes,
+                 AssignmentActivityController.Definition activity, String image) {
+            this(id, grade, title, instructions, minutes, activity, image, "Extra practice", "");
+        }
         Map<String,Object> record() {
             var row = new HashMap<String,Object>(Map.of("title", title, "instructions", instructions, "activity_published", true, "grade", grade));
             if (image != null) row.put("activity_image", image);
@@ -17,7 +23,7 @@ public class MathActivityLibrary {
         }
     }
 
-    private final List<Template> templates = List.of(
+    private static final List<Template> STARTER = List.of(
         picture("math-count", 0, "Count and Match", "Count the dots in each box, then place the matching number.",
             3, "Three boxes of counters: two dots, five dots, and eight dots, from left to right.",
             List.of("Box A", "Box B", "Box C"), List.of("2", "5", "8")),
@@ -184,6 +190,33 @@ public class MathActivityLibrary {
             List.of("Circumference", "Area of the full circle", "Arc length for a 90° central angle", "Area of a 90° sector"),
             List.of("12π cm", "36π cm²", "3π cm", "9π cm²"), 1, 2, 3, 4)
     );
+
+    record Unit(int grade, String topic, String objective, List<Practice> activities) {}
+    record Practice(String id, String title, String directions, List<String> prompts, List<String> answers) {}
+    private final List<Template> templates;
+
+    public MathActivityLibrary(ObjectMapper mapper) throws IOException {
+        try (var stream = MathActivityLibrary.class.getResourceAsStream("/math-activities/common-core.json")) {
+            if (stream == null) throw new IllegalStateException("Missing Common Core activity library");
+            List<Unit> units = mapper.readValue(stream, new TypeReference<>() {});
+            List<Template> library = new ArrayList<>(STARTER);
+            Set<String> ids = new HashSet<>();
+            STARTER.forEach(template -> ids.add(template.id()));
+            for (var unit : units) for (var practice : unit.activities()) {
+                if (!ids.add(practice.id()) || practice.prompts().size() < 2 || practice.prompts().size() > 12 ||
+                    practice.prompts().size() != practice.answers().size() ||
+                    new HashSet<>(practice.answers()).size() != practice.answers().size()) {
+                    throw new IllegalStateException("Invalid math activity " + practice.id());
+                }
+                int[] targets = java.util.stream.IntStream.rangeClosed(1, practice.prompts().size()).toArray();
+                var template = text(practice.id(), unit.grade(), practice.title(), practice.directions(),
+                    unit.grade() <= 2 ? 3 : 5, "match", practice.prompts(), practice.answers(), targets);
+                library.add(new Template(template.id(), template.grade(), template.title(), template.instructions(),
+                    template.minutes(), template.activity(), null, unit.topic(), unit.objective()));
+            }
+            templates = List.copyOf(library);
+        }
+    }
 
     List<Template> all() { return templates; }
 
