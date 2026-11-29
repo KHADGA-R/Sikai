@@ -1,0 +1,446 @@
+[
+  {
+    "name": "My First Nepali",
+    "ne": "मेरो पहिलो नेपाली",
+    "goal": "Introduce yourself and recognize vowels.",
+    "project": "Name badge and self-introduction recording or live presentation.",
+    "model": "मेरो नाम ___ हो। / मलाई सन्चै छ।",
+    "weeks": [
+      [
+        "Greetings and introduction",
+        "Introduce yourself",
+        "नमस्ते / धन्यवाद / मेरो नाम",
+        "Greet a partner morning or afternoon; respond when greeted.",
+        "Use a greeting, your name, and one polite closing."
+      ],
+      [
+        "Vowels अ आ इ ई उ ऊ",
+        "Recognize and trace six vowels",
+        "अ आ इ ई उ ऊ / आम / ऊन",
+        "Sort six vowel cards as the teacher reads them aloud.",
+        "Trace or write the six vowels; point to a spoken vowel."
+      ],
+      [
+        "Vowels ऋ ए ऐ ओ औ अं अः",
+        "Vowel pronunciation games",
+        "ऋ ए ऐ ओ औ अं अः / ऐना / औषधि",
+        "Find two target vowel symbols in a set and repeat their sounds.",
+        "Contrast one pair of symbols and read an example with help."
+      ],
+      [
+        "Numbers १–१०",
+        "Review and speaking check",
+        "एक, दुई, तीन, चार, पाँच, छ, सात, आठ, नौ, दस",
+        "Count classroom items aloud and match two numerals to sets.",
+        "Introduce yourself and count five or more items without a model."
+      ]
+    ]
+  },
+  {
+    "name": "My Family",
+    "ne": "मेरो परिवार",
+    "goal": "Identify relatives and learn initial consonants.",
+    "project": "Make a family or fictional family tree and present it.",
+    "model": "यी मेरी आमा हुनुहुन्छ। / उहाँ मेरो दाइ हुनुहुन्छ।",
+    "weeks": [
+      [
+        "Family relationships",
+        "Introduce your family",
+        "आमा / बुबा / दाइ / भाइ / दिदी / बहिनी",
+        "Match family words to drawings or invented characters.",
+        "Introduce two people politely without needing family photos."
+      ],
+      [
+        "Consonants क ख ग घ ङ",
+        "Recognize and write five consonants",
+        "क ख ग घ ङ / घर / गाई",
+        "Listen for and choose a target consonant; distinguish क and ख.",
+        "Write or arrange the five letters in order."
+      ],
+      [
+        "Consonants च छ ज झ ञ",
+        "Picture matching",
+        "च छ ज झ ञ / चरा / झोला",
+        "Say and point to the letter that starts चरा or झोला.",
+        "Pair familiar pictures with starting consonants and explain a choice."
+      ],
+      [
+        "Consonants ट ठ ड ढ ण",
+        "Family conversation and review",
+        "ट ठ ड ढ ण / टाउको / ढोका / हजुरआमा",
+        "Compare the shapes of two similar letters and say their names.",
+        "Role-play a warm call to a relative or fictional elder."
+      ]
+    ]
+  },
+  {
+    "name": "My Home",
+    "ne": "मेरो घर",
+    "goal": "Name household objects, colors and shapes and review consonants.",
+    "project": "Draw and label a house or imaginary room.",
+    "model": "यो मेरो घर हो। / त्यो ढोका हो।",
+    "weeks": [
+      [
+        "Consonants त थ द ध न",
+        "Household vocabulary",
+        "त थ द ध न / ढोका / झ्याल / किताब",
+        "Identify one of the five consonants in a mixed set.",
+        "Play a home-item hunt using drawings or objects and name them."
+      ],
+      [
+        "Consonants प फ ब भ म",
+        "Colors and shapes",
+        "प फ ब भ म / रातो / निलो / हरियो / गोलो",
+        "Read and compare ब and भ; match a letter to a spoken sound.",
+        "Describe an item using one color and one shape."
+      ],
+      [
+        "Consonants य र ल व श ष स ह",
+        "Build simple words",
+        "य र ल व श ष स ह / वन / रथ / कलम",
+        "Find target letters in word cards and sort visually similar letters.",
+        "Build and read short familiar words from letter cards."
+      ],
+      [
+        "Conjuncts क्ष त्र ज्ञ and numbers ११–२०",
+        "Quarter 1 checkpoint",
+        "क्ष / त्र / ज्ञ / एघार / बाह्र / बीस",
+        "Recognize three conjunct forms and count items toward twenty.",
+        "Show letter recognition, self and family introduction, and counting."
+      ]
+    ]
+  },
+  {
+    "name": "Food and Drinks",
+    "ne": "खानेकुरा र पेय पदार्थ",
+    "goal": "Express preferences and requests and recognize vowel signs.",
+    "project": "Present a favorite food or an imagined menu.",
+    "model": "मलाई पानी दिनुहोस्। / मलाई मःमः मन पर्छ।",
+    "weeks": [
+      [
+        "Fruits and vegetables",
+        "Food vocabulary games",
+        "स्याउ / केरा / आलु / गाजर",
+        "Sort foods as fruits or vegetables and say their Nepali names.",
+        "Ask and answer about one food you like."
+      ],
+      [
+        "Vowel signs ा ि ी",
+        "Read and write words with signs",
+        "का / कि / की / दाल / किताब",
+        "Use क to compare the three signs, including the position of ि.",
+        "Read then write or build two short words with the target signs."
+      ],
+      [
+        "Vowel signs ु ू ृ े",
+        "Nepali food and drinks",
+        "कु / कू / कृ / के / दूध / केरा",
+        "Match each written form to its modeled sound.",
+        "Make a drink-and-food pair and ask for it politely."
+      ],
+      [
+        "Vowel signs ै ो ौ ं ः",
+        "Restaurant role-play",
+        "कै / को / कौ / अं / अः / पानी / भात",
+        "Identify a vowel sign in a familiar word and compare its sound.",
+        "Take turns ordering and serving a drink or meal."
+      ]
+    ]
+  },
+  {
+    "name": "My Daily Routine",
+    "ne": "मेरो दैनिकी",
+    "goal": "Describe routines and time and read familiar words with vowel signs.",
+    "project": "Create an illustrated routine chart.",
+    "model": "म बिहान उठ्छु। / म विद्यालय जान्छु।",
+    "weeks": [
+      [
+        "Morning and evening routines",
+        "Action vocabulary",
+        "बिहान / साँझ / उठ्नु / सुत्नु / पढ्नु",
+        "Order two morning or evening actions and say them aloud.",
+        "Act an action and have a partner name it in Nepali."
+      ],
+      [
+        "Days of the week",
+        "Make a daily schedule",
+        "आइतबार / सोमबार / मंगलबार / बुधबार / बिहीबार / शुक्रबार / शनिबार",
+        "Sequence the days with a classroom calendar.",
+        "Describe one activity you do on a chosen day."
+      ],
+      [
+        "Numbers २१–५० and time",
+        "Time conversation",
+        "एक्काइस / तीस / चालीस / पचास / बजे",
+        "Read selected numbers with a visible chart and match them to quantities.",
+        "Ask and answer when one daily action happens."
+      ],
+      [
+        "Barhakhari practice",
+        "Routine presentation",
+        "क का कि की कु कू कृ के कै को कौ कं कः",
+        "Read a consonant-vowel row and compare how each sign changes the sound.",
+        "Present your routine with ordered actions and a time cue."
+      ]
+    ]
+  },
+  {
+    "name": "School and Friends",
+    "ne": "मेरो विद्यालय र साथीहरू",
+    "goal": "Ask questions and form meaningful sentences.",
+    "project": "Present your school and friends or an invented classroom.",
+    "model": "तिमी कुन कक्षामा पढ्छौ? / म ___ कक्षामा पढ्छु।",
+    "weeks": [
+      [
+        "School objects and subjects",
+        "Classroom conversation",
+        "विद्यालय / शिक्षक / साथी / कापी / कलम / झोला",
+        "Label objects and say what is inside a pretend school bag.",
+        "Use one classroom request and response with a partner."
+      ],
+      [
+        "Pronouns",
+        "Respectful language",
+        "म / हामी / तिमी / तपाईं / ऊ / उनी",
+        "Match pronouns to speakers, listeners, and people discussed.",
+        "Adjust how you address a friend and an adult in a role-play."
+      ],
+      [
+        "Questions",
+        "Interview games",
+        "के / को / कहाँ / कहिले / किन / कसरी",
+        "Choose the question word needed to ask about a person, place, or time.",
+        "Ask a partner a question and relay one detail they share."
+      ],
+      [
+        "Read and write sentences",
+        "Quarter 2 checkpoint",
+        "यो मेरो कापी हो। / तपाईं कहाँ बस्नुहुन्छ?",
+        "Reorder a simple sentence and read it aloud.",
+        "Show a question, polite request, reading of familiar words, and short writing."
+      ]
+    ]
+  },
+  {
+    "name": "Nature and Weather",
+    "ne": "प्रकृति र मौसम",
+    "goal": "Describe animals, nature, and weather.",
+    "project": "Make an animal or nature picture book.",
+    "model": "आज धेरै जाडो छ। / बाघ जङ्गली जनावर हो।",
+    "weeks": [
+      [
+        "Domestic and wild animals",
+        "Animal descriptions",
+        "कुकुर / बिरालो / हात्ती / बाघ / घरपालुवा / जङ्गली",
+        "Group familiar animals and name one in each group.",
+        "Describe an animal so a partner can guess it."
+      ],
+      [
+        "Birds and plants",
+        "Nature vocabulary",
+        "चरा / फूल / रूख / नदी / हिमाल",
+        "Match nature images to familiar words.",
+        "Name what you see in an illustrated landscape and give one detail."
+      ],
+      [
+        "Weather and seasons",
+        "Weather report",
+        "घाम / वर्षा / हिउँ / गर्मी / जाडो",
+        "Choose suitable weather words for a day or picture.",
+        "Give a forecast for an imagined place or tomorrow."
+      ],
+      [
+        "Adjectives and plurals",
+        "Read a short nature story",
+        "ठूलो / सानो / ठूला घरहरू / चराहरू",
+        "Change a descriptive phrase from one item to many.",
+        "Read or listen to a two-event nature story and retell its sequence."
+      ]
+    ]
+  },
+  {
+    "name": "Shopping and Travel",
+    "ne": "किनमेल र यात्रा",
+    "goal": "Communicate in travel and shopping situations.",
+    "project": "Plan an imaginary trip to Nepal.",
+    "model": "यो कति रुपैयाँ पर्छ? / बस कहाँ रोकिन्छ?",
+    "weeks": [
+      [
+        "Transport",
+        "Travel conversation",
+        "बस / विमान / रेल / टिकट / यात्रा",
+        "Match transport choices to imaginary journeys.",
+        "Ask about a ticket, destination, or departure."
+      ],
+      [
+        "Shopping and numbers ५१–१००",
+        "Virtual marketplace",
+        "एकाउन्न / साठी / सत्तरी / असी / नब्बे / सय / रुपैयाँ",
+        "Read sample prices using a reference chart.",
+        "Shop for an item using a price question and a response."
+      ],
+      [
+        "Directions and locations",
+        "Map conversation",
+        "दायाँ / बायाँ / सिधा / नजिक / टाढा",
+        "Give one direction on a simple map.",
+        "Guide a partner to a location using a short sequence."
+      ],
+      [
+        "Past and future tense",
+        "Travel role-play",
+        "म गएँ। / म जानेछु। / हिजो / भोलि",
+        "Link a past or future sentence to the proper time cue.",
+        "Role-play travel and tell what happened or what will happen next."
+      ]
+    ]
+  },
+  {
+    "name": "Feelings and Hobbies",
+    "ne": "भावना, स्वास्थ्य र रुचि",
+    "goal": "Express emotions, needs, and interests.",
+    "project": "Present a hobby with a reason or demonstration.",
+    "model": "मलाई फुटबल खेल्न मन पर्छ। / मेरो टाउको दुख्यो।",
+    "weeks": [
+      [
+        "Feelings",
+        "Express emotions",
+        "खुसी / दुःखी / डर / रिस / थकाइ",
+        "Match emotions to fictional scenarios or character drawings.",
+        "Say how a character feels and, with support, why."
+      ],
+      [
+        "Body parts and health",
+        "Doctor role-play",
+        "टाउको / हात / खुट्टा / पेट / दुख्यो",
+        "Name body parts in a teacher-led pointing activity.",
+        "Role-play telling a doctor one symptom and listening to a reply."
+      ],
+      [
+        "Sports and hobbies",
+        "Hobby interview",
+        "खेल / गीत / चित्र / नाच / रुचि",
+        "Name two hobbies and state one preference.",
+        "Interview a partner about an interest and report their answer."
+      ],
+      [
+        "Connectors and, but, because",
+        "Quarter 3 checkpoint",
+        "र / तर / किनभने",
+        "Join two ideas with a connector that fits the meaning.",
+        "Show a need or preference, a tense change, and a short story retell."
+      ]
+    ]
+  },
+  {
+    "name": "Nepal and Culture",
+    "ne": "नेपाल र हाम्रो संस्कृति",
+    "goal": "Discuss diverse traditions and aspects of heritage.",
+    "project": "Present a tradition, place, or identity connection of your choice.",
+    "model": "नेपालमा धेरै भाषा बोलिन्छन्। / हाम्रो परिवारमा ___।",
+    "weeks": [
+      [
+        "Geography, flag, and symbols",
+        "Explore Nepal",
+        "नेपाल / झण्डा / हिमाल / पहाड / तराई",
+        "Locate Nepal on a map and describe one geographic feature or symbol.",
+        "Give a short virtual tour stop and explain one thing visitors might see."
+      ],
+      [
+        "Dashain and Tihar",
+        "Festival storytelling",
+        "दशैँ / तिहार / टीका / बत्ती",
+        "Compare two practices without assuming all families celebrate.",
+        "Tell or illustrate a short festival sequence based on a chosen example."
+      ],
+      [
+        "Holi, Losar, Chhath, and Eid",
+        "Cultural sharing",
+        "होली / ल्होसार / छठ / ईद",
+        "Identify a detail from a teacher-provided account of a celebration.",
+        "Share or compare an example respectfully, including “some families.”"
+      ],
+      [
+        "Clothing, music, food, and customs",
+        "Cultural presentation",
+        "लुगा / सङ्गीत / खाना / चलन",
+        "Choose an item or practice to describe in an imaginary exhibition.",
+        "Present a cultural detail using respectful language or an honorific."
+      ]
+    ]
+  },
+  {
+    "name": "Stories and Creative Writing",
+    "ne": "कथा र सिर्जनात्मक लेखन",
+    "goal": "Understand stories and express ideas creatively.",
+    "project": "Write, illustrate, or tell an original short story.",
+    "model": "एक दिन ___। / त्यसपछि ___। / अन्त्यमा ___।",
+    "weeks": [
+      [
+        "Folktales",
+        "Story comprehension",
+        "कथा / पात्र / सुरु / अन्त्य",
+        "Identify who a story is about and where it happens.",
+        "Order events and give a detail from the story to explain the order."
+      ],
+      [
+        "Conjunct letters क्त न्द स्त प्र क्र श्र",
+        "Read and spell",
+        "क्त / न्द / स्त / प्र / क्र / श्र / नमस्ते / प्रकाश",
+        "Spot a target conjunct in a familiar word or sample card.",
+        "Build or write two words, reading them aloud with support."
+      ],
+      [
+        "Nouns, pronouns, verbs, and adjectives",
+        "Grammar games",
+        "नाम / सर्वनाम / क्रिया / विशेषण / घरमा / घरबाट",
+        "Sort examples by what each word does in its sentence.",
+        "Change a noun, action, or description to make a new sentence."
+      ],
+      [
+        "Creative writing",
+        "Story presentation",
+        "घरमा / घरबाट / घरसम्म / सुरु / अन्त्य",
+        "Plan a character, place, and event and choose a connecting phrase.",
+        "Share your story and answer a listener’s question."
+      ]
+    ]
+  },
+  {
+    "name": "Graduation",
+    "ne": "म नेपाली बोल्छु",
+    "goal": "Use Nepali independently in familiar situations.",
+    "project": "Share a final age-appropriate presentation with reflection.",
+    "model": "मेरो परिवार / मेरो नेपाल / मेरो मनपर्ने कथा",
+    "weeks": [
+      [
+        "Real-life conversation review",
+        "Family interview",
+        "नमस्ते / कहाँ / किन / मन पर्छ",
+        "Choose a familiar home, school, or shopping scenario and converse.",
+        "Interview a relative, partner, or fictional guest and summarize a detail."
+      ],
+      [
+        "Reading comprehension",
+        "Independent writing",
+        "पात्र / ठाउँ / कारण / त्यसपछि",
+        "Read or listen to a short passage and identify its main idea.",
+        "Write a response suited to your age band with at least one specific detail."
+      ],
+      [
+        "Speaking practice",
+        "Project rehearsal",
+        "पहिले / त्यसपछि / अन्त्यमा / धन्यवाद",
+        "Practice a clear introduction and one connected idea.",
+        "Rehearse your project, time it, and improve one part after feedback."
+      ],
+      [
+        "Final assessment",
+        "Graduation showcase",
+        "म नेपाली बोल्छु। / मेरो मनपर्ने कुरा ___ हो।",
+        "Complete listening, speaking, reading, and writing tasks at your level.",
+        "Present your project, answer a follow-up, and set a next learning goal."
+      ]
+    ]
+  }
+]
