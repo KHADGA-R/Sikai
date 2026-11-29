@@ -43,6 +43,7 @@
     "activities": [
       {
         "id": "math-cc-0-snack-time",
+        "illustrations": ["🍎🍎 + 🍎🍎🍎","🍘🍘🍘🍘🍘🍘🍘\n− 🍘🍘🍘🍘","🫐🫐🫐🫐 + 🫐🫐"],
         "title": "Snack Time",
         "directions": "Match each story or number sentence to its answer.",
         "prompts": [
@@ -80,6 +81,7 @@
     "activities": [
       {
         "id": "math-cc-0-ten-and-friends",
+        "illustrations": ["🔟 + 🟣🟣","🔟 + 🟣🟣🟣🟣🟣","🔟 + 🟣🟣🟣🟣\n🟣🟣🟣🟣"],
         "title": "Ten and Friends",
         "directions": "Match each model or clue to a teen number.",
         "prompts": [
@@ -117,6 +119,7 @@
     "activities": [
       {
         "id": "math-cc-0-toy-shelf",
+        "illustrations": ["🧱🧱🧱🧱\n🚗🚗","🟦🟦🟦🟦🟦\n⚽⚽⚽","🖍️🖍️🖍️🖍️🖍️🖍️\n🖊️🖊️"],
         "title": "Toy Shelf",
         "directions": "Read each mini story and pick its answer.",
         "prompts": [
@@ -154,6 +157,7 @@
     "activities": [
       {
         "id": "math-cc-0-shape-safari",
+        "illustrations": ["🔺","⚽","🎲"],
         "title": "Shape Safari",
         "directions": "Match each clue to a shape or position word.",
         "prompts": [
@@ -169,6 +173,7 @@
       },
       {
         "id": "math-cc-0-where-is-it",
+        "illustrations": ["📕\n▰","▰\n👟","☕ 🍽️"],
         "title": "Where Is It?",
         "directions": "Match each clue to a shape or position word.",
         "prompts": [

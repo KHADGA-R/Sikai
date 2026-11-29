@@ -192,7 +192,8 @@ public class MathActivityLibrary {
     );
 
     record Unit(int grade, String topic, String objective, List<Practice> activities) {}
-    record Practice(String id, String title, String directions, List<String> prompts, List<String> answers) {}
+    record Practice(String id, String title, String directions, List<String> prompts, List<String> answers,
+                    List<String> illustrations) {}
     private final List<Template> templates;
 
     public MathActivityLibrary(ObjectMapper mapper) throws IOException {
@@ -211,8 +212,15 @@ public class MathActivityLibrary {
                 int[] targets = java.util.stream.IntStream.rangeClosed(1, practice.prompts().size()).toArray();
                 var template = text(practice.id(), unit.grade(), practice.title(), practice.directions(),
                     unit.grade() <= 2 ? 3 : 5, "match", practice.prompts(), practice.answers(), targets);
+                var definition = template.activity();
+                if (practice.illustrations() != null) {
+                    if (practice.illustrations().size() != targets.length) throw new IllegalStateException("Invalid illustrations for " + practice.id());
+                    var illustrated = definition.targets().stream().map(target -> new AssignmentActivityController.Target(
+                        target.id(), target.label(), null, null, practice.illustrations().get(target.id() - 1))).toList();
+                    definition = new AssignmentActivityController.Definition(definition.mode(), illustrated, definition.cards(), null);
+                }
                 library.add(new Template(template.id(), template.grade(), template.title(), template.instructions(),
-                    template.minutes(), template.activity(), null, unit.topic(), unit.objective()));
+                    template.minutes(), definition, null, unit.topic(), unit.objective()));
             }
             templates = List.copyOf(library);
         }

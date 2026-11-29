@@ -23,7 +23,10 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class AssignmentActivityController {
     public record Target(@Positive int id, @NotBlank @Size(max=100) String label,
                          @DecimalMin("0") @DecimalMax("1") Double x,
-                         @DecimalMin("0") @DecimalMax("1") Double y) {}
+                         @DecimalMin("0") @DecimalMax("1") Double y,
+                         @Size(max=160) String illustration) {
+        public Target(int id, String label, Double x, Double y) { this(id, label, x, y, null); }
+    }
     public record Card(@Positive int id, @NotBlank @Size(max=80) String label, @Positive int targetId) {}
     public record Definition(@NotNull @Pattern(regexp="match|sort|label") String mode,
                              @NotNull @Size(min=2,max=12) List<@NotNull @Valid Target> targets,

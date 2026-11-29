@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ApiService } from '../core/api.service';
 
 export interface ActivityTile { id: number; label: string; }
-export interface ActivityTarget extends ActivityTile { x?: number; y?: number; }
+export interface ActivityTarget extends ActivityTile { x?: number; y?: number; illustration?: string; }
 export interface Activity {
   mode: 'match' | 'sort' | 'label';
   targets: ActivityTarget[];
@@ -66,9 +66,13 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
           @let shape = pin == null ? shapeNames[target.label] : undefined;
           <button type="button" class="target-label" [class.shape-text]="pin == null && isShapeText(target.label)"
                   [class.shape-target]="!!shape" [class.pattern-target]="pin == null && !shape && isShapeText(target.label)"
+                  [class.illustrated-target]="pin == null && !!target.illustration"
                   [attr.aria-label]="'Place in ' + (shape ?? target.label)"
                   [title]="shape ?? target.label" [disabled]="locked() || selected() == null" (click)="place(target.id)">
-            @if (shape) {
+            @if (pin == null && target.illustration) {
+              <span class="target-illustration" aria-hidden="true">{{ target.illustration }}</span>
+              <span class="illustrated-prompt">{{ target.label }}</span>
+            } @else if (shape) {
               <span [class]="'shape-graphic ' + shape" aria-hidden="true"></span>
             } @else if (pin != null) { {{ pin }} }
             @else { <ng-container *ngTemplateOutlet="visualLabel; context: {$implicit: target.label}" /> }
@@ -169,6 +173,9 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
     .shape-operator { font-size: 1.5rem; font-weight: 700; }
     .card.shape-text { min-width: 54px; min-height: 54px; }
     .target-label.pattern-target { min-height: 72px; }
+    .target-label.illustrated-target { display: grid; justify-items: center; gap: 8px; padding: 12px; text-align: center; }
+    .target-illustration { font: 1.75rem/1.4 "Segoe UI Emoji", "Apple Color Emoji", sans-serif; white-space: pre-wrap; }
+    .illustrated-prompt { font-size: 1rem; color: inherit; }
     :host(.kindergarten-math) .card:not(.shape-text),
     :host(.kindergarten-math) .target-label:not(.shape-text) { font-size: 1.3rem; }
     :host(.kindergarten-math) .bank .card { min-height: 56px; padding-inline: 14px; }
