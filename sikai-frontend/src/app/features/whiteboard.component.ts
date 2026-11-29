@@ -45,6 +45,7 @@ interface Board {
   mathsShowAll?: boolean;
   supportsCalculatorPreviews?: boolean;
   supportsHistogram?: boolean;
+  canUndoClear?: boolean;
 }
 
 @Component({
@@ -637,6 +638,23 @@ export class WhiteboardComponent {
   async undo(): Promise<void> {
     const mark = this.lastOwnMark();
     if (mark) await this.removeMark(mark.id);
+  }
+
+  async clearPage(everyone: boolean): Promise<void> {
+    if (!this.board()?.instructor || this.busy()) return;
+    if (everyone && !window.confirm('Clear everyone’s marks and objects on this page? You can undo the latest clear.')) return;
+    const page = encodeURIComponent(this.selected().id);
+    await this.write(async () => {
+      await this.api.request('POST', this.resource + '/pages/' + page + '/clear?everyone=' + everyone);
+    });
+  }
+
+  async undoClear(): Promise<void> {
+    if (!this.board()?.instructor || !this.board()?.canUndoClear) return;
+    const page = encodeURIComponent(this.selected().id);
+    await this.write(async () => {
+      await this.api.request('POST', this.resource + '/pages/' + page + '/undo-clear');
+    });
   }
 
   private async saveErasure(surface: Element, points: Point[], radius: number): Promise<void> {

@@ -219,6 +219,19 @@
           </label>
           <button type="button" class="icon-button undo" aria-label="Undo my mark" title="Undo my mark"
             [disabled]="!lastOwnMark() || busy()" (click)="undo()"><app-theme-icon name="undo" /></button>
+          @if (room.instructor) {
+            <details class="insert-menu" #pageMenu>
+              <summary class="tool-select insert-trigger" aria-label="Page options" title="Page options">⋯</summary>
+              <div class="insert-options page-menu-actions" role="group" aria-label="Clear Whiteboard">
+                <strong>Clear Whiteboard</strong>
+                <button type="button" [disabled]="busy()" (click)="pageMenu.open = false; clearPage(false)">My marks</button>
+                <button type="button" [disabled]="busy()" (click)="pageMenu.open = false; clearPage(true)">Everyone’s marks</button>
+              </div>
+            </details>
+            @if (room.canUndoClear) {
+              <button type="button" class="icon-button undo-clear" [disabled]="busy()" (click)="undoClear()">Undo clear</button>
+            }
+          }
         </div>
         @if (tool() !== 'eraser' || answer()) {
           <div class="tool-settings" role="group" aria-label="Selected tool settings">

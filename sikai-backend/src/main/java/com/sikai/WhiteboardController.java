@@ -98,6 +98,18 @@ public class WhiteboardController {
         return board.addMark(slotId, input, user);
     }
 
+    @PostMapping("/pages/{slideId}/clear")
+    public void clearPage(@PathVariable String slotId, @PathVariable String slideId,
+        @RequestParam(defaultValue = "false") boolean everyone, @AuthenticationPrincipal AuthService.User user) {
+        board.clearPage(slotId, slideId, everyone, user);
+    }
+
+    @PostMapping("/pages/{slideId}/undo-clear")
+    public void undoClear(@PathVariable String slotId, @PathVariable String slideId,
+        @AuthenticationPrincipal AuthService.User user) {
+        board.undoClear(slotId, slideId, user);
+    }
+
     @PatchMapping("/marks/{markId}/text")
     public void updateText(@PathVariable String slotId, @PathVariable String markId, @Valid @RequestBody TextInput input,
                            @AuthenticationPrincipal AuthService.User user) {

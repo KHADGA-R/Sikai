@@ -39,18 +39,18 @@ public class WhiteboardService {
                    m.stroke_style AS "strokeStyle",m.stroke_width AS "strokeWidth",m.box_width AS "boxWidth",
                    m.text_revision AS "textRevision", m.equation, m.font_size AS "fontSize"
             FROM live_board_mark m JOIN app_user u ON u.id=m.author_id
-            WHERE m.slot_id=? AND m.slide_id=? ORDER BY m.revision
+            WHERE m.slot_id=? AND m.slide_id=? AND NOT m.cleared ORDER BY m.revision
             """, slotId, slideId);
         var erasures = db.list("""
             SELECT e.mark_id AS "markId", e.gesture_id AS "gestureId", e.points, e.radius
             FROM live_board_erase e JOIN live_board_mark m ON m.id=e.mark_id
-            WHERE m.slot_id=? AND m.slide_id=?
+            WHERE m.slot_id=? AND m.slide_id=? AND NOT m.cleared
             """, slotId, slideId);
         var notes = db.list("""
             SELECT n.id,n.author_id AS "authorId",u.name AS "authorName",n.color,n.kind,n.note_text AS "text",
                    n.left_pos AS x,n.top_pos AS y,n.note_width AS width,n.note_height AS height
             FROM live_board_note n JOIN app_user u ON u.id=n.author_id
-            WHERE n.slot_id=? AND n.slide_id=? ORDER BY n.revision
+            WHERE n.slot_id=? AND n.slide_id=? AND NOT n.cleared ORDER BY n.revision
             """, slotId, slideId);
         return Map.ofEntries(Map.entry("revision", current), Map.entry("subject", slot.get("subject")),
             Map.entry("instructor", user.id().equals(slot.get("owner_id"))), Map.entry("instructorId", slot.get("owner_id")),
@@ -66,6 +66,9 @@ public class WhiteboardService {
             Map.entry("supportsExpandedMathWidgets", true),
             Map.entry("supportsAlgebraWidgets", true),
             Map.entry("supportsAdvancedMathWidgets", true),
+            Map.entry("canUndoClear", user.id().equals(slot.get("owner_id")) &&
+                (db.exists("SELECT 1 FROM live_board_mark WHERE slot_id=? AND slide_id=? AND cleared", slotId, slideId)
+                || db.exists("SELECT 1 FROM live_board_note WHERE slot_id=? AND slide_id=? AND cleared", slotId, slideId))),
             Map.entry("mathsAudience", slot.get("maths_audience")), Map.entry("mathsShowAll", slot.get("maths_show_all")),
             Map.entry("slides", slides), Map.entry("marks", marks), Map.entry("erasures", erasures), Map.entry("notes", notes));
     }
@@ -73,6 +76,32 @@ public class WhiteboardService {
     public Object image(String slotId, String slideId, AuthService.User user) {
         access(slotId, user);
         return Map.of("image", db.one("SELECT image_data FROM live_board_slide WHERE slot_id=? AND id=?", slotId, slideId).get("image_data"));
+    }
+
+    @Transactional public void clearPage(String slotId, String slideId, boolean everyone, AuthService.User user) {
+        authorizeReset(slotId, slideId, user);
+        String page = " WHERE slot_id=? AND slide_id=?";
+        String scope = page + " AND NOT cleared" + (everyone ? "" : " AND author_id=?");
+        Object[] args = everyone ? new Object[]{slotId, slideId} : new Object[]{slotId, slideId, user.id()};
+        Db.require(db.exists("SELECT 1 FROM live_board_mark" + scope, args)
+            || db.exists("SELECT 1 FROM live_board_note" + scope, args), CONFLICT, "There is nothing to clear on this page");
+        for (String table : List.of("live_board_mark", "live_board_note")) {
+            db.update("DELETE FROM " + table + page + " AND cleared", slotId, slideId);
+            db.update("UPDATE " + table + " SET cleared=TRUE" + scope, args);
+        }
+    }
+
+    @Transactional public void undoClear(String slotId, String slideId, AuthService.User user) {
+        authorizeReset(slotId, slideId, user);
+        db.update("UPDATE live_board_mark SET cleared=FALSE WHERE slot_id=? AND slide_id=? AND cleared", slotId, slideId);
+        db.update("UPDATE live_board_note SET cleared=FALSE WHERE slot_id=? AND slide_id=? AND cleared", slotId, slideId);
+    }
+
+    private void authorizeReset(String slotId, String slideId, AuthService.User user) {
+        var slot = access(slotId, user);
+        Db.require(user.id().equals(slot.get("owner_id")), FORBIDDEN, "Only the class teacher can reset this page");
+        requireSlide(slotId, slideId);
+        nextRevision(slotId);
     }
 
     @Transactional public void updateMathsMenu(String slotId, WhiteboardController.MathsMenuInput input, AuthService.User user) {
@@ -106,7 +135,7 @@ public class WhiteboardService {
         };
         Db.require(validMark, BAD_REQUEST, "Provide a text position, stroke, or two shape corners");
         long revision = nextRevision(slotId);
-        int count = ((Number) db.one("SELECT COUNT(*) AS total FROM live_board_mark WHERE slot_id=? AND slide_id=?", slotId, input.slideId()).get("total")).intValue();
+        int count = ((Number) db.one("SELECT COUNT(*) AS total FROM live_board_mark WHERE slot_id=? AND slide_id=? AND NOT cleared", slotId, input.slideId()).get("total")).intValue();
         Db.require(count < 500, CONFLICT, "This slide is full. Use another slide or remove a mark.");
         String id = Db.id();
         String style = input.strokeStyle() == null ? "solid" : input.strokeStyle();
@@ -125,7 +154,7 @@ public class WhiteboardService {
         access(slotId, user);
         long revision = nextRevision(slotId);
         var mark = db.one("""
-            SELECT text_revision FROM live_board_mark WHERE id=? AND slot_id=? AND author_id=? AND tool='text'
+            SELECT text_revision FROM live_board_mark WHERE id=? AND slot_id=? AND author_id=? AND tool='text' AND NOT cleared
             """, markId, slotId, user.id());
         Db.require(((Number) mark.get("text_revision")).longValue() == input.textRevision(), CONFLICT,
             "This answer changed in another tab. Reopen it before saving.");
@@ -140,7 +169,7 @@ public class WhiteboardService {
     @Transactional public void deleteMark(String slotId, String markId, AuthService.User user) {
         access(slotId, user);
         nextRevision(slotId);
-        Db.require(db.update("DELETE FROM live_board_mark WHERE slot_id=? AND id=? AND author_id=?", slotId, markId, user.id()) == 1,
+        Db.require(db.update("DELETE FROM live_board_mark WHERE slot_id=? AND id=? AND author_id=? AND NOT cleared", slotId, markId, user.id()) == 1,
             NOT_FOUND, "Your mark was not found");
     }
 
@@ -152,7 +181,7 @@ public class WhiteboardService {
         String gestureId = Db.id();
         String points = json.valueToTree(input.points()).toString();
         int radius = input.radius() == null ? 15 : input.radius();
-        var marks = db.list("SELECT id FROM live_board_mark WHERE slot_id=? AND slide_id=? AND author_id=?",
+        var marks = db.list("SELECT id FROM live_board_mark WHERE slot_id=? AND slide_id=? AND author_id=? AND NOT cleared",
             slotId, input.slideId(), user.id());
         for (var mark : marks) {
             String id = (String) mark.get("id");
@@ -167,7 +196,7 @@ public class WhiteboardService {
         access(slotId, user);
         requireSlide(slotId, input.slideId());
         long revision = nextRevision(slotId);
-        int count = ((Number) db.one("SELECT COUNT(*) AS total FROM live_board_note WHERE slot_id=? AND slide_id=?",
+        int count = ((Number) db.one("SELECT COUNT(*) AS total FROM live_board_note WHERE slot_id=? AND slide_id=? AND NOT cleared",
             slotId, input.slideId()).get("total")).intValue();
         Db.require(count < 50, CONFLICT, "This slide already has 50 whiteboard objects");
         int offset = 60 + (count % 8) * 25;
@@ -201,7 +230,7 @@ public class WhiteboardService {
         int updated = db.update("""
             UPDATE live_board_note SET note_text=COALESCE(?,note_text),left_pos=COALESCE(?,left_pos),
                 top_pos=COALESCE(?,top_pos),note_width=COALESCE(?,note_width),note_height=COALESCE(?,note_height)
-            WHERE slot_id=? AND id=? AND author_id=?
+            WHERE slot_id=? AND id=? AND author_id=? AND NOT cleared
             """, input.text(), bounds == null ? null : bounds.x(), bounds == null ? null : bounds.y(),
             bounds == null ? null : bounds.width(), bounds == null ? null : bounds.height(), slotId, noteId, user.id());
         Db.require(updated == 1, NOT_FOUND, "Your sticky note was not found");
@@ -210,7 +239,7 @@ public class WhiteboardService {
     @Transactional public void deleteNote(String slotId, String noteId, AuthService.User user) {
         access(slotId, user);
         nextRevision(slotId);
-        Db.require(db.update("DELETE FROM live_board_note WHERE slot_id=? AND id=? AND author_id=?", slotId, noteId, user.id()) == 1,
+        Db.require(db.update("DELETE FROM live_board_note WHERE slot_id=? AND id=? AND author_id=? AND NOT cleared", slotId, noteId, user.id()) == 1,
             NOT_FOUND, "Your sticky note was not found");
     }
 
@@ -234,7 +263,7 @@ public class WhiteboardService {
         previews.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
         if (preview == null) {
             previews.remove(key);
-        } else if (db.exists("SELECT id FROM live_board_note WHERE id=? AND slot_id=? AND slide_id=? AND author_id=? AND kind='flowchart'",
+        } else if (db.exists("SELECT id FROM live_board_note WHERE id=? AND slot_id=? AND slide_id=? AND author_id=? AND kind='flowchart' AND NOT cleared",
                 preview.noteId(), slotId, input.slideId(), user.id())) {
             previews.put(key, new ActivePreview(input.slideId(), preview, now + 2500));
         } else {

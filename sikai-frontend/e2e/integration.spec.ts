@@ -1403,6 +1403,32 @@ test('live teacher availability, student booking, messaging, meeting link and ca
     await expect(student.getByRole('img', { name: 'Integral graph of x^2' }).locator('path.shade')).toHaveCount(1);
     await mathsSidebar.getByRole('button', { name: 'Close Maths tools' }).click();
     await expect(mathsSidebar).toHaveCount(0);
+    const pageMenu = page.getByLabel('Page options', { exact: true });
+    await expect(student.getByLabel('Page options', { exact: true })).toHaveCount(0);
+    const studentToken = await student.evaluate(() => sessionStorage.getItem('sikai.api-token'));
+    const resetPath = '/api' + new URL(page.url()).pathname.replace('/live-classes/', '/live-classes/slots/') + '/pages/blank';
+    for (const action of ['clear?everyone=true', 'undo-clear']) {
+      const forbidden = await student.request.post(resetPath + '/' + action, {
+        headers: { Authorization: 'Bearer ' + studentToken },
+      });
+      expect(forbidden.status()).toBe(403);
+    }
+    await pageMenu.click();
+    await page.getByRole('button', { name: 'My marks', exact: true }).click();
+    await expect(student.getByText('Determinant 6', { exact: true })).toHaveCount(0);
+    await expect(studentNote.getByRole('textbox')).toHaveValue('Practice the second line');
+    await page.getByRole('button', { name: 'Undo clear', exact: true }).click();
+    await expect(student.getByText('Determinant 6', { exact: true })).toBeVisible();
+    const notesBeforeClear = await student.locator('app-whiteboard-note').count();
+    await pageMenu.click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Everyone’s marks', exact: true }).click();
+    await expect(student.locator('app-whiteboard-note')).toHaveCount(0);
+    await student.getByRole('combobox', { name: 'Sticky note' }).selectOption('yellow');
+    await expect(student.locator('app-whiteboard-note')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Undo clear', exact: true }).click();
+    await expect(studentNote.getByRole('textbox')).toHaveValue('Practice the second line');
+    await expect(student.locator('app-whiteboard-note')).toHaveCount(notesBeforeClear + 1);
     await student.getByRole('link', { name: 'Back to live classes' }).click();
     await student.route('**/api/live-classes/slots/*/join', route => route.fulfill({
       status: 404, json: { message: 'Endpoint not found' },
