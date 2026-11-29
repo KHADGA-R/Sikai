@@ -149,14 +149,7 @@
 
       <div class="workspace">
         <div class="tools" role="group" aria-label="Whiteboard tools">
-          <div class="drawing-tools" role="group" aria-label="Drawing tools">
-            @for (item of drawingTools; track item.tool) {
-              <button type="button" class="icon-button" [attr.title]="item.label" [attr.aria-label]="item.label"
-                [attr.aria-pressed]="tool() === item.tool" (click)="setTool(item.tool)">
-                <app-theme-icon [name]="item.tool" />
-              </button>
-            }
-          </div>
+          <app-whiteboard-drawing-tools [active]="tool()" (chosen)="setTool($event)" />
           <label class="tool-select" title="Shape">
             <app-theme-icon [name]="activeShape() || 'shapes'" />
             <select aria-label="Shape" [value]="activeShape()" (change)="selectShape($any($event.target).value)">

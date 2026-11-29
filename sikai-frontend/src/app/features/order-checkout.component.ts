@@ -9,6 +9,8 @@ import { LearnHubStore } from '../core/store.service';
 import { RedirectPayment, redirectToPayment } from '../core/payment-redirect';
 import { CourseArtworkComponent } from './course-artwork.component';
 import { CouponEntryComponent } from '../shared/coupon-entry.component';
+import { CheckoutSummaryComponent } from '../shared/checkout-summary.component';
+import { CheckoutPaymentStatusComponent } from '../shared/checkout-payment-status.component';
 
 interface OrderQuote {
   orderId: string; status: string; amount: number; currency: string; originalAmount: number;
@@ -19,7 +21,7 @@ interface OrderQuote {
 }
 interface OrderPayment extends RedirectPayment { id: string; orderId: string; provider: string; amount: number; currency: string; }
 
-@Component({ standalone: true, imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
+@Component({ standalone: true, imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
 export class OrderCheckoutComponent {
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);

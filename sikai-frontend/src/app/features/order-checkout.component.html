@@ -19,14 +19,14 @@
             @if (!q.paymentAvailable) {<p role="status">{{q.configurationMessage}}</p>}
             <p class="small-note">Your total is fixed when payment starts. One payment covers every course in this order.</p>
           }
-          @if (attempt()) {<div class="payment-notice" role="status"><strong>Payment in progress</strong><p>{{message() || 'Resume payment or check its status. Your course selection is saved.'}}</p><div class="payment-actions"><button class="button outline" [disabled]="busy()" (click)="verify()">Check payment status</button><button class="button outline" [disabled]="busy()" (click)="resume()">Continue payment</button></div></div>}
+          @if (attempt()) {<app-checkout-payment-status [message]="message()" [busy]="busy()" (verify)="verify()" (resume)="resume()" />}
           @else {<label class="confirm-label"><input type="checkbox" [checked]="accepted()" [disabled]="busy()" (change)="accepted.set($any($event.target).checked)"><span>I have reviewed all courses, the total, and the payment currency.</span></label>}
           @if (message() && !attempt()) {<p role="status">{{message()}}</p>}
         </section>
       </div><aside class="checkout-panel order-summary"><h2>Order summary · {{q.items.length}} courses</h2>
         <div class="order-items">@for (item of q.items; track item.courseId) {<div class="order-course"><div class="order-art teal"><app-course-artwork [courseId]="item.courseId" [title]="item.title" /></div><div><h3>{{item.title}}</h3><p>{{item.amount === 0 ? 'Free' : (item.amount | currency:'USD')}}</p></div></div>}</div>
         <app-coupon-entry [orderId]="q.orderId" [couponCode]="q.couponCode ?? null" [locked]="busy() || !!attempt()" (busyChange)="couponBusy.set($event); accepted.set(false)" (changed)="reloadQuote()" />
-        <dl><div><dt>Catalog subtotal</dt><dd>{{(q.subtotal ?? q.originalAmount) | currency:'USD'}}</dd></div>@if(q.discountAmount){<div class="discount-row"><dt>Discount ({{q.couponCode}})</dt><dd>-{{q.discountAmount | currency:'USD'}}</dd></div>}<div class="order-total"><dt>Total</dt><dd>{{total() | currency:(currency() ?? 'USD'):'code'}}</dd></div></dl>
+        <app-checkout-summary [subtotal]="q.subtotal ?? q.originalAmount" [discount]="q.discountAmount ?? 0" [coupon]="q.couponCode ?? null" [total]="total() ?? null" [currency]="currency() ?? 'USD'" />
         @if (error()) {<p class="error-note" role="alert">{{error()}}</p>}
         <button class="button primary full-btn" [disabled]="busy() || couponBusy() || !accepted() || !!attempt() || (!free() && !selected()?.available)" (click)="confirm()">{{busy() ? 'Processing...' : free() ? (q.discountAmount ? 'Complete enrollment' : 'Complete free enrollment') : 'Pay with ' + (selected()?.label ?? 'your payment provider')}}</button><p class="summary-note">{{free() ? 'No payment required.' : 'All courses unlock after payment is confirmed.'}}</p><a class="browse-link" routerLink="/cart">Edit courses in your cart</a>
       </aside></div>

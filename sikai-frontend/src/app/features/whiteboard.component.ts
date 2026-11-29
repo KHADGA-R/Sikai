@@ -6,6 +6,7 @@ import { isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, safe
 import { LiveClassesService } from '../core/live-classes.service';
 import { FlowPreview, NoteKind, NotePatch, StickyNote, WhiteboardNoteComponent } from './whiteboard-note.component';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
+import { WhiteboardDrawingToolsComponent } from '../shared/whiteboard-drawing-tools.component';
 import { ClassroomVideoComponent } from './classroom-video.component';
 import { CalculatorPreview, WhiteboardCalculatorComponent } from './whiteboard-calculator.component';
 import { earlyMathTools, MATH_AUDIENCES, MATH_SECTIONS, MATH_WIDGETS, MathAudience, MathWidget } from './whiteboard-math-tools';
@@ -50,7 +51,7 @@ interface Board {
 
 @Component({
   standalone: true,
-  imports: [RouterLink, WhiteboardNoteComponent, ThemeIconComponent, ClassroomVideoComponent, WhiteboardCalculatorComponent, AssignmentEquationComponent, EquationKeypadComponent, LiveClassActivitiesComponent],
+  imports: [RouterLink, WhiteboardNoteComponent, ThemeIconComponent, ClassroomVideoComponent, WhiteboardCalculatorComponent, AssignmentEquationComponent, EquationKeypadComponent, LiveClassActivitiesComponent, WhiteboardDrawingToolsComponent],
   templateUrl: './whiteboard.component.html',
   styleUrl: './whiteboard.component.css',
 })
@@ -69,13 +70,6 @@ export class WhiteboardComponent {
   readonly image = signal('');
   readonly now = signal(Date.now());
   readonly tool = signal<Tool | 'eraser' | 'equation'>('pen');
-  readonly drawingTools = [
-    { tool: 'pen', label: 'Pen' },
-    { tool: 'highlighter', label: 'Highlighter' },
-    { tool: 'text', label: 'Text' },
-    { tool: 'equation', label: 'Equation' },
-    { tool: 'eraser', label: 'Eraser' },
-  ] as const;
   readonly shapes: readonly { tool: Shape; label: string; glyph: string }[] = [
     { tool: 'line', label: 'Line', glyph: '╱' },
     { tool: 'rectangle', label: 'Rectangle', glyph: '▭' },

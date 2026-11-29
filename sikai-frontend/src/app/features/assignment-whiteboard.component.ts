@@ -3,6 +3,7 @@ import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signa
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../core/api.service';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
+import { WhiteboardDrawingToolsComponent } from '../shared/whiteboard-drawing-tools.component';
 import { downloadAssignmentFile } from './assignment-files';
 import { AssignmentEquationComponent } from './assignment-equation.component';
 import { EquationKeypadComponent, selectEquationBlank } from './equation-keypad.component';
@@ -34,7 +35,7 @@ interface Workspace {
 
 @Component({
   standalone: true,
-  imports: [RouterLink, ThemeIconComponent, NgTemplateOutlet, AssignmentEquationComponent, EquationKeypadComponent, WhiteboardCalculatorComponent],
+  imports: [RouterLink, ThemeIconComponent, NgTemplateOutlet, AssignmentEquationComponent, EquationKeypadComponent, WhiteboardCalculatorComponent, WhiteboardDrawingToolsComponent],
   template: `
     <section class="container section board-page">
       <a [routerLink]="backLink" [queryParams]="backQuery">{{ readOnly && studentId !== 'me' ? 'Back to submissions' : 'Back to assignments' }}</a>
@@ -63,12 +64,7 @@ interface Workspace {
           @if (!readOnly) {
           <div class="toolbar" role="group" aria-label="Annotation tools">
             <div class="tool-group" role="group" aria-label="Draw and write">
-            @for (option of tools; track option.id) {
-              <button type="button" class="icon-button" [attr.aria-label]="option.label" [attr.title]="option.label"
-                      [attr.aria-pressed]="tool() === option.id" (click)="selectTool(option.id)">
-                <app-theme-icon [name]="option.id" />
-              </button>
-            }
+            <app-whiteboard-drawing-tools [active]="tool()" (chosen)="selectTool($event)" />
             <label class="shape-control" title="Shape">
               <app-theme-icon [name]="activeShape() || 'shapes'" />
               <select aria-label="Shape" [value]="activeShape()" (change)="chooseShape($any($event.target).value)">
@@ -382,11 +378,6 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
   readonly submittedBackQuery = { ...this.backQuery, status: null };
   private readonly path = '/courses/' + this.courseId + '/assignments/' +
     encodeURIComponent(this.assignmentId ?? '');
-  readonly tools: { id: Tool; label: string }[] = [
-    { id: 'pen', label: 'Pen' }, { id: 'highlighter', label: 'Highlighter' }, { id: 'text', label: 'Text' },
-    { id: 'equation', label: 'Equation' },
-    { id: 'eraser', label: 'Eraser' },
-  ];
   readonly shapes: { id: Shape; label: string }[] = [
     { id: 'line', label: 'Line' }, { id: 'arrow', label: 'Arrow' }, { id: 'rectangle', label: 'Rectangle' },
     { id: 'ellipse', label: 'Ellipse' }, { id: 'circle', label: 'Circle' },

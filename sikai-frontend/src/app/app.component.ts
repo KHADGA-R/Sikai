@@ -116,12 +116,8 @@ const nepaliHeader = {
             <a routerLink="/wishlist" routerLinkActive="active">{{ label('Wishlist') }} <span class="nav-count">{{store.wishlist().length}}</span></a>
             <a routerLink="/my-learning" routerLinkActive="active">{{ label('My Learning') }}</a>
             <a routerLink="/live-classes" routerLinkActive="active">{{ label('Live Classes') }}</a>
-            <a routerLink="/my-progress" routerLinkActive="active">{{ label('My Progress') }}</a>
-            <a routerLink="/completed-courses" routerLinkActive="active">{{ label('Completed Courses') }}</a>
-            <a routerLink="/my-achievements" routerLinkActive="active">{{ label('My Achievements') }}</a>
           }@else{
             <a routerLink="/live-classes" routerLinkActive="active">{{ label('Live Classes') }}</a>
-            <a routerLink="/community" routerLinkActive="active">{{ label('Community') }}</a>
             <a routerLink="/instructor" routerLinkActive="active">{{ label('For Instructors') }}</a>
           }
         }

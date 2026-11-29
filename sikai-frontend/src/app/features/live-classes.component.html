@@ -17,11 +17,11 @@
   <div class="live-tabs" aria-label="Live class views">
     @if(auth.isInstructor()){
       <button [class.active]="tab() === 'bookings'" (click)="changeTab('bookings')">My Classes</button>
-      <button [class.active]="tab() === 'browse'" (click)="changeTab('browse')">Find a teacher</button>
+      <button [class.active]="tab() === 'browse'" (click)="changeTab('browse')">Find a class</button>
       <button [class.active]="tab() === 'teach'" (click)="changeTab('teach')">Set availability</button>
     }@else{
-      <button [class.active]="tab() === 'browse'" (click)="changeTab('browse')">Find a teacher</button>
-      <button [class.active]="tab() === 'bookings'" (click)="changeTab('bookings')">My bookings</button>
+      <button [class.active]="tab() === 'browse'" (click)="changeTab('browse')">Find a class</button>
+      <button [class.active]="tab() === 'bookings'" (click)="changeTab('bookings')">My classes</button>
     }
   </div>
   }
@@ -87,7 +87,7 @@
     <section class="panel published-slots"><h2>Your upcoming availability</h2>@for(slot of mySlots(); track slot.id){<div class="availability-row"><span>{{when(slot.start)}} <small>{{(slot.end-slot.start)/60000}} minutes</small></span>@if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>Meeting link<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">Update link</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">Remove unbooked time</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">Open whiteboard</a>}</div>}@empty{<p>You have no upcoming availability. Add a time above.</p>}</section>
   }
   @if(tab() === 'bookings'){
-    <h2 class="bookings-heading">{{auth.isInstructor() ? 'My Classes' : 'My bookings'}}</h2>
+    <h2 class="bookings-heading">My classes</h2>
     @if(nextBooking(); as upcoming) {
       <section class="panel booking-countdown" aria-labelledby="next-live-class">
         <div>

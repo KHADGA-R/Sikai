@@ -1,5 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { LearnHubStore } from '../core/store.service';
 
 import { lessonProgress } from '../core/learning-progress';
@@ -7,12 +9,54 @@ import { CourseArtworkComponent } from './course-artwork.component';
 import { ApiService } from '../core/api.service';
 import { OwnedCertificate } from '../core/certificate';
 import { AchievementShareComponent } from '../shared/achievement-share.component';
+import { AuthService } from '../core/auth.service';
+import { LiveClassesService } from '../core/live-classes.service';
+import { LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, safeMeetingUrl } from '../core/live-classes';
 
-@Component({ standalone: true, imports: [RouterLink, CourseArtworkComponent, AchievementShareComponent], template: `
+interface DueAssignment { id: string; courseId: number; title: string; dueAt: number | null; submittedAt: number | null; }
+
+@Component({ standalone: true, imports: [RouterLink, DatePipe, CourseArtworkComponent, AchievementShareComponent], template: `
 <section class="container section page-min">
-  <div class="section-heading"><div><span class="eyebrow purple">YOUR LEARNING JOURNEY</span><h1>{{title}}</h1><p>{{description}}</p></div><a class="button outline" routerLink="/my-learning">My Learning</a></div>
+  <div class="section-heading"><h1>My Learning</h1>
+    @if (auth.user()?.role === 'student') { <a class="button outline" routerLink="/my-assignments">My Assignments</a> }
+  </div>
+  <nav class="course-section-nav" aria-label="My Learning sections">
+    @for (tab of tabs; track tab.id) {
+      <a routerLink="/my-learning" [queryParams]="tab.id === 'home' ? {} : {view: tab.id}"
+         [attr.aria-current]="view() === tab.id ? 'page' : null">{{tab.title}}</a>
+    }
+  </nav>
+  @if (view() === 'home') {
+    <div class="next-actions">
+      @if (nextLesson(); as next) {
+        <article class="panel"><h2>Continue lesson</h2><p>{{next.course.title}} · {{next.lesson.title}}</p>
+          <a class="button primary" [routerLink]="['/learn', next.course.id]" [queryParams]="{lesson: next.lesson.id}">Continue lesson</a></article>
+      }
+      @if (nextClass(); as booking) {
+        <article class="panel upcoming-action"><h2>Next live class</h2><p>{{booking.start | date:'medium'}}</p>
+          @if (joinWindow()) {
+            @if (meetingUrl(); as url) {
+              <a class="button primary" [href]="url" target="_blank" rel="noopener noreferrer"
+                (click)="openBoardAfterMeetingClick($event, booking)">Join live class</a>
+            } @else {
+              <button type="button" class="button primary" [disabled]="joining()" (click)="join(booking)">Join live class</button>
+            }
+          } @else {
+            <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">View my classes</a>
+          }
+          @if (joinError()) { <p role="alert">{{joinError()}}</p> }
+        </article>
+      }
+      @if (nextAssignment(); as assignment) {
+        <article class="panel upcoming-action"><h2>Next assignment due</h2><p>{{assignment.title}} · {{assignment.dueAt | date:'medium'}}</p>
+          <a class="button outline" routerLink="/my-assignments" [queryParams]="{course: assignment.courseId}"
+            [fragment]="'assignment-' + assignment.id">View assignment</a></article>
+      }
+    </div>
+    @if (assignmentError()) { <p class="error-note" role="alert">{{assignmentError()}} <button type="button" (click)="reloadAssignments()">Retry</button></p> }
+  }
   <div class="dashboard-stats"><div><span>Enrolled courses</span><strong>{{rows().length}}</strong></div><div><span>Lessons completed</span><strong>{{completedLessons()}}</strong></div><div><span>Courses completed</span><strong>{{finished().length}}</strong></div></div>
-  @if(view === 'my-achievements') {
+  @if(view() === 'certificates') {
     <div class="achievement-grid">@for(badge of badges(); track badge.title){<article class="panel achievement" [class.earned]="badge.earned"><div class="badge-symbol" aria-hidden="true">{{badge.earned ? '★' : '◇'}}</div><span class="badge-state">{{badge.earned ? 'Earned' : 'Not earned yet'}}</span><h2>{{badge.title}}</h2><p>{{badge.description}}</p><small>{{badge.current}} / {{badge.target}}</small>@if(badge.earned){<app-achievement-share [text]="'I earned the ' + badge.title + ' achievement on Sikai!'" />}</article>}</div>
     <section class="panel certificate-list">
       <h2>Course certificates</h2>
@@ -31,18 +75,62 @@ import { AchievementShareComponent } from '../shared/achievement-share.component
       }
     </section>
   } @else {
-    @if(view === 'my-progress' && rows().length){<div class="panel overall-progress"><h2>Overall progress</h2><div class="progress-line" role="progressbar" aria-label="Overall lesson progress" [attr.aria-valuenow]="overallPercent()" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="overallPercent()"></span></div><p>{{overallPercent()}}% complete across your enrolled courses</p></div>}
-    <div class="learning-grid">@for(row of visibleRows(); track row.course.id){<article class="learning-card"><div class="mini-art"><app-course-artwork [courseId]="row.course.id" [title]="row.course.title" [coverAssetId]="row.course.coverAssetId" /></div><div class="learning-info"><span class="eyebrow purple">{{row.finished ? 'COMPLETED' : row.completed ? 'IN PROGRESS' : 'NOT STARTED'}}</span><h3>{{row.course.title}}</h3><p>by {{row.course.instructor}}</p><div class="progress-line" role="progressbar" [attr.aria-label]="row.course.title + ' progress'" [attr.aria-valuenow]="row.percent" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="row.percent"></span></div><div class="progress-label">{{row.percent}}% complete · {{row.completed}} of {{row.total}} lessons</div><a class="button primary" [routerLink]="['/learn',row.course.id]">{{row.finished ? 'Review course' : 'Continue learning'}}</a>@if(row.finished){<a class="button outline certificate-link" [routerLink]="['/certificates/earn', row.course.id]">Course certificate</a>}</div></article>} @empty {<div class="empty full"><h2>{{view === 'completed-courses' ? 'No completed courses yet' : 'Your next chapter starts here'}}</h2><p>{{view === 'completed-courses' ? 'Complete every lesson in a course to see it here.' : 'Enroll in a course to start tracking your progress.'}}</p><a class="button primary" [routerLink]="rows().length ? '/my-learning' : '/'">{{rows().length ? 'Continue learning' : 'Explore courses'}}</a></div>}</div>
+    @if(view() === 'progress' && rows().length){<div class="panel overall-progress"><h2>Overall progress</h2><div class="progress-line" role="progressbar" aria-label="Overall lesson progress" [attr.aria-valuenow]="overallPercent()" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="overallPercent()"></span></div><p>{{overallPercent()}}% complete across your enrolled courses</p></div>}
+    <div class="learning-grid">@for(row of visibleRows(); track row.course.id){<article class="learning-card"><div class="mini-art"><app-course-artwork [courseId]="row.course.id" [title]="row.course.title" [coverAssetId]="row.course.coverAssetId" /></div><div class="learning-info"><span class="eyebrow purple">{{row.finished ? 'COMPLETED' : row.completed ? 'IN PROGRESS' : 'NOT STARTED'}}</span><h3>{{row.course.title}}</h3><p>by {{row.course.instructor}}</p><div class="progress-line" role="progressbar" [attr.aria-label]="row.course.title + ' progress'" [attr.aria-valuenow]="row.percent" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="row.percent"></span></div><div class="progress-label">{{row.percent}}% complete · {{row.completed}} of {{row.total}} lessons</div><a class="button primary" [routerLink]="['/learn',row.course.id]">{{row.finished ? 'Review course' : 'Continue learning'}}</a>@if(row.finished){<a class="button outline certificate-link" [routerLink]="['/certificates/earn', row.course.id]">Course certificate</a>}</div></article>} @empty {<div class="empty full"><h2>{{view() === 'completed' ? 'No completed courses yet' : 'Your next chapter starts here'}}</h2><p>{{view() === 'completed' ? 'Complete every lesson in a course to see it here.' : 'Enroll in a course to start tracking your progress.'}}</p><a class="button primary" [routerLink]="rows().length ? '/my-learning' : '/'">{{rows().length ? 'Continue learning' : 'Explore courses'}}</a></div>}</div>
   }
 </section>`, styles: [`
+  .next-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:14px; margin:16px 0 24px; }
+  .next-actions h2 { font-size:1rem; }
+  .next-actions .panel { display:flex; flex-direction:column; align-items:flex-start; }
+  .next-actions p { flex:1; }
+  .upcoming-action h2, .upcoming-action p { color:#14243a; }
+  .upcoming-action p { font-weight:600; }
   .overall-progress{margin-bottom:24px}.overall-progress p{font-size:13px;color:#64736a}.achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.achievement{text-align:center;background:#faf8f3}.achievement.earned{background:#fffdf7;border-color:#d5b568}.badge-symbol{font-size:44px;color:#99a69d}.earned .badge-symbol{color:#bf8d26}.badge-state{display:block;font-size:11px;color:#64756d;margin:10px 0 18px}.earned .badge-state{color:#0f4c46;font-weight:700}.achievement h2{font-size:18px}.achievement p{min-height:42px}.achievement small{color:#788578}.certificate-list{margin-top:24px}.certificate-list a{text-decoration:underline}.certificate-link{margin:8px 0 0}@media(max-width:900px){.achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.achievement-grid{grid-template-columns:1fr}}
 `] })
 export class LearningDashboardComponent {
   private readonly store = inject(LearnHubStore);
   private readonly api = inject(ApiService);
-  readonly view = inject(ActivatedRoute).snapshot.routeConfig?.path;
-  readonly title = this.view === 'my-progress' ? 'My Progress' : this.view === 'completed-courses' ? 'Completed Courses' : 'My Achievements';
-  readonly description = this.view === 'my-progress' ? 'See how far you have come and choose your next step.' : this.view === 'completed-courses' ? 'Celebrate the courses you have finished.' : 'Small steps become meaningful milestones.';
+  readonly auth = inject(AuthService);
+  private readonly live = inject(LiveClassesService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly params = toSignal(this.route.queryParamMap, {initialValue: this.route.snapshot.queryParamMap});
+  readonly tabs = [
+    {id:'home',title:'Overview'}, {id:'progress',title:'Progress'},
+    {id:'completed',title:'Completed'}, {id:'certificates',title:'Achievements & certificates'},
+  ];
+  readonly view = computed(() => this.tabs.find(tab => tab.id === this.params().get('view'))?.id ?? 'home');
+  readonly now = signal(Date.now());
+  readonly assignments = signal<DueAssignment[]>([]);
+  readonly joining = signal(false);
+  readonly joinError = signal('');
+  readonly assignmentError = signal('');
+  private readonly assignmentRefresh = signal(0);
+  readonly nextAssignment = computed(() => this.assignments()
+    .filter(item => item.dueAt !== null && item.submittedAt == null && item.dueAt >= this.now())
+    .sort((a,b) => a.dueAt! - b.dueAt!)[0]);
+  readonly nextClass = computed(() => {
+    const ids = new Set(this.live.state().bookings.filter(booking => booking.studentId === this.auth.user()?.id
+      && booking.status === 'confirmed').map(booking => booking.slotId));
+    return this.live.state().slots.filter(slot => ids.has(slot.id) && !slot.closed && slot.end > this.now())
+      .sort((a,b) => a.start - b.start)[0];
+  });
+  readonly joinWindow = computed(() => {
+    const slot = this.nextClass();
+    return !!slot && this.now() >= slot.start - LIVE_CLASS_JOIN_LEAD_MS
+      && (slot.meetingUrl ? safeMeetingUrl(slot.meetingUrl) : !!slot.classroomAvailable);
+  });
+  readonly meetingUrl = computed(() => {
+    const url = this.nextClass()?.meetingUrl ?? '';
+    return safeMeetingUrl(url) ? url : '';
+  });
+  readonly nextLesson = computed(() => {
+    for (const course of this.store.myCourses()) {
+      const complete = this.store.completed(course.id);
+      const lesson = this.store.lessons(course.id).find(item => !item.locked && !complete.includes(item.id));
+      if (lesson) return { course, lesson };
+    }
+    return undefined;
+  });
   readonly rows = computed(() => this.store.myCourses().map(course => ({ course, ...lessonProgress(this.store.lessons(course.id), this.store.completed(course.id)) })));
   readonly finished = computed(() => this.rows().filter(row => row.finished));
   readonly certificates = signal<OwnedCertificate[]>([]);
@@ -52,7 +140,7 @@ export class LearningDashboardComponent {
     const issued = new Set(this.certificates().map(cert => cert.courseId));
     return this.finished().filter(row => !issued.has(row.course.id));
   });
-  readonly visibleRows = computed(() => this.view === 'completed-courses' ? this.finished() : this.rows());
+  readonly visibleRows = computed(() => this.view() === 'completed' ? this.finished() : this.rows());
   readonly completedLessons = computed(() => this.rows().reduce((sum, row) => sum + row.completed, 0));
   readonly overallPercent = computed(() => { const total = this.rows().reduce((sum, row) => sum + row.total, 0); return total ? Math.round(this.completedLessons() / total * 100) : 0; });
   readonly badges = computed(() => [
@@ -65,7 +153,38 @@ export class LearningDashboardComponent {
   ]);
 
   constructor() {
-    if (this.view === 'my-achievements') void this.loadCertificates();
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(() => { if (this.view() === 'certificates') void this.loadCertificates(); });
+    effect(onCleanup => {
+      this.assignmentRefresh();
+      const user = this.auth.user();
+      this.assignments.set([]);
+      this.assignmentError.set('');
+      if (user?.role !== 'student' || this.view() !== 'home') return;
+      let active = true;
+      onCleanup(() => active = false);
+      this.api.request<DueAssignment[]>('GET', '/my-assignments').then(items => {
+        if (active) this.assignments.set(items);
+      }).catch(error => { if (active) this.assignmentError.set(error.message); });
+    });
+  }
+
+  reloadAssignments(): void { this.assignmentRefresh.update(count => count + 1); }
+
+  openBoardAfterMeetingClick(event: MouseEvent, slot: LiveSlot): void {
+    this.live.openBoardAfterMeetingClick(event, slot, this.now());
+  }
+
+  async join(slot: LiveSlot): Promise<void> {
+    if (slot.id !== this.nextClass()?.id || !this.joinWindow() || this.joining()) return;
+    this.joining.set(true);
+    this.joinError.set('');
+    try {
+      await this.live.openClassroom(slot);
+    } catch (error) {
+      this.joinError.set(error instanceof Error ? error.message : 'Unable to open the classroom.');
+    } finally { this.joining.set(false); }
   }
 
   async loadCertificates(): Promise<void> {

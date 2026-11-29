@@ -8,6 +8,8 @@ import { ApiService } from '../core/api.service';
 import { LearnHubStore } from '../core/store.service';
 import { CourseArtworkComponent } from './course-artwork.component';
 import { CouponEntryComponent } from '../shared/coupon-entry.component';
+import { CheckoutSummaryComponent } from '../shared/checkout-summary.component';
+import { CheckoutPaymentStatusComponent } from '../shared/checkout-payment-status.component';
 
 interface CheckoutQuote {
   amount: number; currency: string; originalAmount: number; originalCurrency: string; exchangeRate: number;
@@ -21,7 +23,7 @@ interface Payment {
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent],
+  imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent],
   templateUrl: './checkout.component.html',
   styleUrl: './checkout.component.css'
 })

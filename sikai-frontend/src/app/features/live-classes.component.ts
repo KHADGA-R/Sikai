@@ -57,19 +57,11 @@ export class LiveClassesComponent implements OnDestroy {
   }
 
   openBoardAfterMeetingClick(event: MouseEvent, slot: LiveSlot): void {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (isCurrentLiveSlot(slot, this.now())) void this.router.navigate(['/live-classes', slot.id, 'whiteboard']);
+    this.live.openBoardAfterMeetingClick(event, slot, this.now());
   }
 
   async join(slot: LiveSlot): Promise<void> {
-    if (slot.sikaiVideo) {
-      await this.router.navigate(['/live-classes', slot.id, 'whiteboard'], { queryParams: { video: 'join' } });
-      return;
-    }
-    await this.action(async () => {
-      const { url } = await this.live.joinSlot(slot.id);
-      window.location.assign(url);
-    }, 'Opening classroom...');
+    await this.action(() => this.live.openClassroom(slot), 'Opening classroom...');
   }
 
   countdown(start: number): string {

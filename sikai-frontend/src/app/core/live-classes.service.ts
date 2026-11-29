@@ -1,7 +1,8 @@
 import { Injectable, OnDestroy, effect, inject, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
-import { Booking, LiveSlot, LiveState, Teacher } from './live-classes';
+import { Booking, isCurrentLiveSlot, LiveSlot, LiveState, Teacher } from './live-classes';
 
 interface ServerBooking extends Booking { slot: LiveSlot; }
 interface EmailResult { sent: boolean; message?: string; }
@@ -11,6 +12,7 @@ interface EmailResult { sent: boolean; message?: string; }
 export class LiveClassesService implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   readonly error = signal('');
   readonly loading = signal(false);
   readonly emailNotice = signal('');
@@ -60,6 +62,20 @@ export class LiveClassesService implements OnDestroy {
   /** Publish availability using an epoch-millisecond start time and an allowed duration in minutes. */
   addSlot(start: number, minutes: number, meetingUrl: string, capacity = 1, sikaiVideo = false): Promise<void> { return this.change('POST', '/slots', { start, minutes, meetingUrl, capacity, sikaiVideo }); }
   joinSlot(id: string): Promise<{ url: string }> { return this.api.request('POST', `/live-classes/slots/${id}/join`); }
+
+  async openClassroom(slot: LiveSlot): Promise<void> {
+    if (slot.sikaiVideo) {
+      await this.router.navigate(['/live-classes', slot.id, 'whiteboard'], { queryParams: { video: 'join' } });
+      return;
+    }
+    const { url } = await this.joinSlot(slot.id);
+    window.location.assign(url);
+  }
+
+  openBoardAfterMeetingClick(event: MouseEvent, slot: LiveSlot, now: number): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (isCurrentLiveSlot(slot, now)) void this.router.navigate(['/live-classes', slot.id, 'whiteboard']);
+  }
   /** Ask the backend to withdraw owned availability; active bookings must be cancelled first. */
   removeSlot(id: string): Promise<void> { return this.change('DELETE', `/slots/${id}`); }
   /** Save an owned meeting link and request confirmation resends for its confirmed bookings without undoing the saved link on email failure. */

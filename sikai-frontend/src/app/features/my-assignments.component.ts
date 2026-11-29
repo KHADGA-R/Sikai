@@ -1,5 +1,5 @@
 import { DatePipe, PercentPipe } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
@@ -81,7 +81,7 @@ interface CourseContext {
       @else if (loaded()) {
         @for (item of visible(); track item.id) {
           @let state = stateFor(item);
-          <article class="panel assignment">
+          <article class="panel assignment" [id]="'assignment-' + item.id">
             <div class="summary">
               <span class="tile"><app-theme-icon [name]="item.kind === 'classwork' ? 'assignment' : 'text'" /></span>
               <div>
@@ -190,8 +190,10 @@ export class MyAssignmentsComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  private readonly fragment = toSignal(this.route.fragment, { initialValue: this.route.snapshot.fragment });
   readonly assignments = signal<Assignment[]>([]);
   readonly context = signal<CourseContext | null>(null);
   readonly scope = computed(() => this.params().get('id'));
@@ -244,6 +246,13 @@ export class MyAssignmentsComponent {
       let active = true;
       onCleanup(() => active = false);
       void this.load(scope, () => active);
+    });
+    effect(() => {
+      const target = this.fragment();
+      if (!target || this.loading() || !this.visible().some(item => 'assignment-' + item.id === target)) return;
+      afterNextRender(() => {
+        if (this.fragment() === target) document.getElementById(target)?.scrollIntoView({ block: 'start' });
+      }, { injector: this.injector });
     });
   }
 

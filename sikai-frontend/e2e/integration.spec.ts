@@ -514,6 +514,7 @@ test('instructor publishes an uploaded course; student enrolls, opens its file a
     await expect(student.locator('.achievement').filter({ has: student.getByRole('heading', { name: 'Curious Mind' }) })
       .getByRole('link', { name: 'Share on X' })).toHaveCount(0);
     await student.goto('/my-progress');
+    await expect(student).toHaveURL(/\/my-learning\?view=progress$/);
     await expect(student.getByText('100% complete', { exact: false }).first()).toBeVisible();
     await student.goto('/wishlist');
     await expect(student.getByRole('link', { name: 'Integrated Nepali Course', exact: false }).first()).toBeVisible();
@@ -656,7 +657,7 @@ test('live teacher availability, student booking, messaging, meeting link and ca
     await page.getByRole('button', { name: 'Update link', exact: true }).click();
     await expect(page.getByText('Meeting link updated for this class.', { exact: true })).toBeVisible();
     await student.reload();
-    await student.getByRole('button', { name: 'My bookings', exact: true }).click();
+    await student.getByRole('button', { name: 'My classes', exact: true }).click();
     const joinLink = booking.getByRole('link', { name: 'Join live class', exact: true });
     await expect(joinLink).toHaveCount(0);
     await student.clock.setFixedTime(new Date(new Date(local).getTime() - 5 * 60_000));
@@ -1563,7 +1564,7 @@ test.describe('Sikai Video with a real local media server', () => {
       await expect(screen).toHaveCount(0);
       await learnerRoom.getByRole('button', { name: 'Leave class' }).click();
       await expect(teacherRoom.getByText('Video Student', { exact: true })).toHaveCount(0);
-      await expect(learner.getByRole('heading', { name: 'My bookings' })).toBeVisible();
+      await expect(learner.getByRole('heading', { name: 'My classes' })).toBeVisible();
       await expect(learner.locator('.booking-card').getByRole('button', { name: 'Join live class' })).toBeVisible();
     } finally { await Promise.all([learnerContext.close(), classmateContext.close()]); }
   });
