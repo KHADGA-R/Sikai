@@ -1520,6 +1520,23 @@ test.describe('Sikai Video with a real local media server', () => {
       const received = learnerRoom.locator('video[aria-label="Video Teacher camera"]');
       await expect(received).toBeVisible();
       await expect.poll(() => received.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+      await learnerRoom.getByRole('button', { name: 'Turn on camera' }).click();
+      const receivedStudent = teacherRoom.locator('video[aria-label="Video Student camera"]');
+      for (const [room, remoteVideo] of [[teacherRoom, received], [learnerRoom, receivedStudent]] as const) {
+        const background = room.getByRole('dialog', { name: 'Background effects' });
+        await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+        await room.getByRole('button', { name: 'Background effects', exact: true }).click();
+        for (const choice of ['Blur', 'Nepali music', 'Off']) {
+          const option = background.getByRole('button', { name: choice, exact: true });
+          await option.click();
+          await expect(option).toBeEnabled({ timeout: 30000 });
+          await expect(room.getByRole('alert')).toHaveCount(0);
+          await expect(option).toHaveAttribute('aria-pressed', 'true');
+          const time = await remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime);
+          await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(time);
+        }
+        await background.getByRole('button', { name: 'Close background effects' }).click();
+      }
       await teacherRoom.getByRole('button', { name: 'Turn on microphone' }).click();
       await expect(learnerRoom.locator('audio')).toHaveCount(1);
       // Headless Chrome has no system screen picker. Feed a test stream through the SDK's screen-share path.

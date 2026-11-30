@@ -20,6 +20,7 @@
     "@angular/forms": "~20.3.0",
     "@angular/platform-browser": "~20.3.0",
     "@angular/router": "~20.3.0",
+    "@livekit/track-processors": "^0.8.3",
     "livekit-client": "^2.25.0",
     "pdfjs-dist": "6.5.438",
     "qrcode": "^1.5.4",

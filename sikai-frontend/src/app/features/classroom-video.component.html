@@ -13,6 +13,37 @@
           [attr.aria-label]="cameraAction" [title]="cameraAction" (click)="toggle('camera')">
           <app-theme-icon [name]="camera() ? 'camera' : 'camera-off'" />
         </button>
+        <button #backgroundButton type="button" class="background-trigger" aria-label="Background effects" title="Background effects"
+          [class.effect-active]="camera() && cameraBackground() !== 'none'"
+          [attr.popovertarget]="'camera-background-' + slotId()" (click)="positionBackgroundPicker(backgroundButton, backgroundPicker)">
+          <app-theme-icon name="background-effects" />
+        </button>
+        <div #backgroundPicker popover class="background-picker" role="dialog" aria-label="Background effects" [id]="'camera-background-' + slotId()">
+          <div class="background-heading">
+            <strong>Background effects</strong>
+            <button type="button" aria-label="Close background effects" [attr.popovertarget]="backgroundPicker.id" popovertargetaction="hide">✕</button>
+          </div>
+          @if (!camera()) {
+            <p>Turn on your camera to use background effects.</p>
+          } @else {
+            <div class="background-options">
+              @for (option of cameraBackgrounds; track option.id) {
+                <button type="button" [attr.aria-pressed]="cameraBackground() === option.id"
+                  [disabled]="changingMedia() || state() !== 'connected'" (click)="changeCameraBackground(option.id)">
+                  @if (option.effect.mode === 'virtual-background') {
+                    <img [src]="option.effect.imagePath" alt="" loading="lazy" />
+                  } @else {
+                    <span class="background-sample" [class.blur-sample]="option.id === 'blur'" aria-hidden="true">
+                      <app-theme-icon [name]="option.id === 'blur' ? 'background-effects' : 'camera'" />
+                    </span>
+                  }
+                  <span>{{ option.label }}</span>
+                  @if (cameraBackground() === option.id) { <span class="background-check" aria-hidden="true">✓</span> }
+                </button>
+              }
+            </div>
+          }
+        </div>
         @if (canShare()) {
           @let shareAction = sharing() ? 'Stop sharing' : 'Share screen';
           <button type="button" [attr.aria-pressed]="sharing()" [disabled]="changingMedia() || state() !== 'connected'"

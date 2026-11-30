@@ -24,6 +24,7 @@ export class ThemeIconComponent {
     microphone: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M8 22h8',
     'microphone-off': 'M3 3l18 18 M9 9v2a3 3 0 0 0 3 3 M9 5a3 3 0 0 1 6 0v6 M5 10v1a7 7 0 0 0 11 5.7 M19 10v1a7 7 0 0 1-.4 2.3 M12 18v4 M8 22h8',
     camera: 'M16 9l5-3v12l-5-3 M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
+    'background-effects': 'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5 M15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M7 18a5 5 0 0 1 10 0',
     'camera-off': 'M3 3l18 18 M16 9l5-3v10 M8 6h6a2 2 0 0 1 2 2v4 M3 8v8a2 2 0 0 0 2 2h9a2 2 0 0 0 1.7-.9',
     'share-screen': 'M2 4h20v13H2z M12 17v4 M8 21h8 M12 14V7 M9 10l3-3 3 3',
     'stop-sharing': 'M2 4h20v13H2z M12 17v4 M8 21h8 M9 8h6v5H9z',

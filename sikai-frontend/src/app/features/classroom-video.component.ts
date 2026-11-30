@@ -1,10 +1,18 @@
 import { Component, DestroyRef, Directive, ElementRef, computed, effect, inject, input, output, signal } from '@angular/core';
-import { Participant, Room, RoomEvent, Track } from 'livekit-client';
+import { LocalVideoTrack, Participant, Room, RoomEvent, Track } from 'livekit-client';
+import type { SwitchBackgroundProcessorOptions } from '@livekit/track-processors';
 import { ApiService } from '../core/api.service';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
 
 export type ClassroomView = 'presentation' | 'whiteboard' | 'split';
 const SPOTLIGHT_ATTRIBUTE = 'sikai.spotlight';
+const CAMERA_BACKGROUNDS: { id: string; label: string; effect: SwitchBackgroundProcessorOptions }[] = [
+  { id: 'none', label: 'Off', effect: { mode: 'disabled' } },
+  { id: 'blur', label: 'Blur', effect: { mode: 'background-blur', blurRadius: 14 } },
+  { id: 'learning', label: 'Learning studio', effect: { mode: 'virtual-background', imagePath: '/assets/images/online-learning.png' } },
+  { id: 'music', label: 'Nepali music', effect: { mode: 'virtual-background', imagePath: '/assets/images/nepali-music.png' } },
+  { id: 'art', label: 'Thangka art', effect: { mode: 'virtual-background', imagePath: '/assets/images/thangka-art.png' } },
+];
 
 @Directive({ selector: '[classroomTrack]', standalone: true })
 export class ClassroomTrackDirective {
@@ -76,6 +84,12 @@ export class ClassroomVideoComponent {
   readonly audioBlocked = signal(false);
   readonly microphone = signal(false);
   readonly camera = signal(false);
+  readonly cameraBackgrounds = CAMERA_BACKGROUNDS;
+  readonly cameraBackground = signal('none');
+  private background?: {
+    track: LocalVideoTrack;
+    processor: ReturnType<typeof import('@livekit/track-processors').BackgroundProcessor>;
+  };
   readonly sharing = signal(false);
   readonly canShare = signal(false);
   readonly changingMedia = signal(false);
@@ -242,6 +256,52 @@ export class ClassroomVideoComponent {
     }
   }
 
+  positionBackgroundPicker(button: HTMLButtonElement, picker: HTMLElement): void {
+    const bounds = button.getBoundingClientRect();
+    picker.style.setProperty('--picker-top', `${bounds.bottom + 8}px`);
+    picker.style.setProperty('--picker-right', `${Math.max(8, document.documentElement.clientWidth - bounds.right)}px`);
+  }
+
+  async changeCameraBackground(id: string): Promise<void> {
+    const room = this.room;
+    const track = room?.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+    const choice = CAMERA_BACKGROUNDS.find(option => option.id === id);
+    if (!room || !(track instanceof LocalVideoTrack) || !choice || !this.camera() ||
+        this.state() !== 'connected' || this.changingMedia() || this.cameraBackground() === id) return;
+    this.changingMedia.set(true);
+    this.error.set('');
+    try {
+      let background = this.background;
+      if (!background && choice.effect.mode !== 'disabled') {
+        const { BackgroundProcessor, supportsBackgroundProcessors } = await import('@livekit/track-processors');
+        if (this.room !== room || room.localParticipant.getTrackPublication(Track.Source.Camera)?.track !== track) return;
+        if (!supportsBackgroundProcessors()) {
+          this.error.set('Camera backgrounds are unavailable in this browser.');
+          return;
+        }
+        const processor = BackgroundProcessor({ mode: 'disabled' });
+        try {
+          await track.setProcessor(processor);
+        } catch (error) {
+          if (track.getProcessor() === processor) await track.stopProcessor().catch(() => undefined);
+          else await processor.destroy().catch(() => undefined);
+          throw error;
+        }
+        if (this.room !== room || room.localParticipant.getTrackPublication(Track.Source.Camera)?.track !== track) {
+          await track.stopProcessor();
+          return;
+        }
+        this.background = background = { track, processor };
+      }
+      await background?.processor.switchTo(choice.effect);
+      if (this.room === room) this.cameraBackground.set(choice.id);
+    } catch {
+      if (this.room === room) this.error.set('Could not apply the camera background. Check your connection and try again.');
+    } finally {
+      if (this.room === room) this.changingMedia.set(false);
+    }
+  }
+
   async enableAudio(): Promise<void> {
     const room = this.room;
     if (!room) return;
@@ -250,6 +310,10 @@ export class ClassroomVideoComponent {
 
   private refresh(room: Room): void {
     const local = room.localParticipant;
+    if (this.background && this.background.track !== local.getTrackPublication(Track.Source.Camera)?.track) {
+      this.background = undefined;
+      this.cameraBackground.set('none');
+    }
     const participants = [local, ...room.remoteParticipants.values()];
     this.participants.set(participants.map(participant => this.participantView(participant, participant === local)));
     const sharingScreen = this.sharedScreens().length > 0;
@@ -290,6 +354,8 @@ export class ClassroomVideoComponent {
     }
     this.microphone.set(false);
     this.camera.set(false);
+    this.background = undefined;
+    this.cameraBackground.set('none');
     this.sharing.set(false);
     this.canShare.set(false);
     this.audioBlocked.set(false);

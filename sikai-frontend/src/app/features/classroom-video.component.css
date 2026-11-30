@@ -37,6 +37,20 @@
 .video-controls button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
 .video-controls app-theme-icon { width: 20px; height: 20px; }
 .video-controls button:disabled { opacity: .55; cursor: default; }
+.video-controls .background-trigger.effect-active { background: #e8f2eb; border-color: #8cb5a6; }
+.background-picker { --picker-width: min(320px, calc(100vw - 16px)); position: fixed; inset: clamp(8px, var(--picker-top), calc(100dvh - 240px)) min(var(--picker-right), calc(100vw - var(--picker-width) - 8px)) auto auto; width: var(--picker-width); max-height: min(400px, calc(100dvh - 16px)); overflow: auto; margin: 0; padding: 12px; border: 1px solid #d6e3db; border-radius: 12px; background: #fffefa; color: var(--ink); box-shadow: 0 8px 28px #0003; }
+.background-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.background-heading button { width: 32px; height: 32px; }
+.background-picker p { margin: 4px 0; font-size: .875rem; }
+.background-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.background-options button { position: relative; width: auto; height: auto; min-width: 0; gap: 4px; padding: 4px 4px 6px; }
+.background-options img, .background-sample { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: #edf2ee; }
+.background-sample.blur-sample { background: radial-gradient(ellipse at 30% 25%, #dcecf6, transparent 70%), #e4eee7; }
+.background-check { position: absolute; inset: 6px 6px auto auto; border-radius: 50%; padding: 2px 4px; background: #fff; font-weight: 800; }
+@media (max-width: 600px) {
+  .background-picker { inset: auto 0 0; width: 100%; max-width: none; max-height: 70dvh; border-radius: 16px 16px 0 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .background-picker::backdrop { background: #101b2240; }
+}
 .video-controls .leave { border-color: #d99da7; background: #fff2f3; }
 .video-controls .stop-spotlight { width: auto; padding-inline: 8px; }
 .spotlight-stage { margin-bottom: 8px; background: #101b22; }

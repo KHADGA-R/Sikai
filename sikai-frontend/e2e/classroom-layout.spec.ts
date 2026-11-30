@@ -35,6 +35,12 @@ test('presentation zoom and compact cameras work with either split panel order',
     panel.state.set('connected');
   });
   const controls = page.getByRole('group', {name: 'Presentation controls'});
+  const backgroundTrigger = page.getByRole('button', {name: 'Background effects', exact: true});
+  const cameraBackground = page.getByRole('dialog', {name: 'Background effects'});
+  await backgroundTrigger.click();
+  await expect(cameraBackground.getByText('Turn on your camera to use background effects.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(cameraBackground).toBeHidden();
   await expect(page.getByRole('button', {name: 'Leave class', exact: true})).toHaveCSS('color', 'rgb(0, 0, 0)');
   await expect(controls.getByRole('button', {name: 'Zoom in'})).toHaveCSS('color', 'rgb(0, 0, 0)');
   await expect(controls.getByLabel('Presentation zoom')).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -67,11 +73,18 @@ test('presentation zoom and compact cameras work with either split panel order',
   await page.locator('app-classroom-video').evaluate(element => {
     const panel = (window as Window & { ng?: { getComponent(element: Element): {
       canShare: { set(value: boolean): void }
+      camera: { set(value: boolean): void }
       participants: { update(fn: (people: {id: string; local: boolean}[]) => typeof people): void }
     } } }).ng!.getComponent(element);
     panel.canShare.set(true);
+    panel.camera.set(true);
     panel.participants.update(people => people.map(person => ({...person, local: person.id === 'teacher'})));
   });
+  await backgroundTrigger.click();
+  await expect(cameraBackground.getByRole('button', {name: 'Off', exact: true})).toHaveAttribute('aria-pressed', 'true');
+  await expect(cameraBackground.getByRole('button', {name: 'Blur', exact: true})).toBeEnabled();
+  await expect(cameraBackground.locator('img')).toHaveCount(3);
+  await cameraBackground.getByRole('button', {name: 'Close background effects'}).click();
   await expect(page.getByRole('button', {name: 'Spotlight Student 2', exact: true})).toBeDisabled();
   const teacherStar = page.getByRole('button', {name: 'Spotlight Teacher', exact: true});
   await expect(teacherStar).toBeEnabled();
