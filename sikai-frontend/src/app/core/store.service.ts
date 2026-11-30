@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
 import { NotificationService } from './notification.service';
-import { ApiCourse, ApiTopic, normalizeCourse } from './api-models';
+import { ApiCourse, ApiTopic, LessonResume, normalizeCourse } from './api-models';
 import { Course } from './models';
 import { curriculumLessons } from './server-store';
 
@@ -23,6 +23,8 @@ export class LearnHubStore {
   readonly wishlist = computed(() => this.wishedCourses().map(c => c.id));
   readonly enrolled = computed(() => this.enrolledCourses().map(c => c.id));
   readonly progress = signal<Record<string, number[]>>({});
+  readonly resumes = signal<LessonResume[]>([]);
+  private resumeWrites = Promise.resolve();
   readonly wishlistCourses = this.wishedCourses.asReadonly();
   readonly myCourses = this.enrolledCourses.asReadonly();
   readonly error = signal('');
@@ -39,6 +41,8 @@ export class LearnHubStore {
       const user = this.auth.user();
       const generation = ++this.generation;
       this.wishedCourses.set([]); this.enrolledCourses.set([]); this.progress.set({}); this.curricula.set({}); this.details.set([]); this.pending.set([]);
+      this.resumes.set([]);
+      this.resumeWrites = Promise.resolve();
       if (user) untracked(() => { void this.refreshPersonal(generation); });
       else this.personalLoading.set(false);
     });
@@ -70,17 +74,34 @@ export class LearnHubStore {
     if (!this.auth.user()) return;
     this.personalLoading.set(true);
     try {
-      const [wishlist, enrolled, progress] = await Promise.all([
+      const [wishlist, enrolled, progress, resumes] = await Promise.all([
         this.api.request<Course[]>('GET', '/me/wishlist'), this.api.request<Course[]>('GET', '/me/enrollments'),
-        this.api.request<Record<string, number[]>>('GET', '/me/progress')
+        this.api.request<Record<string, number[]>>('GET', '/me/progress'),
+        this.api.request<LessonResume[]>('GET', '/me/resume').catch(() => undefined)
       ]);
       if (generation !== this.generation) return;
       this.wishedCourses.set(wishlist.map(normalizeCourse)); this.enrolledCourses.set(enrolled.map(normalizeCourse)); this.progress.set(progress);
+      if (Array.isArray(resumes)) {
+        this.resumes.update(current => [...new Map([...resumes, ...current.filter(item =>
+          item.updatedAt > (resumes.find(saved => saved.courseId === item.courseId)?.updatedAt ?? -1)
+        )].map(item => [item.courseId, item])).values()].sort((a, b) => b.updatedAt - a.updatedAt));
+      }
       void this.notifications.refresh(true);
       // Real lesson IDs are needed to compute progress after lesson removal or curriculum edits.
       await Promise.all(enrolled.map(c => this.loadContent(c.id, generation).catch(e => { if (generation === this.generation) this.fail(e); return []; })));
     } catch (e) { if (generation === this.generation) this.fail(e); }
     finally { if (generation === this.generation) this.personalLoading.set(false); }
+  }
+
+  saveResume(courseId: number, lessonId: number, seconds: number): void {
+    const generation = this.generation;
+    this.resumeWrites = this.resumeWrites.then(async () => {
+      if (generation !== this.generation) return;
+      const saved = await this.api.request<LessonResume>('PUT', `/me/resume/${courseId}/lessons/${lessonId}`, { seconds });
+      if (generation === this.generation && saved?.lessonId === lessonId) {
+        this.resumes.update(current => [saved, ...current.filter(item => item.courseId !== courseId)]);
+      }
+    }).catch(() => { /* A later playback event retries without interrupting the lesson. */ });
   }
 
   /** Fetch a course directly for deep links and cache it only if the account generation is still current. */

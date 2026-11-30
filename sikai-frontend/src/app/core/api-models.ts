@@ -8,8 +8,9 @@ export interface ApiLesson {
   id: number; title: string; minutes: number; kind: 'video' | 'audio' | 'pdf';
   duration: number; chapters: Chapter[]; fileName?: string; hasFile: boolean; position: number;
   description?: string; freePreview?: boolean; slidesName?: string;
-  hasQuiz?: boolean; locked?: boolean; quiz?: QuizQuestion[];
+  hasQuiz?: boolean; locked?: boolean; quiz?: QuizQuestion[]; quizPassPercent?: number;
 }
+export interface LessonResume { courseId: number; lessonId: number; seconds: number; updatedAt: number; }
 /** Ordered topic containing the backend's real numeric lesson IDs. */
 export interface ApiTopic { id: string; title: string; position: number; objective?: string; lessons: ApiLesson[]; }
 

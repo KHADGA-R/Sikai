@@ -11,6 +11,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class LessonQuizService {
+    static final int PASS_PERCENT = 90;
     record Question(String prompt, List<String> options, Integer correct, String feedback) {}
     private final Db db;
     private final ObjectMapper mapper;

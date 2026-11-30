@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { LearnHubStore } from '../core/store.service';
@@ -46,15 +46,20 @@ type PlayerTab = (typeof playerTabs)[number];
           }
           <div [hidden]="quizOpen">
           @if (lesson.locked) {
-            <div class="video-placeholder"><strong>{{lesson.title}}</strong><p>Pass the earlier lesson quiz to unlock this lesson.</p>
+            <div class="video-placeholder"><strong>{{lesson.title}}</strong>
               @if (nextAvailable(); as available) {
+                <p>Pass the quiz for <strong>{{available.title}}</strong> with at least {{available.quizPassPercent ?? 90}}% to unlock this lesson.</p>
                 <button type="button" class="button light" (click)="choose(available.id)">Go to {{available.title}}</button>
               }
             </div>
           } @else if(fileLoading()){<p role="status">Loading lesson file...</p>}
           @else if(fileUrl()){
-            @if(lesson.kind === 'video'){<video #media controls playsinline preload="metadata" [src]="fileUrl()" [attr.aria-label]="lesson.title" (loadedmetadata)="applySeek(lesson.id, media)" (ended)="openQuiz(lesson.id)"></video><div class="chapter-links">@for(chapter of lesson.chapters; track chapter.seconds){<button class="button outline" (click)="media.currentTime = chapter.seconds">{{formatTime(chapter.seconds)}} · {{chapter.title}}</button>}</div>}
-            @else if(lesson.kind === 'audio'){<audio #media controls [src]="fileUrl()" (loadedmetadata)="applySeek(lesson.id, media)" style="width:100%"></audio><div class="chapter-links">@for(chapter of lesson.chapters; track chapter.seconds){<button class="button outline" (click)="media.currentTime = chapter.seconds">{{formatTime(chapter.seconds)}} · {{chapter.title}}</button>}</div>}
+            @if(lesson.kind === 'video'){<video #media controls playsinline preload="metadata" [src]="fileUrl()" [attr.aria-label]="lesson.title"
+              (loadedmetadata)="applySeek(lesson.id, media)" (timeupdate)="rememberPlayback(lesson.id, media)" (pause)="rememberPlayback(lesson.id, media, true)"
+              (seeked)="rememberPlayback(lesson.id, media, true)" (ended)="rememberPlayback(lesson.id, media, true); openQuiz(lesson.id)"></video><div class="chapter-links">@for(chapter of lesson.chapters; track chapter.seconds){<button class="button outline" (click)="media.currentTime = chapter.seconds">{{formatTime(chapter.seconds)}} · {{chapter.title}}</button>}</div>}
+            @else if(lesson.kind === 'audio'){<audio #media controls [src]="fileUrl()" (loadedmetadata)="applySeek(lesson.id, media)"
+              (timeupdate)="rememberPlayback(lesson.id, media)" (pause)="rememberPlayback(lesson.id, media, true)" (seeked)="rememberPlayback(lesson.id, media, true)"
+              (ended)="rememberPlayback(lesson.id, media, true)" style="width:100%"></audio><div class="chapter-links">@for(chapter of lesson.chapters; track chapter.seconds){<button class="button outline" (click)="media.currentTime = chapter.seconds">{{formatTime(chapter.seconds)}} · {{chapter.title}}</button>}</div>}
             @else{<div class="video-placeholder"><span>📄</span><strong>{{lesson.title}}</strong><a class="button primary" [href]="fileUrl()" target="_blank" rel="noopener">Open PDF</a></div>}
           } @else {<div class="video-placeholder"><span>{{c.emoji}}</span><strong>{{lesson.title}}</strong><small>{{lesson.hasFile ? 'Unable to load this file. Select the lesson again to retry.' : 'Your instructor has not uploaded this file yet.'}}</small></div>}
           </div>
@@ -70,6 +75,9 @@ type PlayerTab = (typeof playerTabs)[number];
               {{nextLesson()?.locked ? 'Next lesson locked' : 'Next lesson →'}}
             </button>
           </div>
+          @if (!lesson.locked && !quizOpen && nextLesson()?.locked && lesson.hasQuiz) {
+            <p>Pass the quiz for <strong>{{lesson.title}}</strong> with at least {{lesson.quizPassPercent ?? 90}}% to unlock <strong>{{nextLesson()?.title}}</strong>.</p>
+          }
         } @else if(!loading()){<div class="empty"><h2>No lessons yet</h2><p>Your instructor is preparing this course.</p>
           <a class="button outline" [routerLink]="['/courses', c.id, 'assignments']">View assignments</a></div>}
       </div>
@@ -169,6 +177,9 @@ export class PlayerComponent {
     return media && Number.isFinite(media.currentTime) ? Math.floor(media.currentTime) : null;
   };
   private pendingSeek: { lessonId: number; seconds: number } | null = null;
+  private playback?: { courseId: number; lessonId: number; seconds: number };
+  private lastSaved?: { courseId: number; lessonId: number; seconds: number };
+  private lastSavedAt = 0;
   readonly contentOpen = signal(window.matchMedia('(min-width: 850px)').matches);
   readonly currentModule = computed(() => this.store.topics(this.id())
     .find(module => module.lessons.some(lesson => lesson.id === this.selected()))?.id);
@@ -203,7 +214,23 @@ export class PlayerComponent {
     effect(() => {
       const lessons = this.lessons();
       const requested = Number(this.query().get('lesson'));
-      this.selected.set(lessons.find(lesson => lesson.id === requested)?.id ?? lessons[0]?.id ?? null);
+      const resume = untracked(() => this.store.resumes().find(item => item.courseId === this.id()));
+      const completed = untracked(() => this.store.completed(this.id()));
+      this.selected.set(lessons.find(lesson => lesson.id === requested)?.id ??
+        lessons.find(lesson => lesson.id === resume?.lessonId && !lesson.locked)?.id ??
+        lessons.find(lesson => !lesson.locked && !completed.includes(lesson.id))?.id ?? lessons[0]?.id ?? null);
+    });
+    inject(DestroyRef).onDestroy(() => this.flushPlayback());
+    effect(() => {
+      const lesson = this.selectedLesson();
+      const courseId = this.id();
+      if (!lesson || lesson.locked || this.teacher() || !this.store.isEnrolled(courseId)) return;
+      if (lesson.kind !== 'pdf' && lesson.hasFile) return;
+      untracked(() => {
+        this.flushPlayback();
+        this.playback = { courseId, lessonId: lesson.id, seconds: 0 };
+        this.flushPlayback();
+      });
     });
     effect(onCleanup => {
       const lesson = this.selectedLesson(); this.fileRetry();
@@ -238,6 +265,8 @@ export class PlayerComponent {
   }
 
   private selectLesson(id: number): void {
+    this.flushPlayback();
+    this.playback = undefined;
     this.quizLesson.set(null);
     this.selected.set(id);
     this.fileRetry.update(n => n + 1);
@@ -258,10 +287,33 @@ export class PlayerComponent {
   }
 
   applySeek(lessonId: number, media: HTMLMediaElement): void {
-    if (this.pendingSeek?.lessonId !== lessonId) return;
-    media.currentTime = this.pendingSeek.seconds;
-    this.pendingSeek = null;
-    media.scrollIntoView({ block: 'nearest' });
+    if (this.pendingSeek?.lessonId === lessonId) {
+      media.currentTime = this.pendingSeek.seconds;
+      this.pendingSeek = null;
+      media.scrollIntoView({ block: 'nearest' });
+    } else if (!this.teacher()) {
+      const resume = this.store.resumes().find(item => item.courseId === this.id() && item.lessonId === lessonId);
+      if (resume?.seconds && Number.isFinite(media.duration)) {
+        media.currentTime = resume.seconds < media.duration ? resume.seconds : Math.max(0, media.duration - .1);
+      }
+    }
+    this.rememberPlayback(lessonId, media, true);
+  }
+
+  rememberPlayback(lessonId: number, media: HTMLMediaElement, immediate = false): void {
+    if (this.teacher() || !this.store.isEnrolled(this.id()) || this.selected() !== lessonId ||
+        !media.readyState || !Number.isFinite(media.currentTime)) return;
+    this.playback = { courseId: this.id(), lessonId, seconds: Math.min(86400, Math.floor(media.currentTime * 10) / 10) };
+    if (immediate || Date.now() - this.lastSavedAt >= 10000) this.flushPlayback();
+  }
+
+  private flushPlayback(): void {
+    const position = this.playback;
+    if (!position || (position.courseId === this.lastSaved?.courseId && position.lessonId === this.lastSaved.lessonId &&
+        position.seconds === this.lastSaved.seconds)) return;
+    this.lastSaved = position;
+    this.lastSavedAt = Date.now();
+    this.store.saveResume(position.courseId, position.lessonId, position.seconds);
   }
 
   private canManage(ownerId?: string): boolean {

@@ -576,12 +576,31 @@ test('lesson quizzes persist retries and unlock the next lesson only after a pas
     expect((await student.request.get(mediaPath, { headers: studentHeaders })).status()).toBe(403);
     expect((await student.request.get('/api/courses/' + courseId + '/preview/' + second.id)).status()).toBe(403);
     expect((await student.request.put(`/api/me/progress/${courseId}/lessons/${first.id}`, { headers: studentHeaders })).status()).toBe(403);
+    expect((await student.request.put(`/api/me/resume/${courseId}/lessons/${second.id}`,
+      { headers: studentHeaders, data: { seconds: 0 } })).status()).toBe(403);
     const prompts = await student.request.get(`/api/courses/${courseId}/lessons/${first.id}/quiz`, { headers: studentHeaders });
     expect((await prompts.json()).questions[0]).not.toHaveProperty('correct');
     await student.goto(`/learn/${courseId}?lesson=${second.id}`);
-    await expect(student.getByText('Pass the earlier lesson quiz to unlock this lesson.')).toBeVisible();
+    await expect(student.getByText('Pass the quiz for Greetings with at least 90% to unlock this lesson.')).toBeVisible();
     await student.getByRole('button', { name: 'Go to Greetings' }).click();
     const video = student.locator('video');
+    await expect.poll(() => video.evaluate(media => (media as HTMLVideoElement).readyState)).toBeGreaterThan(0);
+    const savedPosition = student.waitForResponse(response => response.url().includes(`/me/resume/${courseId}/lessons/${first.id}`) &&
+      response.request().method() === 'PUT' && response.request().postDataJSON().seconds >= .2);
+    await video.evaluate(media => { (media as HTMLVideoElement).currentTime = .25; });
+    expect((await savedPosition).ok()).toBeTruthy();
+    const secondDevice = await browser.newPage();
+    try {
+      await secondDevice.addInitScript(value => sessionStorage.setItem('sikai.api-token', value!), token);
+      await secondDevice.goto('/my-learning');
+      await expect(secondDevice.getByRole('heading', { name: 'Next live class', exact: true })).toBeVisible();
+      await expect(secondDevice.getByRole('link', { name: 'View my classes', exact: true })).toBeVisible();
+      await expect(secondDevice.getByRole('heading', { name: 'Next assignment due', exact: true })).toBeVisible();
+      await expect(secondDevice.getByText('No upcoming assignments due.')).toBeVisible();
+      await expect(secondDevice.getByText('Pass this lesson’s quiz with at least 90% to unlock Farewells.')).toBeVisible();
+      await secondDevice.getByRole('link', { name: 'Continue lesson', exact: true }).click();
+      await expect.poll(() => secondDevice.locator('video').evaluate(media => (media as HTMLVideoElement).currentTime)).toBeGreaterThanOrEqual(.2);
+    } finally { await secondDevice.close(); }
     await video.evaluate(async (media: HTMLVideoElement) => { media.muted = true; await media.play(); });
     const quizStage = student.getByRole('region', { name: 'Lesson quiz' });
     await expect(quizStage.getByText('Question 1 of 2')).toBeVisible();

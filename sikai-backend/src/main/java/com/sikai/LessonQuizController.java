@@ -52,7 +52,7 @@ public class LessonQuizController {
             if (right) correct++;
             feedback.add(new Feedback(right, Objects.toString(question.feedback(), "")));
         }
-        boolean passed = correct * 100 >= questions.size() * 90;
+        boolean passed = correct * 100 >= questions.size() * LessonQuizService.PASS_PERCENT;
         if (!quizzes.manages(courseId, user)) {
             db.update("""
                 INSERT INTO lesson_quiz_attempt(id,lesson_id,user_id,correct_count,question_count,passed,submitted_at)

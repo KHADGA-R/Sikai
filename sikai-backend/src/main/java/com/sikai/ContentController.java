@@ -73,6 +73,7 @@ public class ContentController {
                 catch(Exception e) { throw new IllegalStateException(e); }
                 Object quiz=lesson.remove("quiz");
                 lesson.put("hasQuiz",quiz!=null);
+                if (quiz!=null) lesson.put("quizPassPercent",LessonQuizService.PASS_PERCENT);
                 lesson.put("locked",locked.contains(((Number)lesson.get("id")).longValue()));
                 if (manages && quiz!=null) lesson.put("quiz",quizzes.questions(quiz));
             }

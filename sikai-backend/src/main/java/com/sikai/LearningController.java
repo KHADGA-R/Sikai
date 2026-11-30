@@ -54,6 +54,41 @@ public class LearningController {
         return result;
     }
 
+    /** Read the most recently viewed lesson in each enrolled course. */
+    @GetMapping("/resume")
+    public Object resume(@AuthenticationPrincipal AuthService.User user) {
+        return db.list("""
+            SELECT r.course_id AS "courseId", r.lesson_id AS "lessonId", r.seconds, r.updated_at AS "updatedAt"
+            FROM lesson_resume r JOIN enrollment e ON e.user_id=r.user_id AND e.course_id=r.course_id
+            JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.topic_id AND t.course_id=r.course_id
+            WHERE r.user_id=? ORDER BY r.updated_at DESC, r.course_id
+            """, user.id());
+    }
+
+    record ResumeRequest(Double seconds) {}
+
+    @PutMapping("/resume/{courseId}/lessons/{lessonId}") @Transactional
+    public Object saveResume(@PathVariable long courseId, @PathVariable long lessonId,
+        @RequestBody ResumeRequest body, @AuthenticationPrincipal AuthService.User user) {
+        catalog.accessContent(courseId,user);
+        Db.require(db.exists("SELECT 1 FROM enrollment WHERE user_id=? AND course_id=?",user.id(),courseId),
+            FORBIDDEN,"Enroll to save your lesson position");
+        var lesson=db.one("SELECT l.kind,l.duration FROM lesson l JOIN topic t ON t.id=l.topic_id WHERE l.id=? AND t.course_id=?",lessonId,courseId);
+        quizzes.requireUnlocked(courseId,lessonId,user);
+        Db.require(body.seconds()!=null && Double.isFinite(body.seconds()) && body.seconds()>=0 && body.seconds()<=86400,
+            BAD_REQUEST,"Invalid playback position");
+        double duration=lesson.get("duration") instanceof Number value ? value.doubleValue() : 0;
+        double seconds="pdf".equals(lesson.get("kind")) ? 0 : duration>0 ? Math.min(duration,body.seconds()) : body.seconds();
+        lockUser(user);
+        long updatedAt=System.currentTimeMillis();
+        if (db.update("UPDATE lesson_resume SET lesson_id=?, seconds=?, updated_at=? WHERE user_id=? AND course_id=?",
+            lessonId,seconds,updatedAt,user.id(),courseId)==0) {
+            db.update("INSERT INTO lesson_resume(user_id,course_id,lesson_id,seconds,updated_at) VALUES (?,?,?,?,?)",
+                user.id(),courseId,lessonId,seconds,updatedAt);
+        }
+        return Map.of("courseId",courseId,"lessonId",lessonId,"seconds",seconds,"updatedAt",updatedAt);
+    }
+
     /** Verify course access and lesson membership, then record completion once under a user-row lock. */
     @PutMapping("/progress/{courseId}/lessons/{lessonId}") @Transactional
     public Object complete(@PathVariable long courseId,@PathVariable long lessonId,@AuthenticationPrincipal AuthService.User user) {

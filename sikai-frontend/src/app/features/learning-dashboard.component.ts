@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { LearnHubStore } from '../core/store.service';
 
 import { lessonProgress } from '../core/learning-progress';
+import { formatTime } from '../core/instructor-content';
 import { CourseArtworkComponent } from './course-artwork.component';
 import { ApiService } from '../core/api.service';
 import { OwnedCertificate } from '../core/certificate';
@@ -30,6 +31,10 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
     <div class="next-actions">
       @if (nextLesson(); as next) {
         <article class="panel"><h2>Continue lesson</h2><p>{{next.course.title}} · {{next.lesson.title}}</p>
+          @if (next.seconds >= 1) {<p>Resume at {{formatTime(next.seconds)}}</p>}
+          @if (next.unlocks) {
+            <p>Pass this lesson’s quiz with at least {{next.lesson.quizPassPercent ?? 90}}% to unlock {{next.unlocks}}.</p>
+          }
           <a class="button primary" [routerLink]="['/learn', next.course.id]" [queryParams]="{lesson: next.lesson.id}">Continue lesson</a></article>
       }
       @if (nextClass(); as booking) {
@@ -46,14 +51,29 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
           }
           @if (joinError()) { <p role="alert">{{joinError()}}</p> }
         </article>
+      } @else if (auth.user()?.role === 'student') {
+        <article class="panel upcoming-action">
+          <h2>Next live class</h2>
+          @if (live.error()) { <p>Unable to load your live classes.</p> }
+          @else if (live.loading()) { <p role="status">Checking your bookings…</p> }
+          @else { <p>No upcoming confirmed classes.</p> }
+          <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">View my classes</a>
+        </article>
       }
       @if (nextAssignment(); as assignment) {
         <article class="panel upcoming-action"><h2>Next assignment due</h2><p>{{assignment.title}} · {{assignment.dueAt | date:'medium'}}</p>
           <a class="button outline" routerLink="/my-assignments" [queryParams]="{course: assignment.courseId}"
             [fragment]="'assignment-' + assignment.id">View assignment</a></article>
+      } @else if (auth.user()?.role === 'student') {
+        <article class="panel upcoming-action">
+          <h2>Next assignment due</h2>
+          @if (assignmentError()) { <p role="alert">{{assignmentError()}} <button type="button" (click)="reloadAssignments()">Retry</button></p> }
+          @else if (assignmentsLoading()) { <p role="status">Checking your assignments…</p> }
+          @else { <p>No upcoming assignments due.</p> }
+          <a class="button outline" routerLink="/my-assignments">View my assignments</a>
+        </article>
       }
     </div>
-    @if (assignmentError()) { <p class="error-note" role="alert">{{assignmentError()}} <button type="button" (click)="reloadAssignments()">Retry</button></p> }
   }
   <div class="dashboard-stats"><div><span>Enrolled courses</span><strong>{{rows().length}}</strong></div><div><span>Lessons completed</span><strong>{{completedLessons()}}</strong></div><div><span>Courses completed</span><strong>{{finished().length}}</strong></div></div>
   @if(view() === 'certificates') {
@@ -91,7 +111,7 @@ export class LearningDashboardComponent {
   private readonly store = inject(LearnHubStore);
   private readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
-  private readonly live = inject(LiveClassesService);
+  readonly live = inject(LiveClassesService);
   private readonly route = inject(ActivatedRoute);
   private readonly params = toSignal(this.route.queryParamMap, {initialValue: this.route.snapshot.queryParamMap});
   readonly tabs = [
@@ -101,6 +121,7 @@ export class LearningDashboardComponent {
   readonly view = computed(() => this.tabs.find(tab => tab.id === this.params().get('view'))?.id ?? 'home');
   readonly now = signal(Date.now());
   readonly assignments = signal<DueAssignment[]>([]);
+  readonly assignmentsLoading = signal(false);
   readonly joining = signal(false);
   readonly joinError = signal('');
   readonly assignmentError = signal('');
@@ -124,13 +145,32 @@ export class LearningDashboardComponent {
     return safeMeetingUrl(url) ? url : '';
   });
   readonly nextLesson = computed(() => {
-    for (const course of this.store.myCourses()) {
+    const courses = this.store.myCourses();
+    const suggestion = (course: typeof courses[number], lessonId: number, seconds = 0) => {
+      const lessons = this.store.lessons(course.id);
+      const index = lessons.findIndex(item => item.id === lessonId && !item.locked);
+      if (index < 0) return undefined;
+      const lesson = lessons[index];
+      return { course, lesson, seconds, unlocks: lesson.hasQuiz && lessons[index + 1]?.locked ? lessons[index + 1].title : '' };
+    };
+    for (const resume of this.store.resumes()) {
+      const course = courses.find(item => item.id === resume.courseId);
+      if (!course) continue;
+      const completed = this.store.completed(course.id);
+      const next = this.store.lessons(course.id).find(item => !item.locked && !completed.includes(item.id));
+      const saved = completed.includes(resume.lessonId)
+        ? next && suggestion(course, next.id)
+        : suggestion(course, resume.lessonId, resume.seconds);
+      if (saved) return saved;
+    }
+    for (const course of courses) {
       const complete = this.store.completed(course.id);
       const lesson = this.store.lessons(course.id).find(item => !item.locked && !complete.includes(item.id));
-      if (lesson) return { course, lesson };
+      if (lesson) return suggestion(course, lesson.id);
     }
     return undefined;
   });
+  readonly formatTime = formatTime;
   readonly rows = computed(() => this.store.myCourses().map(course => ({ course, ...lessonProgress(this.store.lessons(course.id), this.store.completed(course.id)) })));
   readonly finished = computed(() => this.rows().filter(row => row.finished));
   readonly certificates = signal<OwnedCertificate[]>([]);
@@ -161,12 +201,15 @@ export class LearningDashboardComponent {
       const user = this.auth.user();
       this.assignments.set([]);
       this.assignmentError.set('');
+      this.assignmentsLoading.set(false);
       if (user?.role !== 'student' || this.view() !== 'home') return;
+      this.assignmentsLoading.set(true);
       let active = true;
       onCleanup(() => active = false);
       this.api.request<DueAssignment[]>('GET', '/my-assignments').then(items => {
         if (active) this.assignments.set(items);
-      }).catch(error => { if (active) this.assignmentError.set(error.message); });
+      }).catch(error => { if (active) this.assignmentError.set(error.message); })
+        .finally(() => { if (active) this.assignmentsLoading.set(false); });
     });
   }
 
