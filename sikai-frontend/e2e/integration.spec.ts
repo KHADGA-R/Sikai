@@ -1512,8 +1512,9 @@ test.describe('Sikai Video with a real local media server', () => {
       const learnerRoom = learner.getByRole('region', { name: 'Sikai Video' });
       await expect(learner.getByText('The whiteboard opens when the class starts.')).toBeVisible();
       await expect(learner.locator('.surface')).toHaveCount(0);
-      await expect(teacherRoom.getByText('Video Student', { exact: true })).toBeVisible();
-      await expect(teacherRoom.getByText('Video Classmate', { exact: true })).toBeVisible();
+      const teacherCameraGrid = teacherRoom.getByLabel('Participant cameras');
+      await expect(teacherCameraGrid.getByText('Video Student', { exact: true })).toBeVisible();
+      await expect(teacherCameraGrid.getByText('Video Classmate', { exact: true })).toBeVisible();
       await expect(teacherRoom.getByRole('button', { name: 'Share screen' })).toBeVisible();
       await expect(learnerRoom.getByRole('button', { name: 'Share screen' })).toHaveCount(0);
       await teacherRoom.getByRole('button', { name: 'Turn on camera' }).click();
@@ -1537,6 +1538,34 @@ test.describe('Sikai Video with a real local media server', () => {
         }
         await background.getByRole('button', { name: 'Close background effects' }).click();
       }
+      await expect(learnerRoom.getByRole('button', { name: 'Class controls' })).toHaveCount(0);
+      await learnerRoom.getByRole('button', { name: 'Turn on microphone', exact: true }).click();
+      await expect(learnerRoom.getByRole('button', { name: 'Mute', exact: true })).toBeVisible();
+      await teacherRoom.getByRole('button', { name: 'Class controls' }).click();
+      const classControls = teacherRoom.getByRole('dialog', { name: 'Class controls' });
+      await classControls.getByRole('button', { name: 'Mute all students' }).click();
+      const learnerMicrophone = learnerRoom.getByRole('button', { name: 'Turn on microphone', exact: true });
+      await expect(learnerMicrophone).toBeDisabled();
+      await classControls.getByLabel('Invite a student to speak').selectOption({ label: 'Video Student' });
+      await expect(learnerRoom.getByText('Your teacher invited you to speak.', { exact: false })).toBeVisible();
+      await expect(learnerMicrophone).toBeEnabled();
+      await expect(classmate.getByRole('button', { name: 'Turn on microphone', exact: true })).toBeDisabled();
+      await learnerMicrophone.click();
+      await expect(learnerRoom.getByRole('button', { name: 'Mute', exact: true })).toBeVisible();
+      await learnerRoom.getByRole('button', { name: 'Mute', exact: true }).click();
+      await classControls.getByRole('button', { name: 'Allow all to unmute' }).click();
+      await expect(classmate.getByRole('button', { name: 'Turn on microphone', exact: true })).toBeEnabled();
+      const classBackground = classControls.getByLabel('Student camera backgrounds');
+      const learnerBackground = learnerRoom.getByRole('button', { name: 'Background effects', exact: true });
+      await classBackground.selectOption('blur');
+      await expect(learnerBackground).toHaveClass(/effect-active/);
+      await expect(classmate.getByRole('status').filter({ hasText: 'Your teacher set the background for student cameras.' })).toBeVisible();
+      await expect(classmate.getByRole('button', { name: 'Turn on camera', exact: true })).toBeVisible();
+      await classBackground.selectOption('music');
+      await expect(classBackground).toHaveValue('music');
+      await classBackground.selectOption('');
+      await expect(learnerBackground).not.toHaveClass(/effect-active/);
+      await classControls.getByRole('button', { name: 'Close class controls' }).click();
       await teacherRoom.getByRole('button', { name: 'Turn on microphone' }).click();
       await expect(learnerRoom.locator('audio')).toHaveCount(1);
       // Headless Chrome has no system screen picker. Feed a test stream through the SDK's screen-share path.

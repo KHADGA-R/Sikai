@@ -5,7 +5,7 @@
       <div class="video-controls">
         @let microphoneAction = microphone() ? 'Mute' : 'Turn on microphone';
         @let cameraAction = camera() ? 'Turn off camera' : 'Turn on camera';
-        <button type="button" [attr.aria-pressed]="microphone()" [disabled]="changingMedia() || state() !== 'connected'"
+        <button type="button" [attr.aria-pressed]="microphone()" [disabled]="changingMedia() || state() !== 'connected' || (studentMicLocked() && !microphone())"
           [attr.aria-label]="microphoneAction" [title]="microphoneAction" (click)="toggle('microphone')">
           <app-theme-icon [name]="microphone() ? 'microphone' : 'microphone-off'" />
         </button>
@@ -23,7 +23,9 @@
             <strong>Background effects</strong>
             <button type="button" aria-label="Close background effects" [attr.popovertarget]="backgroundPicker.id" popovertargetaction="hide">✕</button>
           </div>
-          @if (!camera()) {
+          @if (!canShare() && classBackground()) {
+            <p>Your teacher set the background for student cameras.</p>
+          } @else if (!camera()) {
             <p>Turn on your camera to use background effects.</p>
           } @else {
             <div class="background-options">
@@ -45,6 +47,46 @@
           }
         </div>
         @if (canShare()) {
+          <button #classControlsButton type="button" aria-label="Class controls" title="Class controls"
+            [attr.popovertarget]="'class-controls-' + slotId()" (click)="positionBackgroundPicker(classControlsButton, classControlsPicker)">
+            <app-theme-icon name="people" />
+          </button>
+          <div #classControlsPicker popover class="background-picker class-controls-picker" role="dialog"
+            aria-label="Class controls" [id]="'class-controls-' + slotId()">
+            <div class="background-heading">
+              <strong>Class controls</strong>
+              <button type="button" aria-label="Close class controls" [attr.popovertarget]="classControlsPicker.id" popovertargetaction="hide">✕</button>
+            </div>
+            <fieldset [disabled]="changingClassControls() || state() !== 'connected'">
+              <legend>Student microphones</legend>
+              <div class="class-mic-actions">
+                <button type="button" [attr.aria-pressed]="classMic() === 'muted'" (click)="setClassMic('muted')">Mute all students</button>
+                @if (classMic()) {
+                  <button type="button" (click)="setClassMic('')">Allow all to unmute</button>
+                }
+              </div>
+              <label>
+                Invite a student to speak
+                <select #speaker (change)="setClassMic(speaker.value); speaker.value = ''" [disabled]="!students().length">
+                  <option value="" disabled selected>Choose a student</option>
+                  @for (student of students(); track student.id) {
+                    <option [value]="student.id">{{ student.name }}{{ classMic() === student.id ? ' (invited)' : '' }}</option>
+                  }
+                </select>
+              </label>
+            </fieldset>
+            <label>
+              Student camera backgrounds
+              <select #classBlur [disabled]="changingClassControls() || state() !== 'connected'" (change)="setClassBackground(classBlur)">
+                <option value="" [selected]="!classBackground()">Students choose their own</option>
+                @for (option of cameraBackgrounds; track option.id) {
+                  @if (option.id !== 'none') {
+                    <option [value]="option.id" [selected]="classBackground() === option.id">{{ option.label }}</option>
+                  }
+                }
+              </select>
+            </label>
+          </div>
           @let shareAction = sharing() ? 'Stop sharing' : 'Share screen';
           <button type="button" [attr.aria-pressed]="sharing()" [disabled]="changingMedia() || state() !== 'connected'"
             [attr.aria-label]="shareAction" [title]="shareAction" (click)="toggle('screen')">
@@ -67,6 +109,14 @@
     }
   }
   @if (error(); as problem) { <p class="error-note" role="alert">{{ problem }}</p> }
+  @if (studentMicLocked()) {
+    <p class="class-media-status" role="status">Your teacher muted student microphones.</p>
+  } @else if (invitedToSpeak() && !microphone()) {
+    <p class="class-media-status" role="status">Your teacher invited you to speak. Turn on your microphone when ready.</p>
+  }
+  @if (!canShare() && classBackground()) {
+    <p class="class-media-status" role="status">Your teacher set the background for student cameras.</p>
+  }
   @switch (state()) {
     @case ('idle') { <button type="button" class="button primary" (click)="join()">Join video</button> }
     @case ('connecting') { <p role="status">Connecting to the classroom…</p> }

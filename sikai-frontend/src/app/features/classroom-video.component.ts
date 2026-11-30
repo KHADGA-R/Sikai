@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Directive, ElementRef, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, Directive, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { LocalVideoTrack, Participant, Room, RoomEvent, Track } from 'livekit-client';
 import type { SwitchBackgroundProcessorOptions } from '@livekit/track-processors';
 import { ApiService } from '../core/api.service';
@@ -6,6 +6,8 @@ import { ThemeIconComponent } from '../shared/theme-icon.component';
 
 export type ClassroomView = 'presentation' | 'whiteboard' | 'split';
 const SPOTLIGHT_ATTRIBUTE = 'sikai.spotlight';
+const CLASS_MIC = 'sikai.classMic';
+const CLASS_BACKGROUND = 'sikai.classBackground';
 const CAMERA_BACKGROUNDS: { id: string; label: string; effect: SwitchBackgroundProcessorOptions }[] = [
   { id: 'none', label: 'Off', effect: { mode: 'disabled' } },
   { id: 'blur', label: 'Blur', effect: { mode: 'background-blur', blurRadius: 14 } },
@@ -37,6 +39,8 @@ interface VideoParticipant {
   microphone: boolean;
   camera?: Track;
   spotlight?: string;
+  classMic?: string;
+  classBackground?: string;
   screen?: Track;
   audio: { id: string; track: Track }[];
 }
@@ -70,6 +74,14 @@ export class ClassroomVideoComponent {
   readonly spotlightedParticipant = computed(() => this.participants().find(person =>
     person.id === this.spotlightId() && person.camera));
   readonly changingSpotlight = signal(false);
+  private readonly instructor = computed(() => this.participants().find(person => person.id === this.instructorId()));
+  readonly classMic = computed(() => this.instructor()?.classMic || '');
+  readonly classBackground = computed(() => this.instructor()?.classBackground || '');
+  readonly students = computed(() => this.participants().filter(person => person.id !== this.instructorId()));
+  readonly invitedToSpeak = computed(() => !!this.classMic() &&
+    this.students().some(person => person.local && person.id === this.classMic()));
+  readonly studentMicLocked = computed(() => !this.canShare() && !!this.classMic() && !this.invitedToSpeak());
+  readonly changingClassControls = signal(false);
   readonly compactCameras = computed(() => this.view() === 'split' &&
     (!!this.spotlightedParticipant() || this.sharedScreens().length > 0) && !this.gallery());
   readonly orderedParticipants = computed(() => {
@@ -86,6 +98,8 @@ export class ClassroomVideoComponent {
   readonly camera = signal(false);
   readonly cameraBackgrounds = CAMERA_BACKGROUNDS;
   readonly cameraBackground = signal('none');
+  private personalBackground = 'none';
+  private attemptedBackground?: string;
   private background?: {
     track: LocalVideoTrack;
     processor: ReturnType<typeof import('@livekit/track-processors').BackgroundProcessor>;
@@ -101,6 +115,27 @@ export class ClassroomVideoComponent {
         this.triedAutoJoin = true;
         void this.join();
       }
+    });
+    effect(() => {
+      if (this.state() === 'connected' && this.studentMicLocked() && this.microphone()) {
+        untracked(() => { void this.muteStudentMicrophone(); });
+      }
+    });
+    effect(() => {
+      const selected = this.canShare() ? '' : this.classBackground();
+      const target = selected || this.personalBackground;
+      if (!this.camera() || this.state() !== 'connected') {
+        this.attemptedBackground = undefined;
+        return;
+      }
+      if (this.changingMedia()) return;
+      if (this.cameraBackground() === target) {
+        this.attemptedBackground = undefined;
+        return;
+      }
+      if (this.attemptedBackground === target) return;
+      this.attemptedBackground = target;
+      untracked(() => { void this.applyCameraBackground(target); });
     });
     inject(DestroyRef).onDestroy(() => { void this.leave(); });
   }
@@ -179,6 +214,46 @@ export class ClassroomVideoComponent {
     }
   }
 
+  async setClassMic(speaker: string): Promise<void> {
+    if (speaker && speaker !== 'muted' && !this.students().some(student => student.id === speaker)) return;
+    await this.setClassAttribute(CLASS_MIC, speaker);
+  }
+
+  async setClassBackground(select: HTMLSelectElement): Promise<void> {
+    const id = select.value;
+    if (!id || CAMERA_BACKGROUNDS.some(option => option.id === id)) {
+      await this.setClassAttribute(CLASS_BACKGROUND, id);
+    }
+    select.value = this.classBackground();
+  }
+
+  private async setClassAttribute(key: string, value: string): Promise<void> {
+    const room = this.room;
+    if (!room || !this.canShare() || room.localParticipant.identity !== this.instructorId() ||
+        this.state() !== 'connected' || this.changingClassControls()) return;
+    this.changingClassControls.set(true);
+    this.error.set('');
+    try {
+      await room.localParticipant.setAttributes({ [key]: value });
+      if (this.room === room) this.refresh(room);
+    } catch {
+      if (this.room === room) this.error.set('Could not update the class controls. Try again.');
+    } finally {
+      if (this.room === room) this.changingClassControls.set(false);
+    }
+  }
+
+  private async muteStudentMicrophone(): Promise<void> {
+    const room = this.room;
+    if (!room || room.localParticipant.identity === this.instructorId()) return;
+    try {
+      await room.localParticipant.setMicrophoneEnabled(false);
+      if (this.room === room) this.refresh(room);
+    } catch {
+      if (this.room === room) this.error.set('Could not mute your microphone. Please mute it manually.');
+    }
+  }
+
   async toggleFullscreen(stage: HTMLElement): Promise<void> {
     if (document.fullscreenElement) {
       await document.exitFullscreen().catch(() => undefined);
@@ -239,6 +314,7 @@ export class ClassroomVideoComponent {
     const room = this.room;
     if (!room || this.state() !== 'connected' || this.changingMedia()) return;
     if (kind === 'screen' && !this.canShare()) return;
+    if (kind === 'microphone' && this.studentMicLocked() && !this.microphone()) return;
     this.changingMedia.set(true);
     this.error.set('');
     try {
@@ -263,6 +339,13 @@ export class ClassroomVideoComponent {
   }
 
   async changeCameraBackground(id: string): Promise<void> {
+    if ((!this.canShare() && this.classBackground()) || this.changingMedia()) return;
+    this.personalBackground = id;
+    this.attemptedBackground = id;
+    await this.applyCameraBackground(id);
+  }
+
+  private async applyCameraBackground(id: string): Promise<void> {
     const room = this.room;
     const track = room?.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
     const choice = CAMERA_BACKGROUNDS.find(option => option.id === id);
@@ -312,6 +395,7 @@ export class ClassroomVideoComponent {
     const local = room.localParticipant;
     if (this.background && this.background.track !== local.getTrackPublication(Track.Source.Camera)?.track) {
       this.background = undefined;
+      this.attemptedBackground = undefined;
       this.cameraBackground.set('none');
     }
     const participants = [local, ...room.remoteParticipants.values()];
@@ -337,7 +421,8 @@ export class ClassroomVideoComponent {
       publication.track ? [{ id: publication.trackSid, track: publication.track }] : []);
     return { id: participant.identity, name: participant.name || 'Participant', local,
       microphone: participant.isMicrophoneEnabled, camera: video(Track.Source.Camera),
-      screen: video(Track.Source.ScreenShare), spotlight: participant.attributes[SPOTLIGHT_ATTRIBUTE], audio };
+      screen: video(Track.Source.ScreenShare), spotlight: participant.attributes[SPOTLIGHT_ATTRIBUTE],
+      classMic: participant.attributes[CLASS_MIC], classBackground: participant.attributes[CLASS_BACKGROUND], audio };
   }
 
   private reset(): void {
@@ -355,11 +440,14 @@ export class ClassroomVideoComponent {
     this.microphone.set(false);
     this.camera.set(false);
     this.background = undefined;
+    this.personalBackground = 'none';
+    this.attemptedBackground = undefined;
     this.cameraBackground.set('none');
     this.sharing.set(false);
     this.canShare.set(false);
     this.audioBlocked.set(false);
     this.changingMedia.set(false);
     this.changingSpotlight.set(false);
+    this.changingClassControls.set(false);
   }
 }
