@@ -158,28 +158,28 @@ interface CourseContext {
     .filters, .tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .filters { margin-bottom: 18px; }
     .tabs { flex: 1 1 auto; }
-    .filters select, .tabs button { width: auto; max-width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid #c1cce0; border-radius: 8px; background: white; color: #162341; }
+    .filters select, .tabs button { width: auto; max-width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid #c1cce0; border-radius: 8px; background: white; color: var(--ink); }
     .tabs button { cursor: pointer; }
     .tabs button[aria-pressed=true] { background: #0754a8; border-color: #0754a8; color: white; }
     .assignment { display: grid; grid-template-columns: minmax(230px,2fr) minmax(120px,1fr) minmax(120px,1fr) minmax(95px,.7fr) minmax(160px,1.3fr); gap: 14px; padding: 16px; margin-bottom: 12px; align-items: start; }
     .summary { display: flex; gap: 10px; min-width: 0; }
     .tile { display: grid; place-items: center; flex: 0 0 36px; height: 36px; background: #e5f0ff; border-radius: 9px; }
     .fact { display: grid; gap: 6px; justify-items: start; border-left: 1px solid #e0e5ef; padding-left: 12px; }
-    .fact span, .muted, small { color: #475776; font-size: .85rem; }
+    .fact span, .muted, small { color: var(--ink); font-size: .85rem; }
     .instructions, .feedback p { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .text-button { border: 0; background: none; text-align: left; color: #064f9f; cursor: pointer; padding: 4px 0; overflow-wrap: anywhere; max-width: 100%; }
+    .text-button { border: 0; background: none; text-align: left; color: var(--ink); cursor: pointer; padding: 4px 0; overflow-wrap: anywhere; max-width: 100%; }
     .actions { display: grid; gap: 8px; }
     .actions .button { text-align: center; justify-content: center; }
     .badge, .feedback strong { display: inline-flex; align-items: center; gap: 5px; }
     .badge { padding: 4px 8px; border-radius: 8px; font-size: .84rem; }
     .badge app-theme-icon, .feedback app-theme-icon { width: 16px; height: 16px; }
-    .badge.pending, .late { color: #9c2032; }
+    .badge.pending, .late { color: var(--ink); }
     .badge.pending { background: #fce9eb; }
-    .badge.review { background: #fff2d7; color: #794306; }
-    .badge.completed { background: #e0f5e8; color: #185d38; }
-    .badge.graded { background: #efe6fc; color: #552093; }
+    .badge.review { background: #fff2d7; color: var(--ink); }
+    .badge.completed { background: #e0f5e8; color: var(--ink); }
+    .badge.graded { background: #efe6fc; color: var(--ink); }
     .feedback { background: #edf4fd; border-radius: 8px; padding: 9px; }
-    .feedback summary { color: #064f9f; cursor: pointer; font-weight: 650; }
+    .feedback summary { color: var(--ink); cursor: pointer; font-weight: 650; }
     .upload { grid-column: 1 / -1; display: flex; align-items: end; flex-wrap: wrap; gap: 8px; border-top: 1px solid #e0e5ef; padding-top: 10px; }
     .upload label { display: grid; margin: 0; min-width: 0; }
     @media (max-width: 950px) { .assignment { grid-template-columns: repeat(3,minmax(0,1fr)); } .summary,.actions { grid-column: 1 / -1; } .actions { display: flex; flex-wrap: wrap; } }

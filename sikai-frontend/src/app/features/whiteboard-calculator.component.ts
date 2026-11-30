@@ -82,7 +82,7 @@ export interface CalculatorPreview {
     :host { display: block; min-width: 0; }
     :host(.floating) { position: fixed; z-index: 40; width: min(270px, calc(100vw - 16px)); }
     section { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100dvh - 16px);
-      overflow: hidden; border: 1px solid #c8d9d1; border-radius: 9px; background: #f7faf8; color: #142d2b; }
+      overflow: hidden; border: 1px solid #c8d9d1; border-radius: 9px; background: #f7faf8; color: var(--ink); }
     :host(.floating) section { box-shadow: 0 10px 30px #173c3d30; }
     .calculator-header { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px; background: #e6f0ea; }
     .calculator-header button { min-height: 26px; margin: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; }
@@ -95,7 +95,7 @@ export interface CalculatorPreview {
     .header-button:hover { background: #d4e6dc; }
     .calculator-body { display: grid; gap: 5px; min-height: 0; overflow-y: auto; padding: 5px; }
     select, .display, .keypad button { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; border: 1px solid #c8d9d1;
-      border-radius: 4px; background: #fff; color: #152e2d; font: inherit; }
+      border-radius: 4px; background: #fff; color: var(--ink); font: inherit; }
     select { min-height: 25px; padding: 2px; font-size: .7rem; }
     .display { min-height: 34px; padding: 4px; text-align: end; font-size: .9rem; font-variant-numeric: tabular-nums; }
     .keypad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
@@ -105,12 +105,12 @@ export interface CalculatorPreview {
     .scientific button { font-size: .66rem; }
     .keypad .equals { grid-column: span 2; background: #d5eee7; border-color: #a6cfc3; }
     .keypad .equals:hover { background: #c4e5da; }
-    .calculation-error { margin: 0; color: #9a1c42; font-size: .7rem; }
-    .calculation-history, .shared-mode { overflow-wrap: anywhere; color: #3e5551; font-size: .7rem; }
+    .calculation-error { margin: 0; color: var(--ink); font-size: .7rem; }
+    .calculation-history, .shared-mode { overflow-wrap: anywhere; color: var(--ink); font-size: .7rem; }
     .calculation-history { text-align: end; }
     .shared-display { display: block; overflow-wrap: anywhere; border: 1px solid #c8d9d1; }
     .share-button { min-height: 23px; padding: 2px 4px; border: 1px solid #c8d9d1; border-radius: 4px;
-      background: #fff; color: #153e36; font: inherit; font-size: .7rem; }
+      background: #fff; color: var(--ink); font: inherit; font-size: .7rem; }
     .share-button[aria-pressed="true"] { background: #dff0e6; }
   `],
   host: {

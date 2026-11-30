@@ -83,9 +83,9 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
   .next-actions h2 { font-size:1rem; }
   .next-actions .panel { display:flex; flex-direction:column; align-items:flex-start; }
   .next-actions p { flex:1; }
-  .upcoming-action h2, .upcoming-action p { color:#14243a; }
+  .upcoming-action h2, .upcoming-action p { color:var(--ink); }
   .upcoming-action p { font-weight:600; }
-  .overall-progress{margin-bottom:24px}.overall-progress p{font-size:13px;color:#64736a}.achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.achievement{text-align:center;background:#faf8f3}.achievement.earned{background:#fffdf7;border-color:#d5b568}.badge-symbol{font-size:44px;color:#99a69d}.earned .badge-symbol{color:#bf8d26}.badge-state{display:block;font-size:11px;color:#64756d;margin:10px 0 18px}.earned .badge-state{color:#0f4c46;font-weight:700}.achievement h2{font-size:18px}.achievement p{min-height:42px}.achievement small{color:#788578}.certificate-list{margin-top:24px}.certificate-list a{text-decoration:underline}.certificate-link{margin:8px 0 0}@media(max-width:900px){.achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.achievement-grid{grid-template-columns:1fr}}
+  .overall-progress{margin-bottom:24px}.overall-progress p{font-size:13px;color:var(--ink)}.achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.achievement{text-align:center;background:#faf8f3}.achievement.earned{background:#fffdf7;border-color:#d5b568}.badge-symbol{font-size:44px;color:var(--ink)}.earned .badge-symbol{color:var(--ink)}.badge-state{display:block;font-size:11px;color:var(--ink);margin:10px 0 18px}.earned .badge-state{color:var(--ink);font-weight:700}.achievement h2{font-size:18px}.achievement p{min-height:42px}.achievement small{color:var(--ink)}.certificate-list{margin-top:24px}.certificate-list a{text-decoration:underline}.certificate-link{margin:8px 0 0}@media(max-width:900px){.achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.achievement-grid{grid-template-columns:1fr}}
 `] })
 export class LearningDashboardComponent {
   private readonly store = inject(LearnHubStore);

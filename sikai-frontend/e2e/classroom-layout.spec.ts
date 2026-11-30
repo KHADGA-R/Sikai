@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+
+test('presentation zoom and compact cameras work with either split panel order', async ({page}) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.addInitScript(() => sessionStorage.setItem('sikai.api-token', 'classroom-layout-test'));
+  const now = Date.now();
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    let result: unknown = [];
+    if (url.pathname === '/api/auth/me') result = { id: 'learner', role: 'student', name: 'Learner' };
+    else if (url.pathname.endsWith('/whiteboard')) result = {
+      revision: 1, subject: 'Math', instructor: false, instructorId: 'teacher', meetingUrl: '',
+      start: now - 60000, end: now + 3600000, sikaiVideo: true, slides: [], marks: [], notes: [],
+    };
+    else if (url.pathname.endsWith('/activities')) result = { active: false };
+    else if (url.pathname === '/api/me/progress') result = {};
+    else if (url.pathname === '/api/me/notifications') result = {items: [], unreadCount: 0, total: 0, hasMore: false};
+    return route.fulfill({ json: result });
+  });
+  await page.goto('/live-classes/layout-test/whiteboard');
+  await page.getByRole('button', {name: 'Presentation', exact: true}).click();
+  // The layout test uses a screen track stub. The separate LiveKit test verifies real media.
+  await page.locator('app-classroom-video').evaluate(element => {
+    interface Person { id: string; name: string; microphone: boolean; local: boolean; audio: unknown[]; screen?: object; }
+    interface VideoPanel {
+      state: { set(value: string): void };
+      participants: { set(value: Person[]): void };
+    }
+    const panel = (window as Window & { ng?: { getComponent(element: Element): VideoPanel } }).ng!.getComponent(element);
+    panel.participants.set(Array.from({length: 6}, (_, index) => ({
+      id: index === 0 ? 'teacher' : 'student-' + index, name: index === 0 ? 'Teacher' : 'Student ' + index,
+      microphone: index === 0, local: index === 1, audio: [],
+      ...(index === 0 ? { screen: { attach() {}, detach() {} } } : {}),
+    })));
+    panel.state.set('connected');
+  });
+  const controls = page.getByRole('group', {name: 'Presentation controls'});
+  await expect(page.getByRole('button', {name: 'Leave class', exact: true})).toHaveCSS('color', 'rgb(0, 0, 0)');
+  await expect(controls.getByRole('button', {name: 'Zoom in'})).toHaveCSS('color', 'rgb(0, 0, 0)');
+  await expect(controls.getByLabel('Presentation zoom')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  const zoom = controls.getByLabel('Presentation zoom');
+  const viewport = page.getByRole('region', {name: 'Shared screen viewport'});
+  await controls.getByRole('button', {name: 'Zoom in'}).click();
+  await expect(zoom).toHaveText('125%');
+  await expect.poll(() => viewport.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.getByRole('button', {name: 'Split view'}).click();
+  await expect(zoom).toHaveText('125%');
+  const sharedVideo = viewport.locator('video');
+  await sharedVideo.evaluate(video => {
+    Object.defineProperties(video, { videoWidth: { value: 1920 }, videoHeight: { value: 1080 } });
+  });
+  await controls.getByRole('button', {name: 'Actual size', exact: true}).click();
+  await expect.poll(() => sharedVideo.evaluate(video => Math.abs(video.getBoundingClientRect().width - 1920))).toBeLessThan(60);
+  await controls.getByRole('button', {name: 'Fit', exact: true}).click();
+  await expect(zoom).toHaveText('100%');
+  const tiles = page.locator('.video-grid > figure');
+  await expect(tiles).toHaveCount(4);
+  await page.getByRole('button', {name: '+2 more', exact: true}).click();
+  await expect(tiles).toHaveCount(6);
+  await page.getByRole('button', {name: 'Camera strip', exact: true}).click();
+  await expect(tiles).toHaveCount(4);
+  await page.getByRole('button', {name: 'Hide cameras', exact: true}).click();
+  await expect(tiles.first()).toBeHidden();
+  await page.getByRole('button', {name: 'Swap panels', exact: true}).click();
+  const divider = page.getByRole('separator', {name: 'Resize whiteboard and presentation'});
+  await expect(divider).toHaveAttribute('aria-valuetext', 'Whiteboard width 52%');
+  await divider.press('ArrowRight');
+  await expect(divider).toHaveAttribute('aria-valuetext', 'Whiteboard width 49%');
+  await expect(page.locator('.split-view.video-first')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', {name: 'Split view'}).click();
+  await expect(page.locator('.split-view.video-first')).toBeVisible();
+  await expect(divider).toHaveAttribute('aria-valuetext', 'Whiteboard width 49%');
+  await page.setViewportSize({width: 720, height: 850});
+  await expect(page.getByRole('button', {name: 'Split view'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Presentation', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Whiteboard view', exact: true})).toBeVisible();
+});

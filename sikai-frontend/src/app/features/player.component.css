@@ -54,10 +54,10 @@
 .course-content h2 { font-size: 1rem; margin: 0; padding: 14px 16px; }
 .curriculum-module { border-top: 1px solid #e8e2ef; }
 .curriculum-module summary { cursor: pointer; padding: 12px 16px; font-weight: 700; background: #f6f7f5; }
-.curriculum-module summary small { display: block; padding-inline-start: 16px; margin-top: 4px; color: #526060; }
+.curriculum-module summary small { display: block; padding-inline-start: 16px; margin-top: 4px; color: var(--ink); }
 .module-objective { margin: 0; padding: 10px 16px; font-size: .85rem; }
 .curriculum-item { padding-inline: 16px; }
-.curriculum-item small { color: #596163; }
+.curriculum-item small { color: var(--ink); }
 .curriculum-item:disabled { opacity: .6; cursor: default; }
 .quiz-stage {
   min-height: clamp(270px, 40vw, 520px);
@@ -80,7 +80,7 @@
   white-space: nowrap;
   font-weight: 650;
 }
-.player-tabs button[aria-pressed=true] { color: var(--sikai-teal); border-bottom-color: var(--sikai-teal); }
+.player-tabs button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--sikai-teal); }
 .player-tabs button:focus-visible { outline-offset: -3px; }
 
 @media (max-width: 849px) {

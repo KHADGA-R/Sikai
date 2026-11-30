@@ -74,14 +74,14 @@ export function readActivityState(text: string): Record<string, unknown> {
     }
   `,
   styles: [`
-    :host { display: block; min-height: 0; overflow: auto; flex: 1; container-type: inline-size; padding: 8px 8px 16px; color: #162846; font-size: .75rem; }
+    :host { display: block; min-height: 0; overflow: auto; flex: 1; container-type: inline-size; padding: 8px 8px 16px; color: var(--ink); font-size: .75rem; }
     .timer { display: grid; justify-items: center; gap: 5px; }
     .dial { width: clamp(56px, 22cqw, 88px); aspect-ratio: 1; border-radius: 50%; padding: 6px; box-sizing: border-box;
       background: conic-gradient(#287052 var(--remaining), #e6edf5 0); }
-    .clock { height: 100%; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #142544;
+    .clock { height: 100%; display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--ink);
       font-size: 1.12rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .timer-status { font-weight: 600; }
-    .finished .timer-status { color: #a1143a; }
+    .finished .timer-status { color: var(--ink); }
     .controls { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 4px; }
     label { display: flex; align-items: center; gap: 4px; margin: 0; }
     button, input { box-sizing: border-box; min-height: 23px; margin: 0; padding: 2px 4px; border: 1px solid #b4c3d9; border-radius: 4px;

@@ -105,7 +105,7 @@ interface Roster {
     .review-progress, .review-result { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
     .review-progress { justify-content: space-between; margin: 12px 0; }
     .saved-review { display: grid; justify-items: start; gap: 8px; margin-top: 12px; }
-    .review-badge { padding: 4px 9px; border-radius: 8px; background: #e0f5e8; color: #185d38; font-weight: 650; }
+    .review-badge { padding: 4px 9px; border-radius: 8px; background: #e0f5e8; color: var(--ink); font-weight: 650; }
     .review-feedback { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
     .saved-status { margin-top: 9px; }
     h3[tabindex] { scroll-margin-top: 20px; }

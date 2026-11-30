@@ -14,7 +14,7 @@ import { Component, input, output } from '@angular/core';
   `,
   styles: `
     section { padding:20px; background:#f6f3fb; border-radius:12px; margin-bottom:22px; }
-    p { color:var(--muted); margin:8px 0 0; font-size:.875rem; line-height:1.6; }
+    p { color:var(--ink); margin:8px 0 0; font-size:.875rem; line-height:1.6; }
     div { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
     button { font-size:.75rem; padding:10px 12px; }
     button:disabled { opacity:.55; cursor:not-allowed; }

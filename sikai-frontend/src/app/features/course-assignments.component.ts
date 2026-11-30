@@ -141,7 +141,7 @@ interface AssignmentsPage {
     .filters { margin: 14px 0; }
     label { display: grid; gap: 3px; margin: 0; } input, select, textarea { min-width: 0; width: 100%; }
     fieldset > button { justify-self: start; }
-    .assignment-meta, .assignment-facts { color: #425b57; font-size: .83rem; }
+    .assignment-meta, .assignment-facts { color: var(--ink); font-size: .83rem; }
     .instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
     .assignment-actions { display: grid; gap: 8px; }
     @media (max-width: 720px) { .assignment-card { grid-template-columns: 1fr; } .assignment-actions { display: flex; flex-wrap: wrap; } }

@@ -139,14 +139,14 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
       background: #18599b; border: 2px solid #fff; color: #fff; border-radius: 50%; box-shadow: 0 1px 4px #17364877; }
     .picture-pin .cards { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(120px, 32vw); }
     .picture-pin .card { min-height: 24px; padding: 3px 6px; overflow-wrap: anywhere; }
-    button { border: 1px solid #aabdc7; border-radius: 7px; background: #fff; color: #162d40; min-height: 40px; padding: 6px 10px; }
+    button { border: 1px solid #aabdc7; border-radius: 7px; background: #fff; color: var(--ink); min-height: 40px; padding: 6px 10px; }
     .target-label { font-weight: 700; text-align: left; width: 100%; margin-bottom: 8px; background: #ecf6f2; }
     .target-label:disabled { opacity: 1; }
     .card { font-weight: 650; cursor: grab; }
     .card[aria-pressed=true] { background: #dce8ff; border-color: #2854a0; outline: 2px solid #2854a0; }
     .card.incorrect { border-color: #a14b16; background: #fff1df; }
     .card:disabled { opacity: 1; cursor: default; }
-    span { font-size: .85rem; color: #465861; }
+    span { font-size: .85rem; color: var(--ink); }
     .shape-text { font-size: 1.45rem; line-height: 1.45; }
     :host(.primary-math) .shape-text { font-size: clamp(1.75rem, 4vw, 2.25rem); }
     :host(.primary-math) .card, :host(.primary-math) .target-label { min-height: 48px; }
@@ -190,7 +190,7 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
       border: 2px solid #f0cf7a;
       border-radius: 16px;
     }
-    :host(.kindergarten-math) .bank h2 { color: #53330e; }
+    :host(.kindergarten-math) .bank h2 { color: var(--ink); }
     :host(.kindergarten-math) .target:not(.picture-pin) {
       background: #fff;
       border: 2px dashed #a3c0d7;
@@ -200,13 +200,13 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
       background: #eaf5ff;
       border-color: #a3c0d7;
       border-radius: 11px;
-      color: #183b58;
+      color: var(--ink);
     }
     :host(.kindergarten-math) .card {
       border: 2px solid #bfacd3;
       border-radius: 11px;
       background: #fbf5ff;
-      color: #31204a;
+      color: var(--ink);
     }
     :host(.kindergarten-math) .card[aria-pressed=true] {
       background: #e0edff;

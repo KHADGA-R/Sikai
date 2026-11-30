@@ -335,9 +335,9 @@ interface LearningObjectContent {
     '[style.height.%]': 'bounds().height / 10',
   },
   styles: [`
-    :host { position: absolute; z-index: 1; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #d5b66b; border-radius: 5px; color: #302819; background: #fff0a3; box-shadow: 0 3px 8px #36281729; }
-    :host(.pink) { border-color: #d98da9; color: #462336; background: #ffcee0; }
-    :host(.learning-object) { border-color: #aebfdb; color: #162846; background: #fff; }
+    :host { position: absolute; z-index: 1; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #d5b66b; border-radius: 5px; color: var(--ink); background: #fff0a3; box-shadow: 0 3px 8px #36281729; }
+    :host(.pink) { border-color: #d98da9; color: var(--ink); background: #ffcee0; }
+    :host(.learning-object) { border-color: #aebfdb; color: var(--ink); background: #fff; }
     :host(.learning-object) .note-titlebar { background: #e9f0fa; }
     :host(.math-object) .note-titlebar { color: #000; }
     :host(:focus-within) { z-index: 2; }
@@ -413,8 +413,8 @@ interface LearningObjectContent {
     .flow-palette svg { flex: none; width: 20px; height: 14px; fill: #fff; stroke: #526d94; stroke-width: 1; pointer-events: none; }
     .object-controls button[aria-pressed="true"] { background: #cfdef3; border-color: #6389be; }
     .object-controls input[type="color"] { width: 24px; height: 20px; min-height: 0; padding: 1px; cursor: pointer; }
-    .connect-hint { padding: 2px 6px; color: #344a69; font-size: .65rem; }
-    .add-flow-child { opacity: 0; position: absolute; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid #aebfdb; border-radius: 50%; background: #fff; color: #344a69; font: 15px/1 sans-serif; cursor: pointer; }
+    .connect-hint { padding: 2px 6px; color: var(--ink); font-size: .65rem; }
+    .add-flow-child { opacity: 0; position: absolute; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid #aebfdb; border-radius: 50%; background: #fff; color: var(--ink); font: 15px/1 sans-serif; cursor: pointer; }
     .add-flow-child[data-side="left"] { top: 50%; left: 0; translate: 0 -50%; }
     .add-flow-child[data-side="right"] { top: 50%; right: 8px; translate: 0 -50%; }
     .add-flow-child[data-side="bottom"] { bottom: 0; left: 50%; translate: -50% 50%; }

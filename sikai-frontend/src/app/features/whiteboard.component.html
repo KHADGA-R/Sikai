@@ -25,10 +25,14 @@
         <button type="button" [attr.aria-pressed]="classroomView() === 'whiteboard'" (click)="selectView('whiteboard')">Whiteboard view</button>
         @if (wideClassroom()) {
           <button type="button" [attr.aria-pressed]="classroomView() === 'split'" (click)="selectView('split')">Split view</button>
+          @if (classroomView() === 'split') {
+            <button type="button" class="swap-panels" (click)="swapPanels()"><span aria-hidden="true">⇄</span> Swap panels</button>
+          }
         }
       </div>
     }
     <div #classroomLayout class="board-layout" [class.split-view]="videoOpen() && classroomView() === 'split'"
+      [class.video-first]="videoFirst()"
       [class.camera-first]="videoOpen() && classroomView() === 'whiteboard'" [style.--board-width]="boardShare() + '%'">
       @if (whiteboardOpen()) {
       <section class="panel board-workspace"
@@ -380,7 +384,9 @@
       }
       @if (videoOpen() && classroomView() === 'split') {
         <div #divider class="split-divider" role="separator" tabindex="0" aria-label="Resize whiteboard and presentation"
-          aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" [attr.aria-valuenow]="boardShare()"
+          aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70"
+          [attr.aria-valuenow]="videoFirst() ? 100 - boardShare() : boardShare()"
+          [attr.aria-valuetext]="'Whiteboard width ' + boardShare() + '%'"
           (keydown)="keyboardSplit($event)" (pointerdown)="startSplit($event, divider)"
           (pointermove)="resizeSplit($event, classroomLayout)" (pointerup)="finishSplit($event)"
           (pointercancel)="finishSplit($event)" (lostpointercapture)="finishSplit($event)"></div>

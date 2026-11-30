@@ -22,12 +22,12 @@ registerLocaleData(localeNe);
   .discovery-row h3 { margin: 0 0 14px; font-size: 1.25rem; }
   .live-discovery { background: #eaf5f1; border: 1px solid #cae2da; border-radius: 18px; padding: clamp(14px, 2vw, 24px); }
   .live-discovery-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; margin-bottom: 16px; }
-  .live-discovery .live-discovery-header h3 { margin: 0; color: #004c45; }
-  .live-discovery-header a { color: #004c45; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .live-discovery .live-discovery-header h3 { margin: 0; color: var(--ink); }
+  .live-discovery-header a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   .live-discovery-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-color: #cae2da; }
   .live-discovery-card h4, .live-discovery-card p { margin: 0; }
   .live-discovery-card p { font-size: .875rem; }
-  .live-discovery-card time { display: grid; gap: 2px; color: #004c45; font-size: .875rem; font-weight: 800; }
+  .live-discovery-card time { display: grid; gap: 2px; color: var(--ink); font-size: .875rem; font-weight: 800; }
   .live-discovery-card time strong { font-size: 1rem; }
   .live-discovery-card a { align-self: start; margin-top: auto; }
   .live-discovery-empty { margin: 0; }

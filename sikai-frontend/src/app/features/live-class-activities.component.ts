@@ -247,21 +247,21 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
     .progress-row { padding: 5px 0; border-bottom: 1px solid #e4ede9; }
     .ranking-toggle { display: flex; align-items: center; gap: 5px; }
     .ranking-toggle input { width: auto; margin: 0; }
-    .correctness { display: inline-flex; align-items: center; gap: 4px; color: #18573c; font-size: .85rem; font-weight: 650; }
-    .correctness.needs-review { color: #8a430e; }
+    .correctness { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-size: .85rem; font-weight: 650; }
+    .correctness.needs-review { color: var(--ink); }
     .correctness app-theme-icon { width: 16px; height: 16px; }
     .summary { margin-top: 12px; padding: 8px; border: 1px solid #dbe9e4; border-radius: 8px; }
     .missed { margin: 5px 0; padding-inline-start: 20px; }
-    button { border: 1px solid #bbcfc8; border-radius: 6px; background: white; color: #1d3434; padding: 5px 7px; }
+    button { border: 1px solid #bbcfc8; border-radius: 6px; background: white; color: var(--ink); padding: 5px 7px; }
     .instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
     .activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .activity-actions button[aria-pressed=true] { background: #e1f1ec; border-color: #88aa9d; font-weight: 700; }
     .math-template { border: 1px solid #dceae4; background: #f2f8f4; border-radius: 8px; padding: 10px; }
     .math-template h3, .math-template p { margin: 0 0 5px; }
-    .template-copy-link { color: #004c45; text-decoration: underline; }
+    .template-copy-link { color: var(--ink); text-decoration: underline; }
     .activity-timer { display: inline-flex; gap: 8px; align-items: center; padding: 5px 9px; border-radius: 8px;
-      color: #174b42; background: #e7f4ee; font-variant-numeric: tabular-nums; }
-    .activity-timer.timer-low { color: #862830; background: #fdf0ef; }
+      color: var(--ink); background: #e7f4ee; font-variant-numeric: tabular-nums; }
+    .activity-timer.timer-low { color: var(--ink); background: #fdf0ef; }
   `],
 })
 export class LiveClassActivitiesComponent {

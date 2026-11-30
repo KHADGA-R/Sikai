@@ -15,7 +15,7 @@ import { Component, input, output } from '@angular/core';
   styles: [`
     .keys { display: flex; flex-wrap: wrap; gap: 4px; width: max-content; max-width: min(360px, 72vw);
       background: white; padding: 5px; border: 1px solid #bcc7c5; border-radius: 7px; }
-    button { min-width: 33px; min-height: 33px; padding: 4px 6px; background: white; color: #17212f;
+    button { min-width: 33px; min-height: 33px; padding: 4px 6px; background: white; color: var(--ink);
       border: 1px solid #bcc7c5; border-radius: 5px; }
   `],
 })

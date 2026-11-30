@@ -37,14 +37,14 @@ const nepaliHeader = {
 };
 
 @Component({ selector: 'app-root', standalone: true, imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandLogoComponent, HeaderLayoutDirective, NotificationBellComponent, SiteFooterComponent], styles: [`
-  .language-picker { position: relative; flex: 0 0 auto; color: var(--sikai-teal); }
+  .language-picker { position: relative; flex: 0 0 auto; color: var(--ink); }
   .language-trigger { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; padding: 0 11px; border: 1px solid #d8e2dc; border-radius: 12px; background: #fffefa; color: inherit; font: inherit; font-size: .75rem; font-weight: 750; cursor: pointer; }
   .language-trigger:hover, .language-trigger[aria-expanded="true"] { border-color: #a9c3b9; background: #eef5f0; }
   .language-chevron { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
   .language-trigger[aria-expanded="true"] .language-chevron { transform: translateY(2px) rotate(225deg); }
   .language-options { position: absolute; z-index: 20; inset-inline-end: 0; top: calc(100% + 8px); display: grid; gap: 4px; width: 174px; max-width: calc(100vw - 32px); margin: 0; padding: 6px; border: 1px solid #dce5df; border-radius: 14px; background: #fffefa; box-shadow: 0 10px 28px #10353c26; list-style: none; }
-  .language-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #173c3d; font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
-  .language-option[aria-pressed="true"] { background: #e9f3ed; color: var(--sikai-teal); font-weight: 750; }
+  .language-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
+  .language-option[aria-pressed="true"] { background: #e9f3ed; color: var(--ink); font-weight: 750; }
   .language-option:hover { background: #f0f4ef; }
   .language-check { width: 7px; height: 12px; margin-inline-end: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
   .auth-actions > a, .auth-actions > button { white-space: nowrap; }
@@ -72,7 +72,7 @@ const nepaliHeader = {
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: #004c45;
+    color: var(--ink);
   }
   .navbar-search input {
     width: 100%;
@@ -82,7 +82,7 @@ const nepaliHeader = {
     border-radius: 999px;
     outline: none;
     background: transparent;
-    color: #173c3d;
+    color: var(--ink);
     font-size: 0.875rem;
   }
   .site-header .nav nav a { flex-shrink: 0; white-space: nowrap; }

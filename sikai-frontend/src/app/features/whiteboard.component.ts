@@ -207,6 +207,7 @@ export class WhiteboardComponent {
   private readonly requestedView = signal<ClassroomView>('whiteboard');
   private selectedViewManually = false;
   readonly boardShare = signal(52);
+  readonly videoFirst = signal(false);
   readonly classroomView = computed<ClassroomView>(() => {
     if (!this.whiteboardOpen()) return 'presentation';
     const view = this.requestedView();
@@ -245,6 +246,7 @@ export class WhiteboardComponent {
   }
 
   constructor() {
+    this.restoreSplitPreference();
     void this.refresh(true);
     const timer = window.setInterval(() => {
       this.now.set(Date.now());
@@ -329,21 +331,51 @@ export class WhiteboardComponent {
   resizeSplit(event: PointerEvent, layout: HTMLElement): void {
     if (event.pointerId !== this.splitPointer) return;
     const bounds = layout.getBoundingClientRect();
-    if (bounds.width) this.setBoardShare((event.clientX - bounds.left) / bounds.width * 100);
+    if (bounds.width) {
+      const position = (event.clientX - bounds.left) / bounds.width * 100;
+      this.setBoardShare(this.videoFirst() ? 100 - position : position);
+    }
   }
 
   finishSplit(event: PointerEvent): void {
-    if (event.pointerId === this.splitPointer) this.splitPointer = undefined;
+    if (event.pointerId === this.splitPointer) {
+      this.splitPointer = undefined;
+      this.saveSplitPreference();
+    }
   }
 
   keyboardSplit(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    this.setBoardShare(this.boardShare() + (event.key === 'ArrowRight' ? 3 : -3));
+    const step = event.key === 'ArrowRight' ? 3 : -3;
+    this.setBoardShare(this.boardShare() + (this.videoFirst() ? -step : step));
+    this.saveSplitPreference();
   }
 
   private setBoardShare(value: number): void {
     this.boardShare.set(Math.max(30, Math.min(70, Math.round(value))));
+  }
+
+  swapPanels(): void {
+    this.videoFirst.update(first => !first);
+    this.saveSplitPreference();
+  }
+
+  private saveSplitPreference(): void {
+    try {
+      localStorage.setItem('sikai.classroom.split', JSON.stringify({ boardShare: this.boardShare(), videoFirst: this.videoFirst() }));
+    } catch { /* The layout still works without local storage. */ }
+  }
+
+  private restoreSplitPreference(): void {
+    try {
+      const preference = JSON.parse(localStorage.getItem('sikai.classroom.split') ?? 'null');
+      if (!preference) return;
+      if (typeof preference.videoFirst === 'boolean') this.videoFirst.set(preference.videoFirst);
+      if (typeof preference.boardShare === 'number' && Number.isFinite(preference.boardShare)) {
+        this.boardShare.set(Math.max(30, Math.min(70, Math.round(preference.boardShare))));
+      }
+    } catch { /* Keep the default layout. */ }
   }
 
   private async refresh(force = false): Promise<void> {

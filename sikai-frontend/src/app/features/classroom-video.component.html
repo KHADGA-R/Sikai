@@ -3,15 +3,26 @@
     <h2>Sikai Video</h2>
     @if (state() === 'connected' || state() === 'reconnecting') {
       <div class="video-controls">
+        @let microphoneAction = microphone() ? 'Mute' : 'Turn on microphone';
+        @let cameraAction = camera() ? 'Turn off camera' : 'Turn on camera';
         <button type="button" [attr.aria-pressed]="microphone()" [disabled]="changingMedia() || state() !== 'connected'"
-          (click)="toggle('microphone')">{{ microphone() ? 'Mute' : 'Turn on microphone' }}</button>
+          [attr.aria-label]="microphoneAction" [title]="microphoneAction" (click)="toggle('microphone')">
+          <app-theme-icon [name]="microphone() ? 'microphone' : 'microphone-off'" />
+        </button>
         <button type="button" [attr.aria-pressed]="camera()" [disabled]="changingMedia() || state() !== 'connected'"
-          (click)="toggle('camera')">{{ camera() ? 'Turn off camera' : 'Turn on camera' }}</button>
+          [attr.aria-label]="cameraAction" [title]="cameraAction" (click)="toggle('camera')">
+          <app-theme-icon [name]="camera() ? 'camera' : 'camera-off'" />
+        </button>
         @if (canShare()) {
+          @let shareAction = sharing() ? 'Stop sharing' : 'Share screen';
           <button type="button" [attr.aria-pressed]="sharing()" [disabled]="changingMedia() || state() !== 'connected'"
-            (click)="toggle('screen')">{{ sharing() ? 'Stop sharing' : 'Share screen' }}</button>
+            [attr.aria-label]="shareAction" [title]="shareAction" (click)="toggle('screen')">
+            <app-theme-icon [name]="sharing() ? 'stop-sharing' : 'share-screen'" />
+          </button>
         }
-        <button type="button" class="leave" (click)="leaveClass()">Leave class</button>
+        <button type="button" class="leave" aria-label="Leave class" title="Leave class" (click)="leaveClass()">
+          <app-theme-icon name="leave-class" />
+        </button>
       </div>
     }
   </div>
@@ -32,10 +43,23 @@
       @for (participant of sharedScreens(); track participant.id) {
         @if (participant.screen; as screen) {
           <figure #stage class="video-tile screen-tile">
-            <video autoplay playsinline muted [classroomTrack]="screen" [attr.aria-label]="participant.name + ' screen'"></video>
+            <div #screenViewport class="screen-viewport" [class.zoomed]="screenZoom() > 100"
+              [attr.tabindex]="screenZoom() > 100 ? 0 : null" role="region" aria-label="Shared screen viewport"
+              (pointerdown)="startPan($event, screenViewport)" (pointermove)="movePan($event)"
+              (pointerup)="stopPan($event)" (pointercancel)="stopPan($event)" (lostpointercapture)="stopPan($event)">
+              <video #sharedVideo autoplay playsinline muted [classroomTrack]="screen" [attr.aria-label]="participant.name + ' screen'"
+                [style.width.%]="screenZoom()" [style.height.%]="screenZoom()"></video>
+            </div>
             <figcaption>
               <span>{{ participant.name }} is sharing their screen</span>
-              <button type="button" (click)="toggleFullscreen(stage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}</button>
+              <div class="screen-controls" role="group" aria-label="Presentation controls">
+                <button type="button" aria-label="Zoom out" [disabled]="screenZoom() <= 100" (click)="setScreenZoom(screenZoom() - 25, screenViewport)">−</button>
+                <output aria-label="Presentation zoom">{{screenZoom()}}%</output>
+                <button type="button" aria-label="Zoom in" [disabled]="screenZoom() >= 800" (click)="setScreenZoom(screenZoom() + 25, screenViewport)">+</button>
+                <button type="button" [disabled]="screenZoom() === 100" (click)="setScreenZoom(100, screenViewport)">Fit</button>
+                <button type="button" title="Show the received picture at its native size" (click)="showActualSize(sharedVideo, screenViewport)">Actual size</button>
+                <button type="button" (click)="toggleFullscreen(stage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}</button>
+              </div>
             </figcaption>
           </figure>
         }
@@ -46,11 +70,12 @@
       <button type="button" [attr.aria-expanded]="!collapsed()"
         (click)="collapsed.set(!collapsed())">{{ collapsed() ? 'Show cameras' : 'Hide cameras' }}</button>
       <button type="button" [attr.aria-pressed]="gallery()" (click)="collapsed.set(false); gallery.set(!gallery())">
-        {{ gallery() ? 'Camera strip' : 'All participants (' + participants().length + ')' }}
+        {{ gallery() ? 'Camera strip' : compactCameras() && participants().length > 4
+          ? '+' + (participants().length - 4) + ' more' : 'All participants (' + participants().length + ')' }}
       </button>
     </div>
-    <div class="video-grid" [class.gallery]="gallery()" [hidden]="collapsed()" aria-label="Participant cameras">
-        @for (participant of orderedParticipants(); track participant.id) {
+    <div class="video-grid" [class.gallery]="gallery()" [class.compact]="compactCameras()" [hidden]="collapsed()" aria-label="Participant cameras">
+        @for (participant of visibleParticipants(); track participant.id) {
           <figure class="video-tile" [class.speaking]="activeSpeakers().includes(participant.id)">
             @if (participant.camera; as track) {
               <video autoplay playsinline muted [classroomTrack]="track" [attr.aria-label]="participant.name + ' camera'"></video>
@@ -62,6 +87,9 @@
               @if (participant.id === instructorId()) { <span> · Teacher</span> }
               @if (activeSpeakers().includes(participant.id)) { <span class="sr-status"> · Speaking</span> }
             </figcaption>
+            @if (!participant.microphone) {
+              <span class="muted-badge" title="Microphone muted" aria-label="Microphone muted">Muted</span>
+            }
           </figure>
         }
     </div>

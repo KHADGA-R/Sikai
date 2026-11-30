@@ -313,18 +313,18 @@ interface Workspace {
       }
       .calculator-dock:has(app-whiteboard-calculator:not(.floating)) { position: static; width: 100%; }
     }
-    button { background: white; color: #17212f; border: 1px solid #bcc7c5; border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+    button { background: white; color: var(--ink); border: 1px solid #bcc7c5; border-radius: 7px; padding: 7px 10px; cursor: pointer; }
     button[aria-pressed=true] { background: #d7ece5; border-color: #467e71; font-weight: 650; }
     button.submit-button { background: #0754a8; border-color: #0754a8; color: white; }
     button:disabled { opacity: .55; cursor: default; }
     .toolbar label { display: flex; align-items: center; gap: 6px; margin: 0; }
     .toolbar app-theme-icon, .tool-group app-theme-icon { width: 18px; height: 18px; }
     .icon-button { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; }
-    .shape-control { color: #17212f; }
-    .toolbar select { width: auto; min-height: 30px; padding: 3px 6px; color: #17212f; }
+    .shape-control { color: var(--ink); }
+    .toolbar select { width: auto; min-height: 30px; padding: 3px 6px; color: var(--ink); }
     input[type=color] { width: 35px; height: 32px; padding: 3px; }
     .tool-help { margin: 0 0 10px; font-size: .875rem; }
-    .save-status { margin-left: auto; color: #344840; font-size: .875rem; }
+    .save-status { margin-left: auto; color: var(--ink); font-size: .875rem; }
     .sheet { position: relative; container-type: inline-size; background: white; border: 1px solid #d0d8d5; }
     .worksheet-viewport.zoomed { max-height: min(72vh, 720px); overflow: auto; overscroll-behavior: contain; }
     .worksheet-viewport.can-pan, .worksheet-viewport.can-pan svg { cursor: grab; }
@@ -345,7 +345,7 @@ interface Workspace {
     .answer-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     .answer-actions .icon-button { width: 32px; height: 32px; flex-shrink: 0; }
     .answer-actions app-theme-icon { width: 16px; height: 16px; }
-    .equation-preview { color: #17212f; font-size: 1rem; background: #fff; padding: 4px 6px; border-radius: 5px; overflow-x: auto; }
+    .equation-preview { color: var(--ink); font-size: 1rem; background: #fff; padding: 4px 6px; border-radius: 5px; overflow-x: auto; }
     .answer-handle { touch-action: none; }
     .drag-answer { cursor: move; margin-right: auto; }
     .resize-answer { cursor: ew-resize; }
@@ -353,7 +353,7 @@ interface Workspace {
     .eraser-cursor { fill: none; stroke: #344840; stroke-width: 1; pointer-events: none; }
     .ink-mask { mask-type: luminance; }
     text { font: 22px sans-serif; paint-order: stroke; stroke: white; stroke-width: 2px; stroke-linejoin: round; }
-    [role=alert] { color: #9c1731; overflow-wrap: anywhere; }
+    [role=alert] { color: var(--ink); overflow-wrap: anywhere; }
   `],
 })
 export class AssignmentWhiteboardComponent implements OnDestroy {

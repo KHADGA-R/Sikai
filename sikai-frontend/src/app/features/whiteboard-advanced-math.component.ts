@@ -147,7 +147,7 @@ const MATRIX_OPERATIONS = ['Determinant of A', 'Transpose A', 'A + B', 'A × B']
     .spinner-wrap { position: relative; width: 95px; margin: 9px 0 5px; }
     .spinner { position: relative; aspect-ratio: 1; border: 1px solid #778eb0; border-radius: 50%; transition: transform .55s ease-out; }
     .spinner span { position: absolute; transform: translate(-50%,-50%); font-weight: 650; }
-    .spinner-pointer { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); color: #183456; }
+    .spinner-pointer { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); color: var(--ink); }
     .matrices { align-items: start; }
     .matrix { display: grid; grid-template-columns: repeat(2, 46px); gap: 3px; margin-top: 4px; border-inline: 2px solid #5277a8; padding: 0 3px; }
     .matrix input { width: 46px; } .result-matrix span { text-align: center; min-height: 23px; background: #eff5fc; padding: 3px; }

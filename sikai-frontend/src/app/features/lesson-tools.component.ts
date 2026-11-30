@@ -167,7 +167,7 @@ interface Item {
     .vote { gap: 6px; }
     .vote app-theme-icon { width: 16px; height: 16px; }
     .vote[aria-pressed=true]:disabled { opacity: 1; }
-    .timestamp, .unread { color: var(--sikai-teal); background: #e8f2ed; border: 1px solid #c8d4ce; border-radius: 6px; padding: 3px 7px; }
+    .timestamp, .unread { color: var(--ink); background: #e8f2ed; border: 1px solid #c8d4ce; border-radius: 6px; padding: 3px 7px; }
     .timestamp { margin-inline-start: 6px; }
     .button { padding: 7px 11px; }
     .button:disabled { opacity: .55; cursor: default; }
