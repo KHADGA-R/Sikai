@@ -33,10 +33,11 @@
     @if(rescheduling()){<div class="reschedule-note">Rescheduling an existing class. <button class="button outline" (click)="cancelReschedule()">Keep original booking</button></div>}
     <div class="teacher-filters"><input aria-label="Search teachers" placeholder="Search teacher, subject, or language" [ngModel]="query()" (ngModelChange)="query.set($event)" /><select aria-label="Filter teachers by subject" [ngModel]="subject()" (ngModelChange)="subject.set($event)"><option value="All">All subjects</option>@for(c of categories; track c){<option [value]="c">{{c}}</option>}</select></div>
     <div class="live-layout"><div class="teacher-list">@for(teacher of teachers(); track teacher.id){<article class="panel teacher-card" [class.chosen]="teacherId() === teacher.id"><div class="teacher-identity">@if(teacher.photoUrl){<img class="teacher-photo compact" [src]="teacher.photoUrl" [alt]="teacher.name + ' profile picture'" />}<div><span class="subject-label">{{teacher.subject}}</span><h2>{{teacher.name}}</h2></div></div><p>{{teacher.bio}}</p><small>Teaching languages: {{teacher.languages}}</small>@if(teacher.ownerId === auth.user()?.id){<p>This is your teacher profile.</p>}@else{<button class="button outline" (click)="chooseTeacher(teacher.id)">View available times</button>}</article>}@empty{<div class="panel"><h2>No teachers found</h2><p>Try another subject or search term.</p></div>}</div>
-      <aside class="panel availability-panel">@if(selectedTeacher(); as teacher){<span class="eyebrow purple">CHOOSE YOUR TIME</span><h2>{{teacher.name}}</h2><label>Filter by date in {{timezone()}}<input type="date" [ngModel]="date()" (ngModelChange)="date.set($event); selectedSlot.set('')" /></label><div class="slot-list">@for(slot of slots(); track slot.id){<button [class.selected]="selectedSlot() === slot.id" [attr.aria-pressed]="selectedSlot() === slot.id" (click)="chooseSlot(slot.id)" [disabled]="busy()">{{when(slot.start)}}<small>{{(slot.end - slot.start) / 60000}} minutes</small></button>}@empty{<p>No available times for this date. Try another date or teacher.</p>}</div>
+      <aside class="panel availability-panel">@if(selectedTeacher(); as teacher){<span class="eyebrow purple">CHOOSE YOUR TIME</span><h2>{{teacher.name}}</h2><label>Filter by date in {{timezone()}}<input type="date" [ngModel]="date()" (ngModelChange)="date.set($event); selectedSlot.set('')" /></label><div class="slot-list">@for(slot of slots(); track slot.id){<button [class.selected]="selectedSlot() === slot.id" [attr.aria-pressed]="selectedSlot() === slot.id" (click)="chooseSlot(slot.id)" [disabled]="busy()">{{slot.cohortTitle || when(slot.start)}}<small>{{slot.cohortId ? 'Weekly series · ' + seriesSessions(slot.cohortId).length + ' upcoming sessions' : (slot.end - slot.start) / 60000 + ' minutes'}}</small></button>}@empty{<p>No available times for this date. Try another date or teacher.</p>}</div>
         @if(activeSlot(); as slot) {
+          @if(slot.cohortId){<h3>{{slot.cohortTitle}}</h3><ul class="series-dates">@for(session of seriesSessions(slot.cohortId); track session.id){<li>{{when(session.start)}}</li>}</ul>}
           @if(auth.isLoggedIn()) {
-            <label>What would you like to learn?<textarea [(ngModel)]="goals" maxlength="1000" rows="3" placeholder="Share your level, goals, or questions (optional)"></textarea></label><p class="booking-note">{{ (slot.capacity ?? 1) > 1 ? 'Group class · ' + slot.seatsRemaining + ' seats left' : 'One-to-one session' }}. No payment is collected.</p><button class="button primary full-btn" [disabled]="busy()" (click)="book()">{{busy() ? 'Saving...' : rescheduling() ? 'Confirm new time' : 'Confirm booking'}}</button>
+            <label>What would you like to learn?<textarea [(ngModel)]="goals" maxlength="1000" rows="3" placeholder="Share your level, goals, or questions (optional)"></textarea></label><p class="booking-note">{{ (slot.capacity ?? 1) > 1 ? 'Group class · ' + slot.seatsRemaining + ' seats left' : 'One-to-one session' }}. No payment is collected.</p><button class="button primary full-btn" [disabled]="busy()" (click)="book()">{{busy() ? 'Saving...' : rescheduling() ? 'Confirm new time' : slot.cohortId ? 'Enroll in series' : 'Confirm booking'}}</button>
           } @else {
             <button type="button" class="button primary full-btn" (click)="chooseSlot(slot.id)">Log in to book</button>
           }
@@ -83,11 +84,72 @@
   }
   @if(tab() === 'teach' && auth.isInstructor()){
     <div class="availability-editor">
-    <section class="panel"><h2>Publish your availability</h2><p>Start time uses your device timezone: <strong>{{timezones[0]}}</strong>. Students see the same instant in their chosen timezone.</p><label>Start date and time<input type="datetime-local" [(ngModel)]="start" /></label><label>Duration<select [(ngModel)]="minutes"><option [ngValue]="30">30 minutes</option><option [ngValue]="45">45 minutes</option><option [ngValue]="60">60 minutes</option><option [ngValue]="90">90 minutes</option></select></label><label>Student seats<input type="number" min="1" max="50" step="1" required [(ngModel)]="capacity" /></label><p class="booking-note">Set 1 seat for a private lesson or more for a group.</p><label>Classroom<select [(ngModel)]="sikaiVideo"><option [ngValue]="false">External meeting or BigBlueButton</option><option [ngValue]="true">Sikai Video</option></select></label>@if(!sikaiVideo){<label>Meeting link (optional)<input type="url" [(ngModel)]="meetingUrl" placeholder="https://meet.google.com/..." /></label>}<button class="button primary" [disabled]="busy() || !myTeacher()" (click)="addSlot()">Publish available time</button>@if(!myTeacher()){<p class="booking-note">Create your teacher profile before publishing times.</p><a class="button outline" routerLink="/instructor/about">Create teacher profile</a>}</section></div>
+    <section class="panel"><h2>Publish your availability</h2><label>Schedule<select [(ngModel)]="series"><option [ngValue]="false">Single session</option><option [ngValue]="true">Weekly series</option></select></label>@if(series){<label>Series name<input [(ngModel)]="cohortTitle" maxlength="120" /></label><label>Weekly sessions<input type="number" min="2" max="26" step="1" [(ngModel)]="sessionCount" /></label>}<p>Start time uses your device timezone: <strong>{{timezones[0]}}</strong>. Students see the same instant in their chosen timezone.</p><label>Start date and time<input type="datetime-local" [(ngModel)]="start" /></label><label>Duration<select [(ngModel)]="minutes"><option [ngValue]="30">30 minutes</option><option [ngValue]="45">45 minutes</option><option [ngValue]="60">60 minutes</option><option [ngValue]="90">90 minutes</option></select></label><label>Student seats<input type="number" min="1" max="50" step="1" required [(ngModel)]="capacity" /></label><p class="booking-note">Set 1 seat for a private lesson or more for a group.</p><label>Classroom<select [(ngModel)]="sikaiVideo"><option [ngValue]="false">External meeting or BigBlueButton</option><option [ngValue]="true">Sikai Video</option></select></label>@if(!sikaiVideo){<label>Meeting link (optional)<input type="url" [(ngModel)]="meetingUrl" placeholder="https://meet.google.com/..." /></label>}<button class="button primary" [disabled]="busy() || !myTeacher()" (click)="addSlot()">{{series ? 'Publish weekly series' : 'Publish available time'}}</button>@if(!myTeacher()){<p class="booking-note">Create your teacher profile before publishing times.</p><a class="button outline" routerLink="/instructor/about">Create teacher profile</a>}</section></div>
     <section class="panel published-slots"><h2>Your upcoming availability</h2>@for(slot of mySlots(); track slot.id){<div class="availability-row"><span>{{when(slot.start)}} <small>{{(slot.end-slot.start)/60000}} minutes</small></span>@if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>Meeting link<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">Update link</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">Remove unbooked time</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">Open whiteboard</a>}</div>}@empty{<p>You have no upcoming availability. Add a time above.</p>}</section>
+  }
+  @if(tab() === 'teach' && auth.isInstructor() && myCohorts().length){
+    <section class="panel published-slots">
+      <h2>Your weekly series</h2>
+      @for(cohort of myCohorts(); track cohort.id){
+        <details class="series-group">
+          <summary>{{cohort.title}} · {{cohort.sessions.length}} sessions</summary>
+          @if(cohort.sessions[cohort.sessions.length - 1].start > now()){
+            <form class="series-enrollment" (ngSubmit)="enrollRosterStudent(cohort.id)">
+              <label>Student account email<input type="email" required maxlength="254" name="studentEmail" [(ngModel)]="rosterEmails[cohort.id]" /></label>
+              <button class="button outline" type="submit" [disabled]="busy() || !rosterEmails[cohort.id]?.trim()">Enroll student</button>
+            </form>
+          }
+          @for(slot of cohort.sessions; track slot.id){
+            <div class="series-session">
+              <h3>{{when(slot.start)}}</h3>
+              <div class="booking-actions">
+                <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" />
+                @if(slot.start > now() && editingSession() !== slot.id){
+                  <button class="button outline" [disabled]="busy()" (click)="editSession(slot)">Reschedule session</button>
+                }
+                @if(showWhiteboard(slot)){
+                  <a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">Open whiteboard</a>
+                }
+              </div>
+              @if(editingSession() === slot.id){
+                <label>New date and time ({{timezones[0]}})<input type="datetime-local" [(ngModel)]="sessionStart" /></label>
+                <div class="booking-actions">
+                  <button class="button primary" [disabled]="busy()" (click)="saveSessionTime(slot.id)">Save session time</button>
+                  <button class="button outline" [disabled]="busy()" (click)="editingSession.set('')">Cancel</button>
+                </div>
+              }
+              @if(!slot.sikaiVideo && slot.end > now()){
+                <details><summary>Meeting link</summary>
+                  <label>Session meeting link<input #seriesLink type="url" [value]="slot.meetingUrl" /></label>
+                  <button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id,seriesLink.value)">Update link</button>
+                </details>
+              }
+              @let students = roster(slot.id);
+              <details class="series-roster">
+                <summary>Roster and attendance ({{students.length}})</summary>
+                @for(student of students; track student.id){
+                  <div class="series-student">
+                    <span>{{student.studentName}}<small>{{student.joinedAt ? 'Opened classroom at ' + when(student.joinedAt) : 'No classroom entry recorded'}}</small></span>
+                    @if(slot.start <= now()){
+                      <label>Attendance for {{student.studentName}}
+                        <select [disabled]="busy()" [ngModel]="student.attendance ?? ''" (ngModelChange)="markAttendance(student,$event)">
+                          <option value="">Use classroom entry</option><option value="present">Present</option>
+                          <option value="absent">Absent</option><option value="excused">Excused</option>
+                        </select>
+                      </label>
+                    }
+                  </div>
+                } @empty {<p>No students enrolled for this session.</p>}
+              </details>
+            </div>
+          }
+        </details>
+      }
+    </section>
   }
   @if(tab() === 'bookings'){
     <h2 class="bookings-heading">My classes</h2>
+    @for(cohort of studentCohorts(); track cohort.id){<div class="panel series-calendar"><strong>{{cohort.title}}</strong><button class="button outline" (click)="seriesCalendar(cohort.id)">Add series to calendar</button></div>}
     @if(nextBooking(); as upcoming) {
       <section class="panel booking-countdown" aria-labelledby="next-live-class">
         <div>
@@ -104,8 +166,8 @@
         </div>
       </section>
     }
-    <div class="booking-list">@for(row of bookings(); track row.booking.id){@if(row.slot; as slot){<article class="panel booking-card"><div class="booking-header"><div><span class="subject-label">{{row.booking.status === 'cancelled' ? 'Cancelled' : slot.end <= now() ? 'Past session' : 'Confirmed'}}</span><h2>{{teacherName(slot.teacherId)}}</h2><p>{{when(slot.start)}} &middot; {{(slot.end-slot.start)/60000}} minutes</p><small>{{(slot.capacity ?? 1) > 1 ? 'Group class' : 'One-to-one lesson'}} · Student: {{row.booking.studentName}}</small></div></div>@if(row.booking.goals){<div class="learning-goals"><strong>Learning goals</strong><p>{{row.booking.goals}}</p></div>}
-      @if(row.booking.status === 'confirmed') {<div class="booking-actions">@if(slot.start > now()){<button class="button outline" (click)="calendar(row.booking,slot)">Add to calendar</button>@if(row.booking.studentId === auth.user()?.id){<button class="button outline" [disabled]="busy()" (click)="reschedule(row.booking)">Reschedule</button>}<button class="button outline" [disabled]="busy()" (click)="cancel(row.booking)">Cancel booking</button>}
+    <div class="booking-list">@for(row of bookings(); track row.booking.id){@if(row.slot; as slot){<article class="panel booking-card"><div class="booking-header"><div><span class="subject-label">{{row.booking.status === 'cancelled' ? 'Cancelled' : slot.end <= now() ? 'Past session' : 'Confirmed'}}</span><h2>{{slot.cohortTitle || teacherName(slot.teacherId)}}</h2><p>{{when(slot.start)}} &middot; {{(slot.end-slot.start)/60000}} minutes</p><small>{{(slot.capacity ?? 1) > 1 ? 'Group class' : 'One-to-one lesson'}} · Student: {{row.booking.studentName}}</small></div></div>@if(row.booking.goals){<div class="learning-goals"><strong>Learning goals</strong><p>{{row.booking.goals}}</p></div>}
+      @if(row.booking.status === 'confirmed') {<div class="booking-actions">@if(slot.start > now()){<button class="button outline" (click)="calendar(row.booking,slot)">Add to calendar</button>@if(!slot.cohortId && row.booking.studentId === auth.user()?.id){<button class="button outline" [disabled]="busy()" (click)="reschedule(row.booking)">Reschedule</button>}<button class="button outline" [disabled]="busy()" (click)="cancel(row.booking)">Cancel booking</button>}
         <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: slot.teacherId === myTeacher()?.id ? 'Start live class' : 'Join live class' }" />
         @if(!canJoin(slot) && slot.end > now()){<p class="booking-note">{{slot.classroomAvailable ? 'The classroom opens five minutes before class.' : 'Waiting for the instructor to set up the classroom.'}}</p>}
         @if(showWhiteboard(slot)){

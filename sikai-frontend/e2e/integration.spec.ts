@@ -629,6 +629,81 @@ test('lesson quizzes persist retries and unlock the next lesson only after a pas
   } finally { await student.close(); }
 });
 
+test('weekly series enrollment, calendar, rescheduling, and roster share the same sessions', async ({ page, browser }) => {
+  await register(page, 'instructor', 'Weekly Music Teacher');
+  const teacherToken = await page.evaluate(() => sessionStorage.getItem('sikai.api-token'));
+  const teacherHeaders = { Authorization: 'Bearer ' + teacherToken };
+  await page.goto('/instructor/about');
+  await page.getByRole('combobox', { name: 'Teaching subject', exact: true }).selectOption('Music');
+  await page.getByLabel('Introduction', { exact: true }).fill('Weekly rhythm sessions');
+  await page.getByLabel('Teaching languages', { exact: true }).fill('English');
+  await page.getByRole('button', { name: 'Save teacher profile' }).click();
+  await expect(page.getByRole('heading', { name: 'Weekly Music Teacher', exact: true })).toBeVisible();
+  await page.goto('/live-classes?view=teach');
+  const localInput = (time: number) => {
+    const date = new Date(time);
+    return new Date(time - date.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  };
+  await page.getByRole('combobox', { name: 'Schedule', exact: true }).selectOption({ label: 'Weekly series' });
+  await page.getByLabel('Series name').fill('Rhythm cohort');
+  await page.getByLabel('Weekly sessions').fill('2');
+  await page.getByLabel('Student seats').fill('2');
+  await page.getByLabel('Start date and time').fill(localInput(Date.now() + 4 * 60000));
+  await page.getByLabel('Meeting link (optional)').fill('https://meet.example.test/rhythm');
+  await page.getByRole('button', { name: 'Publish weekly series' }).click();
+  await expect(page.getByRole('heading', { name: 'Your weekly series' })).toBeVisible();
+
+  const student = await browser.newPage();
+  try {
+    await register(student, 'student', 'Weekly Music Student');
+    const studentToken = await student.evaluate(() => sessionStorage.getItem('sikai.api-token'));
+    const headers = { Authorization: 'Bearer ' + studentToken };
+    await student.goto('/live-classes');
+    await student.locator('.teacher-card').filter({hasText:'Weekly Music Teacher'}).getByRole('button', {name:'View available times'}).click();
+    await student.getByRole('button', {name:/Rhythm cohort.*2 upcoming sessions/}).click();
+    await expect(student.locator('.series-dates li')).toHaveCount(2);
+    await student.getByRole('button', {name:'Enroll in series'}).click();
+    await expect(student.locator('.booking-card').getByRole('heading', {name:'Rhythm cohort'})).toHaveCount(2);
+    const downloadPromise = student.waitForEvent('download');
+    await student.getByRole('button', {name:'Add series to calendar'}).click();
+    expect((await downloadPromise).suggestedFilename()).toBe('sikai-series.ics');
+
+    const bookings = await (await student.request.get('/api/live-classes/bookings', {headers})).json();
+    expect(bookings).toHaveLength(2);
+    const [first, second] = bookings;
+    expect((await student.request.post(`/api/live-classes/cohorts/${first.slot.cohortId}/enroll`, {headers, data:{goals:'',timezone:'UTC'}})).status()).toBe(409);
+    expect((await student.request.patch(`/api/live-classes/slots/${second.slotId}/time`, {headers, data:{start:second.slot.start + 86400000}})).status()).toBe(403);
+    expect((await student.request.post(`/api/live-classes/slots/${first.slotId}/join`, {headers})).ok()).toBeTruthy();
+    await page.reload();
+    await page.getByText('Rhythm cohort · 2 sessions', {exact:true}).click();
+    const sessions = page.locator('.series-session');
+    await sessions.first().getByText('Roster and attendance (1)', {exact:true}).click();
+    await expect(sessions.first().getByText('Weekly Music Student', {exact:false})).toBeVisible();
+    await expect(sessions.first().getByText('Opened classroom at', {exact:false})).toBeVisible();
+    await sessions.last().getByRole('button', {name:'Reschedule session'}).click();
+    await sessions.last().getByLabel('New date and time', {exact:false}).fill(localInput(second.slot.start + 86400000));
+    await sessions.last().getByRole('button', {name:'Save session time'}).click();
+    await expect(page.getByText('Session rescheduled. Enrolled students have been notified.')).toBeVisible();
+    const updated = await (await page.request.get('/api/live-classes/bookings', {headers:teacherHeaders})).json();
+    expect(updated.map((entry: typeof first) => [entry.id, entry.slot.start])).toEqual([
+      [first.id, first.slot.start], [second.id, second.slot.start + 86400000],
+    ]);
+    const rosterStudent = await browser.newPage();
+    try {
+      const email = await register(rosterStudent, 'student', 'Roster Music Student');
+      await page.getByLabel('Student account email').fill(email);
+      await page.getByRole('button', {name:'Enroll student', exact:true}).click();
+      await expect(page.getByText('Student enrolled in all upcoming series sessions.')).toBeVisible();
+      await rosterStudent.goto('/live-classes?view=bookings');
+      await expect(rosterStudent.locator('.booking-card').getByRole('heading', {name:'Rhythm cohort'})).toHaveCount(2);
+    } finally {
+      await rosterStudent.close();
+    }
+  } finally {
+    await student.close();
+  }
+});
+
 test('live teacher availability, student booking, messaging, meeting link and cancellation cross accounts', async ({ page, browser }) => {
   test.setTimeout(270_000);
   await register(page, 'instructor', 'Live Teacher');

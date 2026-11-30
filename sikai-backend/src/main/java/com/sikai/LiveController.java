@@ -16,6 +16,8 @@ public class LiveController {
     record Message(@NotBlank @Size(max=500) String text) {}
     /** A resend references a saved booking, never an arbitrary recipient or client-supplied class details. */
     record Confirmation(@NotBlank String bookingId) {}
+    record SessionTime(long start) {}
+    record Attendance(@NotNull String status) {}
     private final LiveService live; private final ConfirmationService confirmation;
 
     /** Connect live-class endpoints to transactional scheduling and post-commit email delivery. */
@@ -38,6 +40,27 @@ public class LiveController {
     /** Validate availability input and create a slot through transactional scheduling checks. */
     @PostMapping("/slots") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public Object add(@Valid @RequestBody LiveService.SlotInput input,@AuthenticationPrincipal AuthService.User user) { return live.addSlot(input,user); }
+
+    @PostMapping("/cohorts") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public Object addCohort(@Valid @RequestBody LiveService.CohortInput input,@AuthenticationPrincipal AuthService.User user) { return live.addCohort(input,user); }
+
+    @PostMapping("/cohorts/{id}/enroll") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public Object enroll(@PathVariable String id,@Valid @RequestBody LiveService.CohortEnrollment input,@AuthenticationPrincipal AuthService.User user) { return live.enrollCohort(id,input,user); }
+
+    @PostMapping("/cohorts/{id}/roster") @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public Object addStudent(@PathVariable String id,@Valid @RequestBody LiveService.RosterEnrollment input,@AuthenticationPrincipal AuthService.User user) {
+        return live.enrollRosterStudent(id,input,user);
+    }
+
+    @PatchMapping("/slots/{id}/time")
+    public Object reschedule(@PathVariable String id,@RequestBody SessionTime input,@AuthenticationPrincipal AuthService.User user) {
+        live.rescheduleSession(id,input.start,user); return Map.of("success",true);
+    }
+
+    @PutMapping("/bookings/{id}/attendance")
+    public Object attendance(@PathVariable String id,@Valid @RequestBody Attendance input,@AuthenticationPrincipal AuthService.User user) {
+        live.markAttendance(id,input.status,user); return Map.of("success",true);
+    }
 
     /** Close an owned slot after the service verifies that no confirmed booking remains. */
     @DeleteMapping("/slots/{id}") public Object remove(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) { live.removeSlot(id,user); return Map.of("success",true); }

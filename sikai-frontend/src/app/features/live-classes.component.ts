@@ -19,6 +19,10 @@ export class LiveClassesComponent implements OnDestroy {
   readonly busy = signal(false); readonly error = signal(''); readonly notice = signal(''); readonly selectedSlot = signal(''); readonly rescheduling = signal('');
   goals = ''; start = ''; minutes = 45; capacity: number | null = 1; meetingUrl = ''; bio = ''; languages = ''; teachingSubject = 'Culture & Heritage';
   sikaiVideo = false;
+  series = false; cohortTitle = ''; sessionCount: number | null = 6;
+  readonly editingSession = signal('');
+  sessionStart = '';
+  rosterEmails: Record<string,string> = {};
   photoUrl = '';
   readonly editingProfile = signal(false);
   readonly photoBusy = signal(false);
@@ -26,10 +30,47 @@ export class LiveClassesComponent implements OnDestroy {
   readonly myTeacher = computed(() => this.live.state().teachers.find(t => t.ownerId === this.auth.user()?.id));
   readonly teachers = computed(() => this.live.state().teachers.filter(t => (this.subject() === 'All' || t.subject === this.subject()) && (t.name + ' ' + t.subject + ' ' + t.languages).toLowerCase().includes(this.query().trim().toLowerCase())));
   readonly selectedTeacher = computed(() => this.live.state().teachers.find(t => t.id === this.teacherId()));
-  readonly slots = computed(() => this.live.state().slots.filter(s => !s.closed && s.teacherId === this.teacherId() && s.start > this.now() && (s.seatsRemaining ?? 1) > 0 && !this.live.state().bookings.some(b => b.slotId === s.id && b.status === 'confirmed' && b.studentId === this.auth.user()?.id) && (!this.date() || this.dateKey(s.start) === this.date())).sort((a,b) => a.start - b.start));
+  readonly availableSlots = computed(() => {
+    const state = this.live.state();
+    const mine = new Set(state.bookings.filter(b => b.studentId === this.auth.user()?.id && b.status === 'confirmed').map(b => b.slotId));
+    const enrolledSeries = new Set(state.bookings.filter(b => b.studentId === this.auth.user()?.id)
+      .map(booking => state.slots.find(slot => slot.id === booking.slotId)?.cohortId));
+    return state.slots.filter(slot => !slot.closed && slot.teacherId === this.teacherId() && slot.start > this.now() &&
+      (slot.seatsRemaining ?? 1) > 0 && !mine.has(slot.id) &&
+      (!slot.cohortId || (!this.rescheduling() && !enrolledSeries.has(slot.cohortId)))).sort((a,b) => a.start - b.start);
+  });
+  readonly slots = computed(() => {
+    const seen = new Set<string>();
+    return this.availableSlots().filter(slot => {
+      if (this.date() && this.dateKey(slot.start) !== this.date()) return false;
+      if (!slot.cohortId) return true;
+      if (seen.has(slot.cohortId)) return false;
+      seen.add(slot.cohortId);
+      return true;
+    });
+  });
   readonly activeSlot = computed(() => this.slots().find(slot => slot.id === this.selectedSlot()));
-  readonly mySlots = computed(() => this.live.state().slots.filter(s => !s.closed && s.teacherId === this.myTeacher()?.id && s.end > this.now()).sort((a,b) => a.start - b.start));
+  readonly mySlots = computed(() => this.live.state().slots.filter(s => !s.closed && !s.cohortId && s.teacherId === this.myTeacher()?.id && s.end > this.now()).sort((a,b) => a.start - b.start));
   readonly bookings = computed(() => this.live.state().bookings.filter(b => b.studentId === this.auth.user()?.id || this.live.state().slots.some(s => s.id === b.slotId && s.teacherId === this.myTeacher()?.id)).map(b => ({ booking: b, slot: this.live.state().slots.find(s => s.id === b.slotId) })).filter(row => !!row.slot).sort((a,b) => b.slot!.start - a.slot!.start));
+  readonly myCohorts = computed(() => {
+    const groups = new Map<string, { id: string; title: string; sessions: LiveSlot[] }>();
+    for (const slot of this.live.state().slots) {
+      if (!slot.cohortId || slot.closed || slot.teacherId !== this.myTeacher()?.id) continue;
+      const group = groups.get(slot.cohortId) ?? { id: slot.cohortId, title: slot.cohortTitle ?? 'Weekly series', sessions: [] };
+      group.sessions.push(slot);
+      groups.set(group.id,group);
+    }
+    return [...groups.values()].map(group => ({...group, sessions: group.sessions.sort((a,b) => a.start - b.start)}));
+  });
+  readonly studentCohorts = computed(() => {
+    const cohorts = new Map<string,string>();
+    for (const {booking,slot} of this.bookings()) {
+      if (slot?.cohortId && slot.start > this.now() && booking.studentId === this.auth.user()?.id && booking.status === 'confirmed') {
+        cohorts.set(slot.cohortId,slot.cohortTitle ?? 'Weekly series');
+      }
+    }
+    return [...cohorts].map(([id,title]) => ({id,title}));
+  });
   readonly nextBooking = computed(() => {
     const studentId = this.auth.user()?.id;
     const now = this.now();
@@ -156,12 +197,13 @@ export class LiveClassesComponent implements OnDestroy {
     const slot = this.activeSlot();
     if (!slot || !this.auth.isLoggedIn()) return;
     await this.action(async () => {
-      await this.live.book(slot.id, this.goals, this.rescheduling() || undefined, this.timezone());
+      if (slot.cohortId) await this.live.enrollCohort(slot.cohortId, this.goals, this.timezone());
+      else await this.live.book(slot.id, this.goals, this.rescheduling() || undefined, this.timezone());
       this.selectedSlot.set('');
       this.rescheduling.set('');
       this.goals = '';
       this.tab.set('bookings');
-    }, 'Your class is confirmed. Add it to your calendar or send your teacher a note.');
+    }, slot.cohortId ? 'You are enrolled in the series. Your upcoming sessions are in My classes.' : 'Your class is confirmed. Add it to your calendar or send your teacher a note.');
   }
   /** Keep the original booking active while preparing a replacement slot selection. */
   reschedule(booking: Booking): void { this.rescheduling.set(booking.id); this.goals = booking.goals; const slot = this.live.state().slots.find(s => s.id === booking.slotId); this.tab.set('browse'); this.chooseTeacher(slot?.teacherId ?? ''); this.notice.set('Choose a new teacher or time. Your existing booking stays confirmed until you confirm the replacement.'); }
@@ -189,12 +231,51 @@ export class LiveClassesComponent implements OnDestroy {
       if (capacity === null || !Number.isInteger(capacity) || capacity < 1 || capacity > 50) {
         throw new Error('Enter a whole number between 1 and 50 for student seats.');
       }
-      await this.live.addSlot(new Date(this.start).getTime(), this.minutes, this.sikaiVideo ? '' : this.meetingUrl, capacity, this.sikaiVideo);
+      const start = new Date(this.start).getTime(), meetingUrl = this.sikaiVideo ? '' : this.meetingUrl;
+      if (!Number.isFinite(start)) throw new Error('Choose a start date and time.');
+      if (this.series) {
+        const count = this.sessionCount;
+        if (!this.cohortTitle.trim() || count === null || !Number.isInteger(count) || count < 2 || count > 26) {
+          throw new Error('Enter a series name and between 2 and 26 weekly sessions.');
+        }
+        await this.live.addCohort(this.cohortTitle.trim(), this.timezones[0], count,
+          {start, minutes: this.minutes, meetingUrl, capacity, sikaiVideo: this.sikaiVideo});
+      } else {
+        await this.live.addSlot(start, this.minutes, meetingUrl, capacity, this.sikaiVideo);
+      }
       this.start = '';
       this.meetingUrl = '';
       this.sikaiVideo = false;
       this.capacity = 1;
-    }, 'Availability published. Students can now book this time.');
+    }, this.series ? 'Weekly series published. Students can enroll once for all upcoming sessions.' : 'Availability published. Students can now book this time.');
+  }
+  seriesSessions(id: string): LiveSlot[] { return this.availableSlots().filter(slot => slot.cohortId === id); }
+  roster(slotId: string): Booking[] {
+    return this.live.state().bookings.filter(booking => booking.slotId === slotId && booking.status === 'confirmed');
+  }
+  editSession(slot: LiveSlot): void {
+    const date = new Date(slot.start);
+    this.sessionStart = new Date(slot.start - date.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+    this.editingSession.set(slot.id);
+  }
+  async saveSessionTime(id: string): Promise<void> {
+    await this.action(async () => {
+      const start = new Date(this.sessionStart).getTime();
+      if (!Number.isFinite(start)) throw new Error('Choose a new date and time.');
+      await this.live.rescheduleSession(id,start);
+      this.editingSession.set('');
+    }, 'Session rescheduled. Enrolled students have been notified.');
+  }
+  async markAttendance(booking: Booking, status: string): Promise<void> {
+    await this.action(() => this.live.markAttendance(booking.id,status),'Attendance saved.');
+  }
+  async enrollRosterStudent(id: string): Promise<void> {
+    const email = this.rosterEmails[id]?.trim();
+    if (!email) return;
+    await this.action(async () => {
+      await this.live.addCohortStudent(id,email);
+      this.rosterEmails[id] = '';
+    },'Student enrolled in all upcoming series sessions.');
   }
   /** Save a slot's meeting URL and display the mutation result. */
   async updateMeeting(id: string, url: string): Promise<void> { await this.action(() => this.live.updateMeeting(id,url),'Meeting link updated for this class.'); }
@@ -204,11 +285,27 @@ export class LiveClassesComponent implements OnDestroy {
   async send(id: string): Promise<void> { await this.action(async () => { await this.live.message(id,this.messageDrafts[id] ?? ''); this.messageDrafts[id] = ''; },'Message sent.'); }
   /** Export a participant booking as a downloadable UTC iCalendar event and release the temporary download URL. */
   calendar(booking: Booking, slot: LiveSlot): void {
+    this.downloadCalendar([{booking,slot}], 'sikai-class.ics');
+  }
+  seriesCalendar(id: string): void {
+    const sessions = this.bookings().flatMap(({booking,slot}) =>
+      slot?.cohortId === id && slot.start > this.now() && booking.status === 'confirmed' && booking.studentId === this.auth.user()?.id
+        ? [{booking,slot}] : []);
+    if (sessions.length) this.downloadCalendar(sessions, 'sikai-series.ics');
+  }
+  private downloadCalendar(sessions: { booking: Booking; slot: LiveSlot }[], name: string): void {
     /** Convert an instant to the compact UTC timestamp required by iCalendar. */
     const stamp = (time: number) => new Date(time).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z/,'Z');
     /** Escape line breaks and reserved punctuation before inserting text into iCalendar fields. */
     const escape = (text: string) => text.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
-    const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sikai//Live Classes//EN','BEGIN:VEVENT',`UID:${booking.id}@sikai.local`,`DTSTAMP:${stamp(Date.now())}`,`DTSTART:${stamp(slot.start)}`,`DTEND:${stamp(slot.end)}`,`SUMMARY:${escape('Sikai class with ' + this.teacherName(slot.teacherId))}`,`DESCRIPTION:${escape(booking.goals || 'Your Sikai live learning session.')}`,`LOCATION:${escape(slot.meetingUrl || 'Meeting link to be shared by your teacher')}`,'END:VEVENT','END:VCALENDAR'];
-    const url = URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'})); const link = document.createElement('a'); link.href = url; link.download = 'sikai-class.ics'; link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+    const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sikai//Live Classes//EN'];
+    for (const {booking,slot} of sessions) {
+      lines.push('BEGIN:VEVENT',`UID:${booking.id}@sikai.local`,`DTSTAMP:${stamp(Date.now())}`,`DTSTART:${stamp(slot.start)}`,`DTEND:${stamp(slot.end)}`,
+        `SUMMARY:${escape(slot.cohortTitle || 'Sikai class with ' + this.teacherName(slot.teacherId))}`,
+        `DESCRIPTION:${escape(booking.goals || 'Your Sikai live learning session.')}`,`LOCATION:${escape(slot.meetingUrl || 'Sikai Live Classes')}`,
+        'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Sikai class starts in 15 minutes','END:VALARM','END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    const url = URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'})); const link = document.createElement('a'); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
   }
 }

@@ -61,6 +61,21 @@ export class LiveClassesService implements OnDestroy {
   saveTeacher(input: Pick<Teacher, 'subject' | 'bio' | 'languages' | 'photoUrl'>): Promise<void> { return this.change('PUT', '/teacher', input); }
   /** Publish availability using an epoch-millisecond start time and an allowed duration in minutes. */
   addSlot(start: number, minutes: number, meetingUrl: string, capacity = 1, sikaiVideo = false): Promise<void> { return this.change('POST', '/slots', { start, minutes, meetingUrl, capacity, sikaiVideo }); }
+  addCohort(title: string, timezone: string, sessions: number, first: { start: number; minutes: number; meetingUrl: string; capacity: number; sikaiVideo: boolean }): Promise<void> {
+    return this.change('POST', '/cohorts', {title, timezone, sessions, first});
+  }
+  enrollCohort(id: string, goals: string, timezone: string): Promise<void> {
+    return this.change('POST', `/cohorts/${id}/enroll`, {goals, timezone});
+  }
+  addCohortStudent(id: string, email: string): Promise<void> {
+    return this.change('POST', `/cohorts/${id}/roster`, {email});
+  }
+  rescheduleSession(id: string, start: number): Promise<void> {
+    return this.change('PATCH', `/slots/${id}/time`, {start});
+  }
+  markAttendance(id: string, status: string): Promise<void> {
+    return this.change('PUT', `/bookings/${id}/attendance`, {status});
+  }
   joinSlot(id: string): Promise<{ url: string }> { return this.api.request('POST', `/live-classes/slots/${id}/join`); }
 
   async openClassroom(slot: LiveSlot): Promise<void> {
@@ -73,6 +88,7 @@ export class LiveClassesService implements OnDestroy {
   }
 
   openBoardAfterMeetingClick(event: MouseEvent, slot: LiveSlot, now: number): void {
+    if (slot.cohortId) void this.joinSlot(slot.id).catch(() => undefined);
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (isCurrentLiveSlot(slot, now)) void this.router.navigate(['/live-classes', slot.id, 'whiteboard']);
   }
