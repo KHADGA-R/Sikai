@@ -358,6 +358,8 @@ class PlatformIntegrationTest {
             assertThat(claims.path("video").path("room").asText()).isEqualTo("sikai-"+slot);
             assertThat(claims.path("video").path("canPublishSources").toString().contains("screen_share"))
                 .isEqualTo(credentials.path("canShareScreen").asBoolean());
+            assertThat(claims.path("video").path("canUpdateOwnMetadata").asBoolean())
+                .isEqualTo(credentials.path("canShareScreen").asBoolean());
         }
         request("POST","/api/live-classes/bookings/"+booking+"/cancel",student,null,200);
         request("POST",tokenPath,student,null,403);

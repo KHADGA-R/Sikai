@@ -4,6 +4,7 @@ import { ApiService } from '../core/api.service';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
 
 export type ClassroomView = 'presentation' | 'whiteboard' | 'split';
+const SPOTLIGHT_ATTRIBUTE = 'sikai.spotlight';
 
 @Directive({ selector: '[classroomTrack]', standalone: true })
 export class ClassroomTrackDirective {
@@ -27,6 +28,7 @@ interface VideoParticipant {
   local: boolean;
   microphone: boolean;
   camera?: Track;
+  spotlight?: string;
   screen?: Track;
   audio: { id: string; track: Track }[];
 }
@@ -56,7 +58,12 @@ export class ClassroomVideoComponent {
   readonly activeSpeakers = signal<string[]>([]);
   readonly fullscreen = signal(false);
   readonly screenZoom = signal(100);
-  readonly compactCameras = computed(() => this.view() === 'split' && this.sharedScreens().length > 0 && !this.gallery());
+  readonly spotlightId = computed(() => this.participants().find(person => person.id === this.instructorId())?.spotlight || '');
+  readonly spotlightedParticipant = computed(() => this.participants().find(person =>
+    person.id === this.spotlightId() && person.camera));
+  readonly changingSpotlight = signal(false);
+  readonly compactCameras = computed(() => this.view() === 'split' &&
+    (!!this.spotlightedParticipant() || this.sharedScreens().length > 0) && !this.gallery());
   readonly orderedParticipants = computed(() => {
     const people = this.participants();
     const teacher = people.find(person => person.id === this.instructorId());
@@ -95,7 +102,7 @@ export class ClassroomVideoComponent {
     };
     for (const event of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed,
       RoomEvent.TrackUnsubscribed, RoomEvent.TrackUnpublished, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished,
-      RoomEvent.LocalTrackUnpublished, RoomEvent.AudioPlaybackStatusChanged] as const) {
+      RoomEvent.LocalTrackUnpublished, RoomEvent.AudioPlaybackStatusChanged, RoomEvent.ParticipantAttributesChanged] as const) {
       room.on(event, refresh);
     }
     room.on(RoomEvent.Reconnecting, () => { if (this.room === room) this.state.set('reconnecting'); });
@@ -140,6 +147,22 @@ export class ClassroomVideoComponent {
 
   async leaveClass(): Promise<void> {
     try { await this.leave(); } finally { this.left.emit(); }
+  }
+
+  async setSpotlight(participantId = ''): Promise<void> {
+    const room = this.room;
+    if (!room || !this.canShare() || room.localParticipant.identity !== this.instructorId() ||
+        this.state() !== 'connected' || this.changingSpotlight()) return;
+    if (participantId && !this.participants().some(person => person.id === participantId && person.camera)) return;
+    this.changingSpotlight.set(true);
+    this.error.set('');
+    try {
+      await room.localParticipant.setAttributes({ [SPOTLIGHT_ATTRIBUTE]: participantId });
+    } catch {
+      if (this.room === room) this.error.set('Could not update the class spotlight. Try again.');
+    } finally {
+      if (this.room === room) this.changingSpotlight.set(false);
+    }
   }
 
   async toggleFullscreen(stage: HTMLElement): Promise<void> {
@@ -250,7 +273,7 @@ export class ClassroomVideoComponent {
       publication.track ? [{ id: publication.trackSid, track: publication.track }] : []);
     return { id: participant.identity, name: participant.name || 'Participant', local,
       microphone: participant.isMicrophoneEnabled, camera: video(Track.Source.Camera),
-      screen: video(Track.Source.ScreenShare), audio };
+      screen: video(Track.Source.ScreenShare), spotlight: participant.attributes[SPOTLIGHT_ATTRIBUTE], audio };
   }
 
   private reset(): void {
@@ -271,5 +294,6 @@ export class ClassroomVideoComponent {
     this.canShare.set(false);
     this.audioBlocked.set(false);
     this.changingMedia.set(false);
+    this.changingSpotlight.set(false);
   }
 }

@@ -19,6 +19,10 @@
             [attr.aria-label]="shareAction" [title]="shareAction" (click)="toggle('screen')">
             <app-theme-icon [name]="sharing() ? 'stop-sharing' : 'share-screen'" />
           </button>
+          @if (spotlightId()) {
+            <button type="button" class="stop-spotlight" [disabled]="state() !== 'connected' || changingSpotlight()"
+              (click)="setSpotlight()">End spotlight</button>
+          }
         }
         <button type="button" class="leave" aria-label="Leave class" title="Leave class" (click)="leaveClass()">
           <app-theme-icon name="leave-class" />
@@ -39,33 +43,43 @@
   }
   @if (state() === 'connected' || state() === 'reconnecting') {
     @if (audioBlocked()) { <button type="button" class="button outline" (click)="enableAudio()">Enable audio</button> }
-    <div class="screen-list" [hidden]="view() === 'whiteboard'">
-      @for (participant of sharedScreens(); track participant.id) {
-        @if (participant.screen; as screen) {
-          <figure #stage class="video-tile screen-tile">
-            <div #screenViewport class="screen-viewport" [class.zoomed]="screenZoom() > 100"
-              [attr.tabindex]="screenZoom() > 100 ? 0 : null" role="region" aria-label="Shared screen viewport"
-              (pointerdown)="startPan($event, screenViewport)" (pointermove)="movePan($event)"
-              (pointerup)="stopPan($event)" (pointercancel)="stopPan($event)" (lostpointercapture)="stopPan($event)">
-              <video #sharedVideo autoplay playsinline muted [classroomTrack]="screen" [attr.aria-label]="participant.name + ' screen'"
-                [style.width.%]="screenZoom()" [style.height.%]="screenZoom()"></video>
-            </div>
-            <figcaption>
-              <span>{{ participant.name }} is sharing their screen</span>
-              <div class="screen-controls" role="group" aria-label="Presentation controls">
-                <button type="button" aria-label="Zoom out" [disabled]="screenZoom() <= 100" (click)="setScreenZoom(screenZoom() - 25, screenViewport)">−</button>
-                <output aria-label="Presentation zoom">{{screenZoom()}}%</output>
-                <button type="button" aria-label="Zoom in" [disabled]="screenZoom() >= 800" (click)="setScreenZoom(screenZoom() + 25, screenViewport)">+</button>
-                <button type="button" [disabled]="screenZoom() === 100" (click)="setScreenZoom(100, screenViewport)">Fit</button>
-                <button type="button" title="Show the received picture at its native size" (click)="showActualSize(sharedVideo, screenViewport)">Actual size</button>
-                <button type="button" (click)="toggleFullscreen(stage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}</button>
+    @if (spotlightedParticipant(); as participant) {
+      <figure #spotlightStage class="video-tile spotlight-stage" aria-label="Class spotlight">
+        <video autoplay playsinline muted [classroomTrack]="participant.camera" [attr.aria-label]="participant.name + ' camera spotlight'"></video>
+        <figcaption>
+          <span><strong>Spotlight</strong> · {{ participant.name }}</span>
+          <button type="button" (click)="toggleFullscreen(spotlightStage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen spotlight' }}</button>
+        </figcaption>
+      </figure>
+    } @else {
+      <div class="screen-list" [hidden]="view() === 'whiteboard'">
+        @for (participant of sharedScreens(); track participant.id) {
+          @if (participant.screen; as screen) {
+            <figure #stage class="video-tile screen-tile">
+              <div #screenViewport class="screen-viewport" [class.zoomed]="screenZoom() > 100"
+                [attr.tabindex]="screenZoom() > 100 ? 0 : null" role="region" aria-label="Shared screen viewport"
+                (pointerdown)="startPan($event, screenViewport)" (pointermove)="movePan($event)"
+                (pointerup)="stopPan($event)" (pointercancel)="stopPan($event)" (lostpointercapture)="stopPan($event)">
+                <video #sharedVideo autoplay playsinline muted [classroomTrack]="screen" [attr.aria-label]="participant.name + ' screen'"
+                  [style.width.%]="screenZoom()" [style.height.%]="screenZoom()"></video>
               </div>
-            </figcaption>
-          </figure>
+              <figcaption>
+                <span>{{ participant.name }} is sharing their screen</span>
+                <div class="screen-controls" role="group" aria-label="Presentation controls">
+                  <button type="button" aria-label="Zoom out" [disabled]="screenZoom() <= 100" (click)="setScreenZoom(screenZoom() - 25, screenViewport)">−</button>
+                  <output aria-label="Presentation zoom">{{screenZoom()}}%</output>
+                  <button type="button" aria-label="Zoom in" [disabled]="screenZoom() >= 800" (click)="setScreenZoom(screenZoom() + 25, screenViewport)">+</button>
+                  <button type="button" [disabled]="screenZoom() === 100" (click)="setScreenZoom(100, screenViewport)">Fit</button>
+                  <button type="button" title="Show the received picture at its native size" (click)="showActualSize(sharedVideo, screenViewport)">Actual size</button>
+                  <button type="button" (click)="toggleFullscreen(stage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}</button>
+                </div>
+              </figcaption>
+            </figure>
+          }
         }
-      }
-      @if (!sharedScreens().length) { <p class="video-placeholder">No screen is being shared.</p> }
-    </div>
+        @if (!sharedScreens().length) { <p class="video-placeholder">No screen is being shared.</p> }
+      </div>
+    }
     <div class="participant-heading">
       <button type="button" [attr.aria-expanded]="!collapsed()"
         (click)="collapsed.set(!collapsed())">{{ collapsed() ? 'Show cameras' : 'Hide cameras' }}</button>
@@ -89,6 +103,15 @@
             </figcaption>
             @if (!participant.microphone) {
               <span class="muted-badge" title="Microphone muted" aria-label="Microphone muted">Muted</span>
+            }
+            @if (canShare()) {
+              @let onStage = spotlightedParticipant()?.id === participant.id;
+              <button type="button" class="spotlight-button" [attr.aria-label]="'Spotlight ' + participant.name"
+                [attr.aria-pressed]="onStage" [title]="!participant.camera ? 'Camera off' : onStage ? 'End spotlight' : 'Spotlight ' + participant.name"
+                [disabled]="!participant.camera || state() !== 'connected' || changingSpotlight()"
+                (click)="setSpotlight(onStage ? '' : participant.id)">
+                <app-theme-icon name="star" />
+              </button>
             }
           </figure>
         }

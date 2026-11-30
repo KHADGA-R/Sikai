@@ -53,6 +53,40 @@ test('presentation zoom and compact cameras work with either split panel order',
   await expect.poll(() => sharedVideo.evaluate(video => Math.abs(video.getBoundingClientRect().width - 1920))).toBeLessThan(60);
   await controls.getByRole('button', {name: 'Fit', exact: true}).click();
   await expect(zoom).toHaveText('100%');
+  await page.locator('app-classroom-video').evaluate(element => {
+    const panel = (window as Window & { ng?: { getComponent(element: Element): {
+      participants: { update(fn: (people: {id: string; spotlight?: string; camera?: object}[]) => typeof people): void }
+    } } }).ng!.getComponent(element);
+    panel.participants.update(people => people.map(person => person.id === 'teacher'
+      ? {...person, spotlight: 'teacher', camera: {attach() {}, detach() {}}}
+      : person));
+  });
+  await expect(page.getByRole('figure', {name: 'Class spotlight'})).toBeVisible();
+  await expect(page.getByLabel('Teacher camera spotlight')).toBeVisible();
+  await expect(page.getByRole('button', {name: /^(Spotlight |End spotlight)/})).toHaveCount(0);
+  await page.locator('app-classroom-video').evaluate(element => {
+    const panel = (window as Window & { ng?: { getComponent(element: Element): {
+      canShare: { set(value: boolean): void }
+      participants: { update(fn: (people: {id: string; local: boolean}[]) => typeof people): void }
+    } } }).ng!.getComponent(element);
+    panel.canShare.set(true);
+    panel.participants.update(people => people.map(person => ({...person, local: person.id === 'teacher'})));
+  });
+  await expect(page.getByRole('button', {name: 'Spotlight Student 2', exact: true})).toBeDisabled();
+  const teacherStar = page.getByRole('button', {name: 'Spotlight Teacher', exact: true});
+  await expect(teacherStar).toBeEnabled();
+  await expect(teacherStar).toHaveAttribute('aria-pressed', 'true');
+  await expect(controls).toBeHidden();
+  // Switching off the spotlighted camera restores the presentation.
+  await page.locator('app-classroom-video').evaluate(element => {
+    const panel = (window as Window & { ng?: { getComponent(element: Element): {
+      participants: { update(fn: (people: {id: string; camera?: object}[]) => typeof people): void }
+    } } }).ng!.getComponent(element);
+    panel.participants.update(people => people.map(person => person.id === 'teacher' ? {...person, camera: undefined} : person));
+  });
+  await expect(page.getByRole('figure', {name: 'Class spotlight'})).toHaveCount(0);
+  await expect(teacherStar).toBeDisabled();
+  await expect(controls).toBeVisible();
   const tiles = page.locator('.video-grid > figure');
   await expect(tiles).toHaveCount(4);
   await page.getByRole('button', {name: '+2 more', exact: true}).click();

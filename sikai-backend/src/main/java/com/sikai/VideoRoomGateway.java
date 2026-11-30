@@ -46,7 +46,8 @@ public class VideoRoomGateway {
         var sources = instructor ? List.of("camera", "microphone", "screen_share", "screen_share_audio")
             : List.of("camera", "microphone");
         var grant = Map.of("room", "sikai-" + slotId, "roomJoin", true, "canSubscribe", true,
-            "canPublish", true, "canPublishSources", sources, "canPublishData", false);
+            "canPublish", true, "canPublishSources", sources, "canPublishData", false,
+            "canUpdateOwnMetadata", instructor);
         try {
             String header = BASE64.encodeToString(json.writeValueAsBytes(Map.of("typ", "JWT", "alg", "HS256")));
             String claims = BASE64.encodeToString(json.writeValueAsBytes(Map.of("iss", key, "sub", user.id(),
