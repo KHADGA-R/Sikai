@@ -80,7 +80,7 @@ export class LiveClassesService implements OnDestroy {
 
   async openClassroom(slot: LiveSlot): Promise<void> {
     if (slot.sikaiVideo) {
-      await this.router.navigate(['/live-classes', slot.id, 'whiteboard'], { queryParams: { video: 'join' } });
+      await this.router.navigate(['/live-classes', slot.id, 'whiteboard']);
       return;
     }
     const { url } = await this.joinSlot(slot.id);

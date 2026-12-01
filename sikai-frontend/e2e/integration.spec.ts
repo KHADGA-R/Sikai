@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, WebSocketRoute } from '@playwright/test';
 
 if (process.env.LIVEKIT_URL) {
   test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
@@ -399,8 +399,28 @@ test('instructor publishes an uploaded course; student enrolls, opens its file a
     await expect(highlight).toHaveAttribute('mask', /assignment-erase/);
     await expect(pressureStroke).toHaveAttribute('d', / A .* Z$/);
     await expect(formattedEquation).toHaveText('4');
+    await student.setViewportSize({ width: 390, height: 844 });
+    await student.context().setOffline(true);
+    await student.getByRole('button', { name: 'Pen', exact: true }).click();
+    await annotations.scrollIntoViewIfNeeded();
+    const mobileBoard = (await annotations.boundingBox())!;
+    await student.mouse.move(mobileBoard.x + 40,mobileBoard.y + 45);
+    await student.mouse.down();
+    await student.mouse.move(mobileBoard.x + 95,mobileBoard.y + 65,{steps: 5});
+    await student.mouse.up();
+    await expect(student.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible();
     await student.once('dialog', dialog => dialog.accept()).getByRole('button', { name: 'Submit from whiteboard' }).click();
+    await expect(student.getByText('Waiting to submit.', {exact:false})).toBeVisible();
+    const submission = student.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/submissions'));
+    await student.context().setOffline(false);
     await expect(student.getByRole('status').filter({ hasText: 'Assignment submitted' })).toBeVisible();
+    const receipt = await submission;
+    const replay = await student.request.post(receipt.url(),{
+      headers: { Authorization: 'Bearer ' + await student.evaluate(() => sessionStorage.getItem('sikai.api-token')) },
+      data: receipt.request().postDataJSON(),
+    });
+    expect(await replay.json()).toEqual(await receipt.json());
+    await student.setViewportSize({ width: 1280, height: 820 });
     await student.getByRole('link', { name: 'Back to assignments' }).click();
     await expect(student).toHaveURL(/lesson=\d+.*status=pending/);
     await student.getByRole('link', { name: 'View all assignments', exact: true }).click();
@@ -1568,6 +1588,7 @@ test.describe('Sikai Video with a real local media server', () => {
   test.skip(!process.env.LIVEKIT_URL, 'Start LiveKit and configure the local test environment');
 
   test('teacher and students share media beside the whiteboard', async ({ page, browser, context }) => {
+    test.setTimeout(120_000);
     await context.grantPermissions(['camera', 'microphone']);
     await register(page, 'instructor', 'Video Teacher');
     await page.goto('/instructor/about');
@@ -1590,6 +1611,11 @@ test.describe('Sikai Video with a real local media server', () => {
     try {
       const learner = await learnerContext.newPage();
       const classmate = await classmateContext.newPage();
+      let learnerSocket: WebSocketRoute | undefined;
+      await learner.routeWebSocket(url => url.host === new URL(process.env.LIVEKIT_URL!).host, socket => {
+        learnerSocket = socket;
+        socket.connectToServer();
+      });
       for (const [studentPage, name] of [[learner, 'Video Student'], [classmate, 'Video Classmate']] as const) {
         await register(studentPage, 'student', name);
         await studentPage.goto('/live-classes');
@@ -1604,6 +1630,28 @@ test.describe('Sikai Video with a real local media server', () => {
       await classmate.locator('.booking-card').getByRole('button', { name: 'Join live class', exact: true }).click();
       const teacherRoom = page.getByRole('region', { name: 'Sikai Video' });
       const learnerRoom = learner.getByRole('region', { name: 'Sikai Video' });
+      await teacherRoom.getByRole('button', { name: 'Check camera', exact: true }).click();
+      await expect(teacherRoom.getByLabel('Camera preview')).toBeVisible();
+      await teacherRoom.getByRole('button', { name: 'Check microphone', exact: true }).click();
+      await expect(teacherRoom.getByText('Microphone level', {exact:true})).toBeVisible();
+      await teacherRoom.getByRole('button', { name: 'Join video', exact: true }).click();
+      await learner.setViewportSize({width: 390,height: 844});
+      await learner.evaluate(() => {
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          configurable: true, value: () => Promise.reject(new DOMException('Camera denied for this test', 'NotAllowedError')),
+        });
+      });
+      await learnerRoom.getByRole('button', { name: 'Check camera', exact: true }).click();
+      await expect(learnerRoom.getByText('Camera unavailable.', {exact:false})).toBeVisible();
+      await learner.evaluate(() => { Reflect.deleteProperty(navigator.mediaDevices, 'getUserMedia'); });
+      await learnerRoom.getByRole('button', { name: 'Join with audio only', exact: true }).click();
+      await expect(learnerRoom.getByRole('button', { name: 'Audio only', exact: true })).toHaveAttribute('aria-pressed','true');
+      await expect(learnerRoom.getByRole('button', { name: 'Turn on camera', exact: true })).toBeDisabled();
+      expect(learnerSocket).toBeDefined();
+      await learnerSocket!.close({code:1012,reason:'Test connection interruption'});
+      await expect(learnerRoom.getByText('Connection restored.', {exact:true})).toBeVisible();
+      await expect(learnerRoom.getByRole('button', { name: 'Audio only', exact: true })).toHaveAttribute('aria-pressed','true');
+      await classmate.getByRole('button', { name: 'Join video', exact: true }).click();
       await expect(learner.getByText('The whiteboard opens when the class starts.')).toBeVisible();
       await expect(learner.locator('.surface')).toHaveCount(0);
       const teacherCameraGrid = teacherRoom.getByLabel('Participant cameras');
@@ -1613,12 +1661,19 @@ test.describe('Sikai Video with a real local media server', () => {
       await expect(learnerRoom.getByRole('button', { name: 'Share screen' })).toHaveCount(0);
       await teacherRoom.getByRole('button', { name: 'Turn on camera' }).click();
       const received = learnerRoom.locator('video[aria-label="Video Teacher camera"]');
+      await expect(received).toHaveCount(0);
+      await learnerRoom.getByRole('button', { name: 'Audio only', exact: true }).click();
+      await learner.setViewportSize({width: 1280,height: 820});
       await expect(received).toBeVisible();
+      await learner.bringToFront();
+      await received.scrollIntoViewIfNeeded();
       await expect.poll(() => received.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
       await learnerRoom.getByRole('button', { name: 'Turn on camera' }).click();
       const receivedStudent = teacherRoom.locator('video[aria-label="Video Student camera"]');
-      for (const [room, remoteVideo] of [[teacherRoom, received], [learnerRoom, receivedStudent]] as const) {
+      for (const [room, receiver, remoteVideo] of [[teacherRoom, learner, received], [learnerRoom, page, receivedStudent]] as const) {
         const background = room.getByRole('dialog', { name: 'Background effects' });
+        await receiver.bringToFront();
+        await remoteVideo.scrollIntoViewIfNeeded();
         await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
         await room.getByRole('button', { name: 'Background effects', exact: true }).click();
         for (const choice of ['Blur', 'Nepali music', 'Off']) {
@@ -1627,6 +1682,8 @@ test.describe('Sikai Video with a real local media server', () => {
           await expect(option).toBeEnabled({ timeout: 30000 });
           await expect(room.getByRole('alert')).toHaveCount(0);
           await expect(option).toHaveAttribute('aria-pressed', 'true');
+          await receiver.bringToFront();
+          await remoteVideo.scrollIntoViewIfNeeded();
           const time = await remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime);
           await expect.poll(() => remoteVideo.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(time);
         }
@@ -1670,7 +1727,18 @@ test.describe('Sikai Video with a real local media server', () => {
       });
       await teacherRoom.getByRole('button', { name: 'Share screen', exact: true }).click();
       const screen = classmate.locator('video[aria-label="Video Teacher screen"]');
+      await classmate.bringToFront();
+      await screen.scrollIntoViewIfNeeded();
       await expect.poll(() => screen.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+      await learnerRoom.getByRole('button', { name: 'Audio only', exact: true }).click();
+      await expect(received).toHaveCount(0);
+      await learnerRoom.getByRole('button', { name: 'Show shared screen' }).click();
+      const audioModeScreen = learnerRoom.getByLabel('Video Teacher screen', { exact: true });
+      await learner.bringToFront();
+      await audioModeScreen.scrollIntoViewIfNeeded();
+      await expect.poll(() => audioModeScreen.evaluate(video => (video as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
+      await expect(received).toHaveCount(0);
+      await classmate.bringToFront();
       await classmate.clock.setFixedTime(new Date(future.getTime() + 60_000));
       const presentation = classmate.getByRole('button', { name: 'Presentation', exact: true });
       await expect(presentation).toHaveAttribute('aria-pressed', 'true');

@@ -35,6 +35,8 @@ test('presentation zoom and compact cameras work with either split panel order',
     panel.state.set('connected');
   });
   const controls = page.getByRole('group', {name: 'Presentation controls'});
+  const videoToolbar = page.locator('.video-controls');
+  await expect(videoToolbar.getByRole('button', {name: 'Audio only', exact: true})).toBeVisible();
   const backgroundTrigger = page.getByRole('button', {name: 'Background effects', exact: true});
   const cameraBackground = page.getByRole('dialog', {name: 'Background effects'});
   await backgroundTrigger.click();
@@ -80,6 +82,7 @@ test('presentation zoom and compact cameras work with either split panel order',
     panel.camera.set(true);
     panel.participants.update(people => people.map(person => ({...person, local: person.id === 'teacher'})));
   });
+  await expect(videoToolbar.getByRole('button', {name: 'Audio only', exact: true})).toBeVisible();
   await backgroundTrigger.click();
   await expect(cameraBackground.getByRole('button', {name: 'Off', exact: true})).toHaveAttribute('aria-pressed', 'true');
   await expect(cameraBackground.getByRole('button', {name: 'Blur', exact: true})).toBeEnabled();

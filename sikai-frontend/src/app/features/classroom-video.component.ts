@@ -54,7 +54,6 @@ interface VideoParticipant {
 })
 export class ClassroomVideoComponent {
   readonly slotId = input.required<string>();
-  readonly autoJoin = input(false);
   readonly view = input<ClassroomView>('whiteboard');
   readonly instructorId = input('');
   readonly shareChanged = output<boolean>();
@@ -62,7 +61,19 @@ export class ClassroomVideoComponent {
   readonly left = output<void>();
   private readonly api = inject(ApiService);
   private room?: Room;
-  private triedAutoJoin = false;
+  readonly audioOnly = signal(false);
+  readonly receiveScreen = signal(false);
+  readonly connectionNotice = signal('');
+  readonly needsRejoin = signal(false);
+  readonly cameraPreview = signal<MediaStream | null>(null);
+  readonly checkingDevice = signal(false);
+  readonly micLevel = signal(0);
+  readonly micPreviewReady = signal(false);
+  readonly deviceMessage = signal('');
+  private micPreview?: MediaStream;
+  private audioContext?: AudioContext;
+  private meter?: number;
+  private deviceCheckId = 0;
   readonly state = signal<'idle' | 'connecting' | 'connected' | 'reconnecting'>('idle');
   readonly participants = signal<VideoParticipant[]>([]);
   readonly collapsed = signal(false);
@@ -111,12 +122,6 @@ export class ClassroomVideoComponent {
 
   constructor() {
     effect(() => {
-      if (this.autoJoin() && !this.triedAutoJoin) {
-        this.triedAutoJoin = true;
-        void this.join();
-      }
-    });
-    effect(() => {
       if (this.state() === 'connected' && this.studentMicLocked() && this.microphone()) {
         untracked(() => { void this.muteStudentMicrophone(); });
       }
@@ -137,11 +142,106 @@ export class ClassroomVideoComponent {
       this.attemptedBackground = target;
       untracked(() => { void this.applyCameraBackground(target); });
     });
-    inject(DestroyRef).onDestroy(() => { void this.leave(); });
+    inject(DestroyRef).onDestroy(() => {
+      this.stopDeviceChecks();
+      void this.leave();
+    });
   }
 
-  async join(): Promise<void> {
+  async checkDevice(kind: 'camera' | 'microphone'): Promise<void> {
+    if (this.checkingDevice()) return;
+    const id = ++this.deviceCheckId;
+    this.checkingDevice.set(true);
+    this.deviceMessage.set('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: kind === 'camera', audio: kind === 'microphone' });
+      if (id !== this.deviceCheckId) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      if (kind === 'camera') {
+        this.cameraPreview()?.getTracks().forEach(track => track.stop());
+        this.cameraPreview.set(stream);
+        this.deviceMessage.set('Camera ready.');
+      } else {
+        this.stopMicPreview();
+        this.micPreview = stream;
+        this.audioContext = new AudioContext();
+        const analyser = this.audioContext.createAnalyser();
+        this.audioContext.createMediaStreamSource(stream).connect(analyser);
+        const samples = new Uint8Array(analyser.fftSize);
+        this.meter = window.setInterval(() => {
+          analyser.getByteTimeDomainData(samples);
+          const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value - 128)), 0);
+          this.micLevel.set(Math.min(100, Math.round(peak * 100 / 48)));
+        }, 100);
+        await this.audioContext.resume();
+        if (id === this.deviceCheckId) {
+          this.micPreviewReady.set(true);
+          this.deviceMessage.set('Speak to check your microphone level.');
+        }
+      }
+    } catch {
+      if (id !== this.deviceCheckId) return;
+      if (kind === 'microphone') this.stopMicPreview();
+      this.deviceMessage.set(kind === 'camera'
+        ? 'Camera unavailable. Check permissions, or join with audio only.'
+        : 'Microphone unavailable. Check permissions. You can still join and listen.');
+    } finally {
+      if (id === this.deviceCheckId) this.checkingDevice.set(false);
+    }
+  }
+
+  private stopMicPreview(): void {
+    window.clearInterval(this.meter);
+    this.micPreview?.getTracks().forEach(track => track.stop());
+    this.micPreview = undefined;
+    void this.audioContext?.close().catch(() => undefined);
+    this.audioContext = undefined;
+    this.micLevel.set(0);
+    this.micPreviewReady.set(false);
+  }
+
+  stopDeviceChecks(): void {
+    this.deviceCheckId++;
+    this.cameraPreview()?.getTracks().forEach(track => track.stop());
+    this.cameraPreview.set(null);
+    this.stopMicPreview();
+    this.checkingDevice.set(false);
+    this.deviceMessage.set('');
+  }
+
+  async setAudioOnly(enabled: boolean): Promise<void> {
+    const room = this.room;
+    if (!room || this.state() !== 'connected' || this.changingMedia()) return;
+    this.changingMedia.set(true);
+    try {
+      if (enabled && room.localParticipant.isCameraEnabled) await room.localParticipant.setCameraEnabled(false);
+      if (enabled && room.localParticipant.isScreenShareEnabled) await room.localParticipant.setScreenShareEnabled(false);
+      if (this.room !== room) return;
+      this.audioOnly.set(enabled);
+      this.receiveScreen.set(false);
+      this.refresh(room);
+    } catch {
+      if (this.room === room) this.error.set('Could not change video mode. Try again.');
+    } finally {
+      if (this.room === room) this.changingMedia.set(false);
+    }
+  }
+
+  toggleSharedScreen(): void {
+    const room = this.room;
+    if (!room || this.state() !== 'connected') return;
+    this.receiveScreen.update(show => !show);
+    if (this.receiveScreen() && this.view() === 'whiteboard') this.expandPresentation.emit();
+    this.refresh(room);
+  }
+
+  async join(audioOnly = this.audioOnly()): Promise<void> {
     if (this.room) return;
+    this.stopDeviceChecks();
+    this.audioOnly.set(audioOnly);
+    this.connectionNotice.set('');
     this.error.set('');
     this.state.set('connecting');
     const room = new Room({ adaptiveStream: true, dynacast: true });
@@ -151,7 +251,7 @@ export class ClassroomVideoComponent {
     };
     for (const event of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed,
       RoomEvent.TrackUnsubscribed, RoomEvent.TrackUnpublished, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished,
-      RoomEvent.LocalTrackUnpublished, RoomEvent.AudioPlaybackStatusChanged, RoomEvent.ParticipantAttributesChanged] as const) {
+      RoomEvent.LocalTrackUnpublished, RoomEvent.TrackPublished, RoomEvent.AudioPlaybackStatusChanged, RoomEvent.ParticipantAttributesChanged] as const) {
       room.on(event, refresh);
     }
     room.on(RoomEvent.Reconnecting, () => { if (this.room === room) this.state.set('reconnecting'); });
@@ -161,23 +261,27 @@ export class ClassroomVideoComponent {
     room.on(RoomEvent.Reconnected, () => {
       if (this.room !== room) return;
       this.state.set('connected');
+      this.connectionNotice.set('Connection restored.');
       refresh();
     });
     room.on(RoomEvent.Disconnected, () => {
       if (this.room !== room) return;
       this.reset();
+      this.needsRejoin.set(true);
       this.error.set('Video disconnected. You can join again.');
     });
     try {
       const credentials = await this.api.request<{ url: string; token: string; canShareScreen: boolean }>(
         'POST', '/live-classes/slots/' + encodeURIComponent(this.slotId()) + '/video-token');
       if (this.room !== room) return;
-      await room.connect(credentials.url, credentials.token);
+      await room.connect(credentials.url, credentials.token, { autoSubscribe: false });
       if (this.room !== room) {
         await room.disconnect();
         return;
       }
       this.canShare.set(credentials.canShareScreen);
+      if (this.needsRejoin()) this.connectionNotice.set('You rejoined the class.');
+      this.needsRejoin.set(false);
       this.state.set('connected');
       refresh();
     } catch (error) {
@@ -314,6 +418,7 @@ export class ClassroomVideoComponent {
     const room = this.room;
     if (!room || this.state() !== 'connected' || this.changingMedia()) return;
     if (kind === 'screen' && !this.canShare()) return;
+    if (this.audioOnly() && kind !== 'microphone') return;
     if (kind === 'microphone' && this.studentMicLocked() && !this.microphone()) return;
     this.changingMedia.set(true);
     this.error.set('');
@@ -393,6 +498,15 @@ export class ClassroomVideoComponent {
 
   private refresh(room: Room): void {
     const local = room.localParticipant;
+    if (this.state() === 'connected') {
+      for (const participant of room.remoteParticipants.values()) {
+        for (const publication of participant.trackPublications.values()) {
+          const subscribe = !this.audioOnly() || publication.kind === Track.Kind.Audio ||
+            (this.receiveScreen() && publication.source === Track.Source.ScreenShare);
+          if (publication.isDesired !== subscribe) publication.setSubscribed(subscribe);
+        }
+      }
+    }
     if (this.background && this.background.track !== local.getTrackPublication(Track.Source.Camera)?.track) {
       this.background = undefined;
       this.attemptedBackground = undefined;
@@ -415,7 +529,7 @@ export class ClassroomVideoComponent {
   private participantView(participant: Participant, local: boolean): VideoParticipant {
     const video = (source: Track.Source) => {
       const publication = participant.getTrackPublication(source);
-      return publication && !publication.isMuted ? publication.track : undefined;
+      return publication?.isSubscribed && !publication.isMuted ? publication.track : undefined;
     };
     const audio = local ? [] : [...participant.audioTrackPublications.values()].flatMap(publication =>
       publication.track ? [{ id: publication.trackSid, track: publication.track }] : []);

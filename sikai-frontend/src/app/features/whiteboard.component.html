@@ -393,7 +393,7 @@
       }
       @if (videoOpen()) {
         @defer (on immediate) {
-          <app-classroom-video [slotId]="slotId" [autoJoin]="autoJoinVideo" [view]="classroomView()"
+          <app-classroom-video [slotId]="slotId" [view]="classroomView()"
             [instructorId]="room.instructorId" (shareChanged)="onShareChanged($event)"
             (expandPresentation)="selectView('presentation')" (left)="leaveClassroom()" />
         } @loading {

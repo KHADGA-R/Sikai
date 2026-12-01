@@ -62,7 +62,6 @@ export class WhiteboardComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly slotId = this.route.snapshot.paramMap.get('slotId')!;
-  readonly autoJoinVideo = this.route.snapshot.queryParamMap.get('video') === 'join';
   private readonly resource = '/live-classes/slots/' + encodeURIComponent(this.slotId) + '/whiteboard';
   readonly blank: Slide = { id: 'blank', title: 'Whiteboard', hasImage: false };
   readonly selected = signal<Slide>(this.blank);

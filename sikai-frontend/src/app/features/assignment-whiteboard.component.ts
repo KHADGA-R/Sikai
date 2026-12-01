@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
 import { WhiteboardDrawingToolsComponent } from '../shared/whiteboard-drawing-tools.component';
 import { downloadAssignmentFile } from './assignment-files';
@@ -151,10 +152,13 @@ interface Workspace {
             @if (!readOnly) {
             <span class="save-status" role="status">{{ saveStatus() }}</span>
             @if (saveFailed()) {
-              <button type="button" (click)="save()">Retry save</button>
+              <button type="button" (click)="resumeWork()">Retry save</button>
             }
             @if (submitted()) {
               <a [routerLink]="backLink" [queryParams]="submittedBackQuery">View assignment status</a>
+            } @else if (submitPending() && !submitting()) {
+              <button type="button" (click)="resumeWork()">Retry submission</button>
+              <button type="button" (click)="cancelPendingSubmission()">Cancel pending submission</button>
             } @else {
               <button type="button" class="submit-button" [disabled]="!hasMarks() || !!editor() || submitting()" (click)="submit()">
                 {{ submitting() ? 'Submitting…' : 'Submit from whiteboard' }}
@@ -358,6 +362,7 @@ interface Workspace {
 })
 export class AssignmentWhiteboardComponent implements OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   readonly courseId = this.route.snapshot.paramMap.get('id');
   readonly assignmentId = this.route.snapshot.paramMap.get('assignmentId');
@@ -418,6 +423,12 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
   readonly hasMarks = computed(() => this.marks().length > 0);
   readonly submitted = signal(false);
   readonly submitting = signal(false);
+  readonly submitPending = signal(false);
+  readonly localSaved = signal(false);
+  private readonly localKey = computed(() => {
+    const user = this.auth.user();
+    return user && !this.readOnly ? 'sikai.assignment-draft.' + user.id + this.path : '';
+  });
   readonly pageMarks = computed(() => this.marks().filter(mark => mark.page === this.page()));
   readonly inkLayers = computed(() => {
     const masks: { id: number; strokes: Mark[] }[] = [];
@@ -472,6 +483,7 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
       this.revision = state.revision;
       this.marks.set(state.marks);
       this.submitted.set(state.submitted ?? false);
+      this.restoreLocalDraft(state);
       failure = 'Unable to download the worksheet. Try again.';
       const file = await this.api.blob(this.path + '/worksheet');
       if (this.destroyed) return;
@@ -519,6 +531,7 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
           URL.revokeObjectURL(url);
         }
       }
+      if (this.dirty || this.submitPending()) void this.resumeWork();
     } catch (error) {
       if (!this.destroyed) {
         this.loadFailed.set(true);
@@ -789,7 +802,7 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
 
   start(event: PointerEvent): void {
     const tool = this.tool();
-    if (this.readOnly || this.submitting() || this.rendering() || this.pointer !== undefined || event.button !== 0 || tool === 'scroll') return;
+    if (this.readOnly || this.submitted() || this.submitPending() || this.submitting() || this.rendering() || this.pointer !== undefined || event.button !== 0 || tool === 'scroll') return;
     const layer = event.currentTarget as SVGSVGElement;
     const hit = (event.target as Element).closest('[data-mark]');
     const target = hit && layer.contains(hit) ? this.pageMarks()[Number(hit.getAttribute('data-mark'))] : undefined;
@@ -924,7 +937,7 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
   }
 
   undo(): void {
-    if (this.submitting() || this.editor() || this.pointer !== undefined || !this.canUndo()) return;
+    if (this.submitted() || this.submitPending() || this.submitting() || this.editor() || this.pointer !== undefined || !this.canUndo()) return;
     const history = this.pageHistory();
     const current = this.pageMarks();
     const previous = history.undo.at(-1) ?? current.slice(0, -1);
@@ -932,7 +945,7 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
   }
 
   redo(): void {
-    if (this.submitting() || this.editor() || this.pointer !== undefined) return;
+    if (this.submitted() || this.submitPending() || this.submitting() || this.editor() || this.pointer !== undefined) return;
     const history = this.pageHistory();
     const next = history.redo.at(-1);
     const current = this.pageMarks();
@@ -965,7 +978,8 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
   private edit(marks: Mark[]): void {
     this.marks.set(marks);
     this.dirty = true;
-    this.saveStatus.set('Unsaved changes');
+    this.backupLocalDraft();
+    this.saveStatus.set(!navigator.onLine && this.localSaved() ? 'Saved on this device' : 'Unsaved changes');
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.save(), 400);
   }
@@ -973,7 +987,12 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
   async save(): Promise<void> {
     window.clearTimeout(this.timer);
     if (this.saving) return this.saving;
-    if (!this.dirty || this.destroyed) return;
+    if (!this.dirty || this.destroyed || this.submitted()) return;
+    if (!navigator.onLine) {
+      this.saveFailed.set(true);
+      this.saveStatus.set(this.localSaved() ? 'Saved on this device' : 'Offline. Keep this page open to preserve your changes.');
+      return;
+    }
     this.saveFailed.set(false);
     this.saving = this.persistChanges();
     try {
@@ -997,11 +1016,24 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
       });
       this.revision = response.revision;
       this.dirty = this.marks() !== snapshot;
+      this.backupLocalDraft();
       this.saveStatus.set(this.dirty ? 'Unsaved changes' : 'Private draft saved');
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        const state = await this.api.request<Workspace>('GET', this.path + '/workspace').catch(() => undefined);
+        if (state?.submitted) { this.finishSubmission(); return; }
+        if (state && JSON.stringify(state.marks) === JSON.stringify(snapshot)) {
+          this.revision = state.revision;
+          this.dirty = this.marks() !== snapshot;
+          this.backupLocalDraft();
+          this.saveStatus.set(this.dirty ? 'Unsaved changes' : 'Private draft saved');
+          return;
+        }
+      }
       this.saveFailed.set(true);
       this.saveStatus.set(error instanceof ApiError && error.status === 409
-        ? 'Saved in another tab. Reload to open that version.' : 'Changes could not be saved.');
+        ? this.localSaved() ? 'Saved on this device. A newer draft exists on the server.' : 'A newer draft exists on the server.'
+        : this.localSaved() ? 'Saved on this device. Waiting to sync.' : 'Changes could not be saved.');
     }
   }
 
@@ -1009,33 +1041,99 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
     if (this.submitting()) return false;
     if (!this.finishAnswer() && !window.confirm('Discard the unfinished edit to this answer?')) return false;
     if (this.dirty) await this.save();
-    return !this.dirty || window.confirm('Leave with unsaved annotations?');
+    return !this.dirty || this.localSaved() || window.confirm('Leave with unsaved annotations?');
   }
 
   async submit(): Promise<void> {
     if (this.readOnly || this.submitted() || this.submitting() || !this.hasMarks() || this.pointer !== undefined) return;
     if (!window.confirm('Submit your current whiteboard work to your teacher?')) return;
+    this.submitPending.set(true);
+    this.backupLocalDraft();
+    await this.resumeWork();
+  }
+
+  @HostListener('window:online')
+  async resumeWork(): Promise<void> {
+    if (this.readOnly || this.submitted() || this.submitting() || this.destroyed) return;
+    if (!this.submitPending()) { await this.save(); return; }
     this.submitting.set(true);
     this.error.set('');
     try {
       await this.save();
-      if (this.dirty) {
-        this.error.set('Save your draft before submitting.');
+      if (this.dirty || !navigator.onLine) {
+        this.showPendingSubmission();
         return;
       }
-      await this.api.request('POST', this.path + '/submissions', { revision: this.revision });
-      this.submitted.set(true);
-      this.saveStatus.set('Assignment submitted');
+      if (!this.submitted()) {
+        await this.api.request('POST', this.path + '/submissions', { revision: this.revision });
+        this.finishSubmission();
+      }
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Unable to submit your whiteboard.');
+      if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
+        this.showPendingSubmission();
+      } else {
+        this.submitPending.set(false);
+        this.backupLocalDraft();
+        this.saveStatus.set('Private draft saved');
+        this.error.set(error instanceof Error ? error.message : 'Unable to submit your whiteboard.');
+      }
     } finally {
       this.submitting.set(false);
     }
   }
 
+  cancelPendingSubmission(): void {
+    this.submitPending.set(false);
+    this.backupLocalDraft();
+    this.saveStatus.set(this.dirty ? (this.localSaved() ? 'Saved on this device' : 'Unsaved changes') : 'Private draft saved');
+  }
+
+  private showPendingSubmission(): void {
+    this.saveStatus.set(this.localSaved() ? 'Waiting to submit. Saved on this device.' : 'Waiting to submit. Keep this page open.');
+  }
+
+  private finishSubmission(): void {
+    this.submitted.set(true);
+    this.submitPending.set(false);
+    this.dirty = false;
+    this.saveFailed.set(false);
+    this.backupLocalDraft();
+    this.saveStatus.set('Assignment submitted');
+  }
+
+  private backupLocalDraft(): void {
+    const key = this.localKey();
+    if (!key) return;
+    try {
+      if (this.dirty || this.submitPending()) {
+        localStorage.setItem(key, JSON.stringify({ revision: this.revision, marks: this.marks(), pending: this.submitPending() }));
+        this.localSaved.set(true);
+      } else {
+        localStorage.removeItem(key);
+        this.localSaved.set(false);
+      }
+    } catch { this.localSaved.set(false); }
+  }
+
+  private restoreLocalDraft(state: Workspace): void {
+    const key = this.localKey();
+    if (!key) return;
+    if (state.submitted) { this.finishSubmission(); return; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as { revision: number; marks: Mark[]; pending: boolean } | null;
+      if (!saved || !Array.isArray(saved.marks)) return;
+      this.marks.set(saved.marks);
+      this.dirty = JSON.stringify(saved.marks) !== JSON.stringify(state.marks);
+      if (this.dirty) this.revision = saved.revision;
+      this.submitPending.set(saved.pending);
+      this.localSaved.set(true);
+      this.saveStatus.set(saved.pending ? 'Waiting to submit. Saved on this device.' : 'Saved on this device');
+    } catch { /* The worksheet remains usable if browser storage is unavailable. */ }
+  }
+
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.dirty || this.editor()) event.preventDefault();
+    if (((this.dirty || this.submitPending()) && !this.localSaved()) || this.editor()) event.preventDefault();
   }
 
   ngOnDestroy(): void {

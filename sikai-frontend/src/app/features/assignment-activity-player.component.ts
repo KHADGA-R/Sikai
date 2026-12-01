@@ -1,6 +1,7 @@
-import { Component, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 
 export interface ActivityTile { id: number; label: string; }
 export interface ActivityTarget extends ActivityTile { x?: number; y?: number; illustration?: string; }
@@ -237,6 +238,7 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
 })
 export class AssignmentActivityPlayerComponent implements OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   readonly activity = input.required<Activity>();
   readonly shapeNames: Partial<Record<string, string>> = {
     '●': 'circle', '▲': 'triangle', '■': 'square', '▭': 'rectangle', '★': 'star',
@@ -252,6 +254,10 @@ export class AssignmentActivityPlayerComponent implements OnDestroy {
 
   shapeTokens(text: string): string[] { return text.trim().split(/\s+/); }
   readonly resource = input('');
+  private readonly localKey = computed(() => {
+    const path = this.resource(), user = this.auth.user();
+    return path && user ? 'sikai.activity-draft.' + user.id + path : '';
+  });
   readonly closed = input(false);
   readonly readonlyMode = input(false);
   readonly display = input<Placement[] | null>(null);
@@ -351,24 +357,37 @@ export class AssignmentActivityPlayerComponent implements OnDestroy {
   }
 
   private async load(path: string): Promise<void> {
+    window.clearTimeout(this.timer);
+    this.dirty = false;
+    this.saveStatus.set('');
     this.loading.set(true);
     try {
       const state = await this.api.request<AttemptState>('GET', path);
-      if (this.stopped) return;
+      if (this.stopped || path !== this.resource()) return;
       this.revision = state.revision;
       this.restore(state.placements);
       this.finished.set(state.finished);
       this.alreadySubmitted.set(state.alreadySubmitted ?? false);
       if (state.revision) this.saveStatus.set('Progress saved');
+      const saved = this.readBackup();
+      if (saved && !state.finished && !this.closed() && saved.revision === state.revision) {
+        this.restore(saved.placements);
+        this.dirty = true;
+        this.saveStatus.set('Saved on this device');
+        void this.submit(false,false);
+      } else if (state.finished) {
+        this.backup(this.localKey());
+      }
     } catch (error) { this.showError(error); }
-    finally { this.loading.set(false); }
+    finally { if (path === this.resource()) this.loading.set(false); }
   }
 
   private changed(): void {
     this.incorrect.set([]);
     if (!this.resource()) return;
     this.dirty = true;
-    this.saveStatus.set('Saving progress…');
+    const stored = this.backup(this.localKey());
+    this.saveStatus.set(!navigator.onLine && stored ? 'Saved on this device' : 'Saving progress…');
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.submit(false, false), 300);
   }
@@ -377,6 +396,12 @@ export class AssignmentActivityPlayerComponent implements OnDestroy {
     if (!this.resource() || this.readonlyMode() || this.finished() || this.closed() || this.sending()) return;
     const manual = check || finish;
     if (!manual && !this.dirty) return;
+    if (!navigator.onLine) {
+      const stored = this.backup(this.localKey());
+      this.saveStatus.set(stored ? 'Saved on this device' : 'Offline. Keep this activity open.');
+      if (manual) this.error.set('Reconnect to check or finish this activity.');
+      return;
+    }
     if (finish && this.activity().graded && !this.alreadySubmitted() && !window.confirm('Submit this activity to your teacher?')) return;
     window.clearTimeout(this.timer);
     if (manual) this.sending.set(true);
@@ -394,22 +419,56 @@ export class AssignmentActivityPlayerComponent implements OnDestroy {
 
   private async persist(check: boolean, finish: boolean): Promise<boolean> {
     this.error.set('');
+    const path = this.resource(), key = this.localKey();
     try {
       const snapshot = this.placements();
       const placements = Array.from(snapshot, ([cardId, targetId]) => ({ cardId, targetId }));
-      const result = await this.api.request<{ revision: number; finished: boolean; incorrect: number[] }>('PUT', this.resource(), {
+      const result = await this.api.request<{ revision: number; finished: boolean; incorrect: number[] }>('PUT', path, {
         revision: this.revision, placements, check, finish,
       });
+      if (path !== this.resource()) return false;
       this.revision = result.revision;
       this.finished.set(result.finished);
       this.dirty = this.placements() !== snapshot;
+      this.backup(key);
       this.saveStatus.set(this.dirty ? 'Saving progress…' : 'Progress saved');
       if (check) {
         this.incorrect.set(result.incorrect);
         this.announcement.set(result.incorrect.length ? 'Try another target for the marked cards.' : 'All placed cards are correct.');
       }
       return true;
-    } catch (error) { this.showError(error); return false; }
+    } catch (error) {
+      if (path === this.resource()) {
+        if (this.dirty && this.backup(key)) this.saveStatus.set('Saved on this device. Waiting to sync.');
+        this.showError(error);
+      }
+      return false;
+    }
+  }
+
+  @HostListener('window:online')
+  syncDraft(): void { if (this.dirty) void this.submit(false,false); }
+
+  private backup(key: string): boolean {
+    if (!key || this.readonlyMode()) return false;
+    try {
+      if (this.dirty && !this.finished()) {
+        const placements = Array.from(this.placements(), ([cardId, targetId]) => ({cardId,targetId}));
+        localStorage.setItem(key,JSON.stringify({revision:this.revision,placements}));
+      } else {
+        localStorage.removeItem(key);
+      }
+      return true;
+    } catch { return false; }
+  }
+
+  private readBackup(): { revision: number; placements: Placement[] } | null {
+    const key = this.localKey();
+    if (!key) return null;
+    try {
+      const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+      return value && Array.isArray(value.placements) ? value : null;
+    } catch { return null; }
   }
 
   private showError(error: unknown): void {

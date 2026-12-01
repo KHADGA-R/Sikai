@@ -60,13 +60,18 @@ public class AssignmentSubmissionController {
     @Transactional
     public Object submitDraft(@PathVariable long courseId, @PathVariable String id, @Valid @RequestBody Draft draft,
                               @AuthenticationPrincipal AuthService.User user) throws Exception {
-        startSubmission(courseId, id, user);
+        lockSubmission(courseId, id, user);
         var workspace = db.one("""
             SELECT annotations,revision FROM assignment_workspace WHERE assignment_id=? AND student_id=?
             """, id, user.id());
         Db.require(((Number) workspace.get("revision")).longValue() == draft.revision(),
             CONFLICT, "The draft changed. Reload it before submitting.");
         String annotations = (String) workspace.get("annotations");
+        var prior = db.list("SELECT annotations,submitted_at FROM assignment_submission WHERE assignment_id=? AND student_id=?", id, user.id());
+        if (!prior.isEmpty()) {
+            Db.require(annotations.equals(prior.get(0).get("annotations")), CONFLICT, "You have already submitted this assignment");
+            return Map.of("submittedAt", prior.get(0).get("submitted_at"));
+        }
         Db.require(!json.readTree(annotations).isEmpty(), BAD_REQUEST, "Add work to the whiteboard before submitting");
         return insert(id, user.id(), null, annotations);
     }
@@ -146,10 +151,14 @@ public class AssignmentSubmissionController {
     }
 
     private void startSubmission(long courseId, String id, AuthService.User user) {
-        assignments.requireStudent(courseId, user);
-        db.one("SELECT id FROM course_assignment WHERE course_id=? AND id=? AND asset_id IS NOT NULL FOR UPDATE", courseId, id);
+        lockSubmission(courseId, id, user);
         Db.require(!db.exists("SELECT assignment_id FROM assignment_submission WHERE assignment_id=? AND student_id=?", id, user.id()),
             CONFLICT, "You have already submitted this assignment");
+    }
+
+    private void lockSubmission(long courseId, String id, AuthService.User user) {
+        assignments.requireStudent(courseId, user);
+        db.one("SELECT id FROM course_assignment WHERE course_id=? AND id=? AND asset_id IS NOT NULL FOR UPDATE", courseId, id);
     }
 
     private Object insert(String assignmentId, String studentId, String assetId, String annotations) {

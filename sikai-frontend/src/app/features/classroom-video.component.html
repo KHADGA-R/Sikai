@@ -9,7 +9,7 @@
           [attr.aria-label]="microphoneAction" [title]="microphoneAction" (click)="toggle('microphone')">
           <app-theme-icon [name]="microphone() ? 'microphone' : 'microphone-off'" />
         </button>
-        <button type="button" [attr.aria-pressed]="camera()" [disabled]="changingMedia() || state() !== 'connected'"
+        <button type="button" [attr.aria-pressed]="camera()" [disabled]="audioOnly() || changingMedia() || state() !== 'connected'"
           [attr.aria-label]="cameraAction" [title]="cameraAction" (click)="toggle('camera')">
           <app-theme-icon [name]="camera() ? 'camera' : 'camera-off'" />
         </button>
@@ -46,6 +46,11 @@
             </div>
           }
         </div>
+        <button type="button" aria-label="Audio only" [attr.aria-pressed]="audioOnly()"
+          [title]="audioOnly() ? 'Turn off audio-only mode' : 'Turn on audio-only mode'"
+          [disabled]="changingMedia() || state() !== 'connected'" (click)="setAudioOnly(!audioOnly())">
+          <app-theme-icon name="headphones" />
+        </button>
         @if (canShare()) {
           <button #classControlsButton type="button" aria-label="Class controls" title="Class controls"
             [attr.popovertarget]="'class-controls-' + slotId()" (click)="positionBackgroundPicker(classControlsButton, classControlsPicker)">
@@ -88,7 +93,7 @@
             </label>
           </div>
           @let shareAction = sharing() ? 'Stop sharing' : 'Share screen';
-          <button type="button" [attr.aria-pressed]="sharing()" [disabled]="changingMedia() || state() !== 'connected'"
+          <button type="button" [attr.aria-pressed]="sharing()" [disabled]="audioOnly() || changingMedia() || state() !== 'connected'"
             [attr.aria-label]="shareAction" [title]="shareAction" (click)="toggle('screen')">
             <app-theme-icon [name]="sharing() ? 'stop-sharing' : 'share-screen'" />
           </button>
@@ -118,9 +123,39 @@
     <p class="class-media-status" role="status">Your teacher set the background for student cameras.</p>
   }
   @switch (state()) {
-    @case ('idle') { <button type="button" class="button primary" (click)="join()">Join video</button> }
+    @case ('idle') {
+      <div class="class-preflight">
+        @if (needsRejoin()) {
+          <button type="button" class="button primary" (click)="join()">Rejoin class</button>
+        } @else {
+          <h3>Check your devices</h3>
+          <p>You’ll join with your microphone and camera off.</p>
+          <div class="preflight-actions">
+            <button type="button" [disabled]="checkingDevice()" (click)="checkDevice('camera')">Check camera</button>
+            <button type="button" [disabled]="checkingDevice()" (click)="checkDevice('microphone')">Check microphone</button>
+            @if (cameraPreview() || deviceMessage()) {
+              <button type="button" (click)="stopDeviceChecks()">Stop checks</button>
+            }
+          </div>
+          @if (cameraPreview(); as preview) {
+            <video class="preflight-preview" autoplay playsinline muted [srcObject]="preview" aria-label="Camera preview"></video>
+          }
+          @if (deviceMessage()) { <p role="status">{{ deviceMessage() }}</p> }
+          @if (micPreviewReady()) {
+            <label>Microphone level <meter min="0" max="100" [value]="micLevel()"></meter></label>
+          }
+          <div class="preflight-actions">
+            <button type="button" class="button primary" (click)="join(false)">Join video</button>
+            <button type="button" class="button outline" (click)="join(true)">Join with audio only</button>
+          </div>
+        }
+      </div>
+    }
     @case ('connecting') { <p role="status">Connecting to the classroom…</p> }
-    @case ('reconnecting') { <p role="status">Reconnecting…</p> }
+    @case ('reconnecting') { <p class="class-media-status" role="status">Reconnecting… Your classroom view will stay open.</p> }
+  }
+  @if (state() === 'connected' && connectionNotice()) {
+    <p class="class-media-status" role="status">{{ connectionNotice() }}</p>
   }
   @if (state() === 'connected' || state() === 'reconnecting') {
     @if (audioBlocked()) { <button type="button" class="button outline" (click)="enableAudio()">Enable audio</button> }
@@ -158,10 +193,15 @@
             </figure>
           }
         }
-        @if (!sharedScreens().length) { <p class="video-placeholder">No screen is being shared.</p> }
+      @if (!sharedScreens().length && (!audioOnly() || receiveScreen())) { <p class="video-placeholder">No screen is being shared.</p> }
       </div>
     }
     <div class="participant-heading">
+      @if (audioOnly()) {
+        <button type="button" [attr.aria-pressed]="receiveScreen()" [disabled]="state() !== 'connected'" (click)="toggleSharedScreen()">
+          {{ receiveScreen() ? 'Hide shared screen' : 'Show shared screen' }}
+        </button>
+      }
       <button type="button" [attr.aria-expanded]="!collapsed()"
         (click)="collapsed.set(!collapsed())">{{ collapsed() ? 'Show cameras' : 'Hide cameras' }}</button>
       <button type="button" [attr.aria-pressed]="gallery()" (click)="collapsed.set(false); gallery.set(!gallery())">
