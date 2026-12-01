@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../core/api.service';
@@ -56,6 +57,7 @@ interface Board {
   styleUrl: './whiteboard.component.css',
 })
 export class WhiteboardComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly live = inject(LiveClassesService);

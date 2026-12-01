@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { DatePipe, PercentPipe } from '@angular/common';
 import { Component, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -38,46 +39,46 @@ interface CourseContext {
   template: `
     <section class="container section">
       @if (scope(); as courseId) {
-        <a routerLink="/my-learning">Back to My Learning</a>
+        <a routerLink="/my-learning">{{ language.translate("Back to My Learning") }}</a>
         @if (context(); as course) {
           <header><div><h1>{{ course.courseTitle }}</h1>
-            @if (lesson()) { <p>{{ lessonTitle() || 'Lesson assignments' }}</p> }
+            @if (lesson()) { <p>{{ lessonTitle() || language.translate("Lesson assignments") }}</p> }
           </div></header>
-          <nav class="course-section-nav" aria-label="Course sections">
-            <a [routerLink]="['/learn', courseId]" [queryParams]="{lesson: lesson()}">{{ lesson() ? 'Back to lesson' : 'Lessons' }}</a>
-            <a [routerLink]="['/courses', courseId, 'assignments']" aria-current="page">Assignments</a>
-            <a routerLink="/my-assignments">View all assignments</a>
+          <nav class="course-section-nav" [attr.aria-label]="language.translate('Course sections')">
+            <a [routerLink]="['/learn', courseId]" [queryParams]="{lesson: lesson()}">{{ lesson() ? language.translate("Back to lesson") : language.translate("Lessons") }}</a>
+            <a [routerLink]="['/courses', courseId, 'assignments']" aria-current="page">{{ language.translate("Assignments") }}</a>
+            <a routerLink="/my-assignments">{{ language.translate("View all assignments") }}</a>
           </nav>
         }
       } @else {
-        <a routerLink="/my-learning">Back to My Learning</a>
-        <header><app-theme-icon name="assignment" /><div><h1>My Assignments</h1><p>View, submit, and track your assignments.</p></div></header>
+        <a routerLink="/my-learning">{{ language.translate("Back to My Learning") }}</a>
+        <header><app-theme-icon name="assignment" /><div><h1>{{ language.translate("My Assignments") }}</h1><p>{{ language.translate("View, submit, and track your assignments.") }}</p></div></header>
       }
       <div class="filters">
-        <div class="tabs" role="group" aria-label="Filter by status">
+        <div class="tabs" role="group" [attr.aria-label]="language.translate('Filter by status')">
           <button [attr.aria-pressed]="filter() === 'all'" (click)="setQuery({status: null})">All ({{ inCourse().length }})</button>
           @for (state of states; track state.id) {
-            <button [attr.aria-pressed]="filter() === state.id" (click)="setQuery({status: state.id})">{{ state.label }} ({{ counts()[state.id] }})</button>
+            <button [attr.aria-pressed]="filter() === state.id" (click)="setQuery({status: state.id})">{{ language.translate(state.label) }} ({{ counts()[state.id] }})</button>
           }
         </div>
         @if (!scope()) {
-        <select aria-label="Course" [value]="course()" (change)="setQuery({course: $any($event.target).value || null})">
-          <option value="">All courses</option>
+        <select [attr.aria-label]="language.translate('Course')" [value]="course()" (change)="setQuery({course: $any($event.target).value || null})">
+          <option value="">{{ language.translate("All courses") }}</option>
           @for (item of courses(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
         </select>
         } @else if (context()?.lessons?.length) {
-          <select aria-label="Lesson" [value]="lesson() ?? ''" (change)="setQuery({lesson: $any($event.target).value || null})">
-            <option value="">All lessons</option>
+          <select [attr.aria-label]="language.translate('Lesson')" [value]="lesson() ?? ''" (change)="setQuery({lesson: $any($event.target).value || null})">
+            <option value="">{{ language.translate("All lessons") }}</option>
             @for (item of context()?.lessons; track item.id) { <option [value]="item.id">{{ item.title }}</option> }
           </select>
         }
-        <select aria-label="Sort assignments" [value]="sort()" (change)="setQuery({sort: $any($event.target).value === 'recent' ? 'recent' : null})">
-          <option value="due">Due date (closest)</option><option value="recent">Recently assigned</option>
+        <select [attr.aria-label]="language.translate('Sort assignments')" [value]="sort()" (change)="setQuery({sort: $any($event.target).value === 'recent' ? 'recent' : null})">
+          <option value="due">{{ language.translate("Due date (closest)") }}</option><option value="recent">{{ language.translate("Recently assigned") }}</option>
         </select>
       </div>
-      @if (error()) { <p class="error-note" role="alert">{{ error() }}</p> }
-      @if (notice()) { <p class="success-note" role="status">{{ notice() }}</p> }
-      @if (loading()) { <p role="status">Loading assignments…</p> }
+      @if (error()) { <p class="error-note" role="alert">{{ language.translate(error()) }}</p> }
+      @if (notice()) { <p class="success-note" role="status">{{ language.translate(notice()) }}</p> }
+      @if (loading()) { <p role="status">{{ language.translate("Loading assignments…") }}</p> }
       @else if (loaded()) {
         @for (item of visible(); track item.id) {
           @let state = stateFor(item);
@@ -85,68 +86,68 @@ interface CourseContext {
             <div class="summary">
               <span class="tile"><app-theme-icon [name]="item.kind === 'classwork' ? 'assignment' : 'text'" /></span>
               <div>
-                <p class="muted">{{ item.kind === 'classwork' ? 'Classwork' : 'Homework' }} · {{ item.courseTitle }}@if (item.lessonTitle) { · {{ item.lessonTitle }} }</p>
+                <p class="muted">{{ item.kind === 'classwork' ? language.translate("Classwork") : language.translate("Homework") }} · {{ item.courseTitle }}@if (item.lessonTitle) { · {{ item.lessonTitle }} }</p>
                 <h2>{{ item.title }}</h2>
                 @if (item.instructions) { <p class="instructions">{{ item.instructions }}</p> }
                 @if (!item.activity) {
-                  <button class="text-button" [title]="item.fileName" [disabled]="busy()" (click)="download(item)">Download worksheet</button>
+                  <button class="text-button" [title]="item.fileName" [disabled]="busy()" (click)="download(item)">{{ language.translate("Download worksheet") }}</button>
                 }
               </div>
             </div>
-            <div class="fact"><span>Due date</span>
-              <strong>{{ item.dueAt == null ? 'No deadline' : (item.dueAt | date:'medium') }}</strong>
+            <div class="fact"><span>{{ language.translate("Due date") }}</span>
+              <strong>{{ item.dueAt == null ? language.translate("No deadline") : (item.dueAt | date:'medium':undefined:language.locale()) }}</strong>
               @if (item.dueAt != null && (item.submittedAt ?? now) > item.dueAt) {
-                <small class="late">{{ item.submittedAt ? 'Submitted late' : 'Overdue' }}</small>
+                <small class="late">{{ item.submittedAt ? language.translate("Submitted late") : language.translate("Overdue") }}</small>
               }
             </div>
-            <div class="fact"><span>Status</span>
-              @if (item.activity && item.maxPoints == null) { <strong>Practice activity</strong> }
-              @else { <strong class="badge" [class]="state.id"><app-theme-icon [name]="state.icon" />{{ state.label }}</strong> }
-              @if (item.submittedAt != null) { <small>Submitted {{ item.submittedAt | date:'medium' }}</small> }
+            <div class="fact"><span>{{ language.translate("Status") }}</span>
+              @if (item.activity && item.maxPoints == null) { <strong>{{ language.translate("Practice activity") }}</strong> }
+              @else { <strong class="badge" [class]="state.id"><app-theme-icon [name]="state.icon" />{{ language.translate(state.label) }}</strong> }
+              @if (item.submittedAt != null) { <small>{{ language.translate('Submitted {date}', {date:(item.submittedAt | date:'medium':undefined:language.locale()) ?? ''}) }}</small> }
             </div>
-            <div class="fact"><span>Grading</span>
-              <strong>{{ item.score != null ? item.score + ' / ' + item.maxPoints : item.maxPoints != null ? 'Graded · ' + item.maxPoints + ' points' : 'Ungraded' }}</strong>
+            <div class="fact"><span>{{ language.translate("Grading") }}</span>
+              <strong>{{ item.score != null ? item.score + ' / ' + item.maxPoints : item.maxPoints != null ? language.translate('Graded · {count} points', {count:item.maxPoints}) : language.translate("Ungraded") }}</strong>
               @if (item.score != null && item.maxPoints) { <small>{{ item.score / item.maxPoints | percent }}</small> }
             </div>
             <div class="actions">
               @if (item.activity && state.id === 'pending') {
                 <a class="button primary" [routerLink]="['/courses', item.courseId, 'assignments', item.id, 'activity']"
-                   [queryParams]="returnQuery()">Open activity</a>
+                   [queryParams]="returnQuery()">{{ language.translate("Open activity") }}</a>
               } @else if (state.id === 'pending') {
-                <a class="button primary" [routerLink]="['/courses', item.courseId, 'assignments', item.id, 'whiteboard']" [queryParams]="returnQuery()">{{ item.hasDraft ? 'Resume whiteboard' : 'Open in whiteboard' }}</a>
-                <button class="button outline" [disabled]="busy()" (click)="toggleUpload(item.id)">Upload &amp; submit</button>
+                <a class="button primary" [routerLink]="['/courses', item.courseId, 'assignments', item.id, 'whiteboard']" [queryParams]="returnQuery()">{{ item.hasDraft ? language.translate("Resume whiteboard") : language.translate("Open in whiteboard") }}</a>
+                <button class="button outline" [disabled]="busy()" (click)="toggleUpload(item.id)">{{ language.translate("Upload & submit") }}</button>
               } @else {
                 @if (item.activity) {
                   <a class="button outline" [routerLink]="['/courses', item.courseId, 'assignments', item.id, 'submissions', 'me', 'activity']"
-                     [queryParams]="returnQuery()">View submission</a>
+                     [queryParams]="returnQuery()">{{ language.translate("View submission") }}</a>
                 } @else if (item.submissionFileName) {
-                  <button class="button outline" [disabled]="busy()" (click)="download(item, true)">Download submission</button>
+                  <button class="button outline" [disabled]="busy()" (click)="download(item, true)">{{ language.translate("Download submission") }}</button>
                 } @else {
-                  <a class="button outline" [routerLink]="['/courses', item.courseId, 'assignments', item.id, 'submissions', 'me', 'whiteboard']" [queryParams]="returnQuery()">View submission</a>
+                  <a class="button outline" [routerLink]="['/courses', item.courseId, 'assignments', item.id, 'submissions', 'me', 'whiteboard']" [queryParams]="returnQuery()">{{ language.translate("View submission") }}</a>
                 }
                 @if (state.id === 'graded') {
                   <details class="feedback">
-                    <summary>View grade and feedback</summary>
+                    <summary>{{ language.translate("View grade and feedback") }}</summary>
                     @if (item.feedback) { <p>{{ item.feedback }}</p> }
-                    @else { <p>No written feedback.</p> }
+                    @else { <p>{{ language.translate("No written feedback.") }}</p> }
                   </details>
                 } @else if (item.feedback) {
-                  <div class="feedback"><strong><app-theme-icon name="chat" /> Teacher feedback</strong><p>{{ item.feedback }}</p></div>
+                  <div class="feedback"><strong><app-theme-icon name="chat" /> {{ language.translate("Teacher feedback") }}</strong><p>{{ item.feedback }}</p></div>
                 }
               }
             </div>
             @if (uploadFor() === item.id && !item.submittedAt) {
               <form class="upload" (submit)="submit($event, item, file.files?.[0])">
-                <label>Finished work
+                <label>{{ language.translate("Finished work") }}
                   <input #file type="file" accept="application/pdf,image/png,image/jpeg" required [disabled]="busy()" />
-                  <small>PDF up to 20 MB or PNG/JPG up to 5 MB.</small>
+                  <small>{{ language.translate("PDF up to 20 MB or PNG/JPG up to 5 MB.") }}</small>
                 </label>
-                <button class="button primary" type="submit" [disabled]="busy()">Submit work</button>
-                <button class="button outline" type="button" [disabled]="busy()" (click)="uploadFor.set('')">Cancel</button>
+                <button class="button primary" type="submit" [disabled]="busy()">{{ language.translate("Submit work") }}</button>
+                <button class="button outline" type="button" [disabled]="busy()" (click)="uploadFor.set('')">{{ language.translate("Cancel") }}</button>
               </form>
             }
           </article>
-        } @empty { <p>{{ filter() !== 'all' ? 'No assignments match this status.' : lesson() ? 'No assignments for this lesson yet.' : course() ? 'No assignments for this course yet.' : 'Your published course assignments will appear here.' }}</p> }
+        } @empty { <p>{{ filter() !== 'all' ? language.translate("No assignments match this status.") : lesson() ? language.translate("No assignments for this lesson yet.") : course() ? language.translate("No assignments for this course yet.") : language.translate("Your published course assignments will appear here.") }}</p> }
       }
     </section>
   `,
@@ -187,6 +188,7 @@ interface CourseContext {
   `],
 })
 export class MyAssignmentsComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

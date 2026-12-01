@@ -1,12 +1,12 @@
 <section class="container section whiteboard">
   <header class="board-heading">
     <div>
-      <a class="back" routerLink="/live-classes" [queryParams]="{view: 'bookings'}">← Back to live classes</a>
-      <h1>{{ whiteboardOpen() || !board() ? 'Class whiteboard' : 'Live classroom' }}</h1>
+      <a class="back" routerLink="/live-classes" [queryParams]="{view: 'bookings'}">{{ language.translate("← Back to live classes") }}</a>
+      <h1>{{ whiteboardOpen() || !board() ? language.translate("Class whiteboard") : language.translate("Live classroom") }}</h1>
       @if (board(); as room) { <p>{{ room.subject }}</p> }
     </div>
     @if (meetingLink(); as url) {
-      <a class="button outline" [href]="url" target="_blank" rel="noopener noreferrer">Open video call ↗</a>
+      <a class="button outline" [href]="url" target="_blank" rel="noopener noreferrer">{{ language.translate("Open video call ↗") }}</a>
     }
   </header>
 
@@ -14,19 +14,19 @@
 
   @if (board(); as room) {
     @if (room.sikaiVideo && now() < room.start - 5 * 60_000) {
-      <p class="board-note video-status">Sikai Video opens five minutes before the scheduled start.</p>
+      <p class="board-note video-status">{{ language.translate("Sikai Video opens five minutes before the scheduled start.") }}</p>
     }
     @if (!whiteboardOpen()) {
-      <p class="board-note video-status">{{ now() < room.start ? 'The whiteboard opens when the class starts.' : 'Review is available for your most recently completed class.' }}</p>
+      <p class="board-note video-status">{{ now() < room.start ? language.translate("The whiteboard opens when the class starts.") : language.translate("Review is available for your most recently completed class.") }}</p>
     }
     @if (videoOpen() && whiteboardOpen()) {
-      <div class="classroom-views" role="group" aria-label="Classroom view">
-        <button type="button" [attr.aria-pressed]="classroomView() === 'presentation'" (click)="selectView('presentation')">Presentation</button>
-        <button type="button" [attr.aria-pressed]="classroomView() === 'whiteboard'" (click)="selectView('whiteboard')">Whiteboard view</button>
+      <div class="classroom-views" role="group" [attr.aria-label]="language.translate('Classroom view')">
+        <button type="button" [attr.aria-pressed]="classroomView() === 'presentation'" (click)="selectView('presentation')">{{ language.translate("Presentation") }}</button>
+        <button type="button" [attr.aria-pressed]="classroomView() === 'whiteboard'" (click)="selectView('whiteboard')">{{ language.translate("Whiteboard view") }}</button>
         @if (wideClassroom()) {
-          <button type="button" [attr.aria-pressed]="classroomView() === 'split'" (click)="selectView('split')">Split view</button>
+          <button type="button" [attr.aria-pressed]="classroomView() === 'split'" (click)="selectView('split')">{{ language.translate("Split view") }}</button>
           @if (classroomView() === 'split') {
-            <button type="button" class="swap-panels" (click)="swapPanels()"><span aria-hidden="true">⇄</span> Swap panels</button>
+            <button type="button" class="swap-panels" (click)="swapPanels()"><span aria-hidden="true">⇄</span> {{ language.translate("Swap panels") }}</button>
           }
         }
       </div>
@@ -38,21 +38,21 @@
       <section class="panel board-workspace"
         [hidden]="videoOpen() && classroomView() === 'presentation'">
       <div class="whiteboard-panel-heading">
-        <h2>Whiteboard</h2>
+        <h2>{{ language.translate("Whiteboard") }}</h2>
         <div class="board-panel-actions">
-          <div class="activity-views" role="group" aria-label="Whiteboard and activity view">
-            <button type="button" [attr.aria-pressed]="!activities.open()" (click)="activities.setOpen(false)">Whiteboard</button>
+          <div class="activity-views" role="group" [attr.aria-label]="language.translate('Whiteboard and activity view')">
+            <button type="button" [attr.aria-pressed]="!activities.open()" (click)="activities.setOpen(false)">{{ language.translate("Whiteboard") }}</button>
             <button type="button" class="activity-split-view" [attr.aria-pressed]="activities.open() && activityView() === 'split'"
-              (click)="activityView.set('split'); activities.setOpen(true)">Split</button>
+              (click)="activityView.set('split'); activities.setOpen(true)">{{ language.translate("Split") }}</button>
             <button type="button" [attr.aria-expanded]="activities.open()" [class.activity-selected]="activityView() === 'activity' && activities.open()"
-              (click)="activityView.set('activity'); activities.setOpen(true)">Activities</button>
+              (click)="activityView.set('activity'); activities.setOpen(true)">{{ language.translate("Activities") }}</button>
           </div>
           <button type="button" class="slides-toggle calculator-toggle" [attr.aria-expanded]="calculatorOpen()"
             (click)="calculatorMode.set('standard'); calculatorOpen.set(!calculatorOpen())">
-            <app-theme-icon name="calculator" /> Calculator
+            <app-theme-icon name="calculator" /> {{ language.translate("Calculator") }}
           </button>
           <button type="button" class="slides-toggle" [attr.aria-expanded]="slidesOpen()" (click)="slidesOpen.set(!slidesOpen())">
-            {{ slidesOpen() ? 'Hide slides' : 'Show slides' }}
+            {{ slidesOpen() ? language.translate("Hide slides") : language.translate("Show slides") }}
           </button>
         </div>
       </div>
@@ -63,15 +63,15 @@
       <div class="board-content" [class.sidebar-open]="boardSidebarOpen()" [class.maths-open]="mathsOpen()">
       <div class="board-sidebar" [class.drawer-only]="!boardSidebarOpen()">
       @if (mathsOpen()) {
-        <aside class="maths-sidebar" aria-label="Maths tools">
+        <aside class="maths-sidebar" [attr.aria-label]="language.translate('Maths tools')">
           <div class="maths-heading">
-            <h2>Maths</h2>
-            <button type="button" aria-label="Close Maths tools" (click)="mathsOpen.set(false)">×</button>
+            <h2>{{ language.translate("Maths") }}</h2>
+            <button type="button" [attr.aria-label]="language.translate('Close Maths tools')" (click)="mathsOpen.set(false)">×</button>
           </div>
           @if (room.instructor && room.mathsAudience) {
-            <label class="math-grade">Class audience <select aria-label="Maths audience" [value]="mathsAudience()" [disabled]="busy()"
+            <label class="math-grade">{{ language.translate("Class audience") }} <select [attr.aria-label]="language.translate('Maths audience')" [value]="mathsAudience()" [disabled]="busy()"
               (change)="updateMathsAudience($any($event.target).value)">
-              @for (audience of mathsAudiences; track audience.value) { <option [value]="audience.value">{{ audience.label }}</option> }
+              @for (audience of mathsAudiences; track audience.value) { <option [value]="audience.value">{{ language.translate(audience.label) }}</option> }
             </select></label>
             @if (mathsAudience() !== 'all') {
               <button type="button" class="math-override" [disabled]="busy()" (click)="toggleMathsOverride()">
@@ -82,49 +82,49 @@
             <p class="math-audience">{{ mathsShowAll() ? 'All tools' : mathsAudienceLabel() }}</p>
           }
           @if (earlyMaths().length) {
-            <div class="early-maths" role="group" aria-label="Starter Maths tools">
+            <div class="early-maths" role="group" [attr.aria-label]="language.translate('Starter Maths tools')">
               @for (item of earlyMaths(); track item.kind) {
                 <button type="button" (click)="insertMathTool(item.kind)">
-                  <app-theme-icon [name]="item.icon" /><span>{{ item.label }}</span>
+                  <app-theme-icon [name]="item.icon" /><span>{{ language.translate(item.label) }}</span>
                 </button>
               }
             </div>
           } @else {
-          <input class="math-search" type="search" aria-label="Search Maths tools" placeholder="Search tools"
+          <input class="math-search" type="search" [attr.aria-label]="language.translate('Search Maths tools')" [placeholder]="language.translate('Search tools')"
             [value]="mathSearch()" (input)="mathSearch.set($any($event.target).value)" />
           <div class="maths-categories">
           @for (group of visibleMaths(); track group.label) {
             <details [open]="group.section === 0 || !!mathSearch().trim()">
-              <summary>{{ group.label }} <span class="tool-count">{{ group.tools.length }}</span></summary>
+              <summary>{{ language.translate(group.label) }} <span class="tool-count">{{ group.tools.length }}</span></summary>
               @for (item of group.tools; track item.kind) {
                 @if (item.kind === 'bar-pie-charts') {
                   <details class="math-chart-choices">
-                    <summary>{{ item.label }}</summary>
-                    <button type="button" (click)="insertLearningTool('graph')"><app-theme-icon name="bar-graph" />Bar graph</button>
-                    <button type="button" (click)="insertLearningTool('pie')"><app-theme-icon name="pie" />Pie chart</button>
+                    <summary>{{ language.translate(item.label) }}</summary>
+                    <button type="button" (click)="insertLearningTool('graph')"><app-theme-icon name="bar-graph" />{{ language.translate("Bar graph") }}</button>
+                    <button type="button" (click)="insertLearningTool('pie')"><app-theme-icon name="pie" />{{ language.translate("Pie chart") }}</button>
                   </details>
                 } @else if (item.kind === 'reuse-bar-graph' || item.kind === 'reuse-histogram') {
                   <button type="button" (click)="insertLearningTool(item.kind === 'reuse-bar-graph' ? 'graph' : 'histogram')">
-                    <app-theme-icon [name]="item.icon" />{{ item.label }}
+                    <app-theme-icon [name]="item.icon" />{{ language.translate(item.label) }}
                   </button>
                 } @else if (item.kind === 'scientific-calculator') {
-                  <button type="button" (click)="openScientificCalculator()"><app-theme-icon [name]="item.icon" />{{ item.label }}</button>
+                  <button type="button" (click)="openScientificCalculator()"><app-theme-icon [name]="item.icon" />{{ language.translate(item.label) }}</button>
                 } @else {
-                  <button type="button" (click)="insertMathTool(item.kind)"><app-theme-icon [name]="item.icon" />{{ item.label }}</button>
+                  <button type="button" (click)="insertMathTool(item.kind)"><app-theme-icon [name]="item.icon" />{{ language.translate(item.label) }}</button>
                 }
               }
             </details>
           }
-          @if (!visibleMaths().length) { <p class="board-note">No matching tools.</p> }
+          @if (!visibleMaths().length) { <p class="board-note">{{ language.translate("No matching tools.") }}</p> }
           </div>
           }
         </aside>
       }
       <aside class="slides" [hidden]="!slidesOpen()">
-        <div class="drawer-heading"><h2>Slides</h2>
-          <button type="button" aria-label="Close slides drawer" (click)="slidesOpen.set(false)">×</button>
+        <div class="drawer-heading"><h2>{{ language.translate("Slides") }}</h2>
+          <button type="button" [attr.aria-label]="language.translate('Close slides drawer')" (click)="slidesOpen.set(false)">×</button>
         </div>
-        <nav aria-label="Whiteboard slides">
+        <nav [attr.aria-label]="language.translate('Whiteboard slides')">
           @for (slide of slides(); track slide.id) {
             <button type="button" [attr.aria-current]="selected().id === slide.id ? 'page' : null"
               [disabled]="busy()" (click)="select(slide)">{{ slide.title }}</button>
@@ -132,9 +132,9 @@
         </nav>
         @if (room.instructor) {
           <div class="slide-editor">
-            <label>Slide title <input type="text" maxlength="100" [value]="title()" (input)="title.set($any($event.target).value)" /></label>
-            <button type="button" class="button outline" [disabled]="busy() || room.slides.length >= 12" (click)="addSlide()">Add blank slide</button>
-            <button type="button" class="button outline" [disabled]="busy() || room.slides.length >= 12" (click)="upload.click()">Upload slide image</button>
+            <label>{{ language.translate("Slide title") }} <input type="text" maxlength="100" [value]="title()" (input)="title.set($any($event.target).value)" /></label>
+            <button type="button" class="button outline" [disabled]="busy() || room.slides.length >= 12" (click)="addSlide()">{{ language.translate("Add blank slide") }}</button>
+            <button type="button" class="button outline" [disabled]="busy() || room.slides.length >= 12" (click)="upload.click()">{{ language.translate("Upload slide image") }}</button>
             <input #upload type="file" hidden accept="image/png,image/jpeg,image/webp"
               (change)="upload.files?.length && addSlide(upload.files?.[0]); upload.value = ''" />
           </div>
@@ -152,38 +152,38 @@
       </div>
 
       <div class="workspace">
-        <div class="tools" role="group" aria-label="Whiteboard tools">
+        <div class="tools" role="group" [attr.aria-label]="language.translate('Whiteboard tools')">
           <app-whiteboard-drawing-tools [active]="tool()" (chosen)="setTool($event)" />
-          <label class="tool-select" title="Shape">
+          <label class="tool-select" [title]="language.translate('Shape')">
             <app-theme-icon [name]="activeShape() || 'shapes'" />
-            <select aria-label="Shape" [value]="activeShape()" (change)="selectShape($any($event.target).value)">
-              <option value="" disabled selected>Shape</option>
+            <select [attr.aria-label]="language.translate('Shape')" [value]="activeShape()" (change)="selectShape($any($event.target).value)">
+              <option value="" disabled selected>{{ language.translate("Shape") }}</option>
               @for (shape of shapes; track shape.tool) {
-                <option [value]="shape.tool" [attr.aria-label]="shape.label">{{ shape.glyph }} {{ shape.label }}</option>
+                <option [value]="shape.tool" [attr.aria-label]="shape.label">{{ shape.glyph }} {{ language.translate(shape.label) }}</option>
               }
             </select>
           </label>
-          <label class="tool-select" title="Add a sticky note">
+          <label class="tool-select" [title]="language.translate('Add a sticky note')">
             <app-theme-icon name="sticky" />
-            <select #noteColor aria-label="Sticky note" (change)="addSelectedNote(noteColor)">
-              <option value="" disabled selected>Sticky note</option>
-              <option value="yellow">Yellow</option>
-              <option value="pink">Pink</option>
+            <select #noteColor [attr.aria-label]="language.translate('Sticky note')" (change)="addSelectedNote(noteColor)">
+              <option value="" disabled selected>{{ language.translate("Sticky note") }}</option>
+              <option value="yellow">{{ language.translate("Yellow") }}</option>
+              <option value="pink">{{ language.translate("Pink") }}</option>
             </select>
           </label>
           <details #insertMenu class="insert-menu"
             (focusout)="!insertMenu.contains($any($event.relatedTarget)) && (insertMenu.open = false)"
             (keydown.escape)="closeToolbarMenu(insertMenu, insertTrigger)">
-            <summary #insertTrigger class="tool-select insert-trigger" aria-label="Insert whiteboard object">
+            <summary #insertTrigger class="tool-select insert-trigger" [attr.aria-label]="language.translate('Insert whiteboard object')">
               <app-theme-icon name="insert" />
-              Insert
+              {{ language.translate("Insert") }}
               <app-theme-icon class="insert-chevron" name="chevron" />
             </summary>
             <div class="insert-options">
               @for (item of insertTools; track item.kind) {
                 <button type="button" (click)="closeToolbarMenu(insertMenu, insertTrigger); insertLearningTool(item.kind)">
                   <app-theme-icon [name]="item.icon" />
-                  {{ item.label }}
+                  {{ language.translate(item.label) }}
                 </button>
               }
             </div>
@@ -191,74 +191,74 @@
           <details #subjectMenu class="insert-menu"
             (focusout)="!subjectMenu.contains($any($event.relatedTarget)) && (subjectMenu.open = false)"
             (keydown.escape)="closeToolbarMenu(subjectMenu, subjectTrigger)">
-            <summary #subjectTrigger class="tool-select insert-trigger" aria-label="Subject tools">
+            <summary #subjectTrigger class="tool-select insert-trigger" [attr.aria-label]="language.translate('Subject tools')">
               <app-theme-icon name="shapes" />
-              Tools
+              {{ language.translate("Tools") }}
               <app-theme-icon class="insert-chevron" name="chevron" />
             </summary>
             <div class="insert-options subject-options">
               <div class="subject-list">
                 <button type="button" [attr.aria-pressed]="mathsOpen()" (click)="closeToolbarMenu(subjectMenu, subjectTrigger); mathsOpen.set(!mathsOpen())">
-                  <app-theme-icon name="calculator" /> Maths
+                  <app-theme-icon name="calculator" /> {{ language.translate("Maths") }}
                   <app-theme-icon class="subject-next" name="chevron" />
                 </button>
               </div>
             </div>
           </details>
-          <label class="tool-select" title="Show marks by participant">
+          <label class="tool-select" [title]="language.translate('Show marks by participant')">
             <app-theme-icon name="eye" />
-            <select aria-label="Show marks" [value]="layer()" (change)="layer.set($any($event.target).value)">
-              <option value="all">Everyone</option>
+            <select [attr.aria-label]="language.translate('Show marks')" [value]="layer()" (change)="layer.set($any($event.target).value)">
+              <option value="all">{{ language.translate("Everyone") }}</option>
               @for (person of participants(); track person[0]) {
                 <option [value]="person[0]">{{ person[1] }}{{ person[0] === userId() ? ' (you)' : person[0] === room.instructorId ? ' (teacher)' : '' }}</option>
               }
             </select>
           </label>
-          <button type="button" class="icon-button undo" aria-label="Undo my mark" title="Undo my mark"
+          <button type="button" class="icon-button undo" [attr.aria-label]="language.translate('Undo my mark')" [title]="language.translate('Undo my mark')"
             [disabled]="!lastOwnMark() || busy()" (click)="undo()"><app-theme-icon name="undo" /></button>
           @if (room.instructor) {
             <details class="insert-menu" #pageMenu>
-              <summary class="tool-select insert-trigger" aria-label="Page options" title="Page options">⋯</summary>
-              <div class="insert-options page-menu-actions" role="group" aria-label="Clear Whiteboard">
-                <strong>Clear Whiteboard</strong>
-                <button type="button" [disabled]="busy()" (click)="pageMenu.open = false; clearPage(false)">My marks</button>
-                <button type="button" [disabled]="busy()" (click)="pageMenu.open = false; clearPage(true)">Everyone’s marks</button>
+              <summary class="tool-select insert-trigger" [attr.aria-label]="language.translate('Page options')" [title]="language.translate('Page options')">⋯</summary>
+              <div class="insert-options page-menu-actions" role="group" [attr.aria-label]="language.translate('Clear Whiteboard')">
+                <strong>{{ language.translate("Clear Whiteboard") }}</strong>
+                <button type="button" [disabled]="busy()" (click)="pageMenu.open = false; clearPage(false)">{{ language.translate("My marks") }}</button>
+                <button type="button" [disabled]="busy()" (click)="pageMenu.open = false; clearPage(true)">{{ language.translate("Everyone’s marks") }}</button>
               </div>
             </details>
             @if (room.canUndoClear) {
-              <button type="button" class="icon-button undo-clear" [disabled]="busy()" (click)="undoClear()">Undo clear</button>
+              <button type="button" class="icon-button undo-clear" [disabled]="busy()" (click)="undoClear()">{{ language.translate("Undo clear") }}</button>
             }
           }
         </div>
         @if (tool() !== 'eraser' || answer()) {
-          <div class="tool-settings" role="group" aria-label="Selected tool settings">
-            <label class="color-control" title="Color">
+          <div class="tool-settings" role="group" [attr.aria-label]="language.translate('Selected tool settings')">
+            <label class="color-control" [title]="language.translate('Color')">
               <app-theme-icon name="palette" />
-              <input aria-label="Color" type="color" [value]="color()" (input)="color.set($any($event.target).value)" />
+              <input [attr.aria-label]="language.translate('Color')" type="color" [value]="color()" (input)="color.set($any($event.target).value)" />
             </label>
             @if (tool() === 'text' || tool() === 'equation' || answer()) {
-              <div class="font-size-stepper" role="group" aria-label="Font size"
+              <div class="font-size-stepper" role="group" [attr.aria-label]="language.translate('Font size')"
                    [attr.aria-description]="'Current size ' + currentTextSize()">
-                <button type="button" aria-label="Decrease font size" title="Decrease font size"
+                <button type="button" [attr.aria-label]="language.translate('Decrease font size')" [title]="language.translate('Decrease font size')"
                         [disabled]="busy() || currentTextSize() <= 16" (click)="stepTextSize(-1)">A−</button>
-                <button type="button" aria-label="Increase font size" title="Increase font size"
+                <button type="button" [attr.aria-label]="language.translate('Increase font size')" [title]="language.translate('Increase font size')"
                         [disabled]="busy() || currentTextSize() >= 48" (click)="stepTextSize(1)">A+</button>
               </div>
               <p class="tool-note">{{ tool() === 'equation' ? 'Tap the board to place an equation, then fill in the keypad blanks.' : 'Tap the board to type, or tap one of your answers to edit or move it.' }}</p>
             }
             @if (activeShape()) {
-              <div class="stroke-options" role="group" aria-label="Shape stroke style">
+              <div class="stroke-options" role="group" [attr.aria-label]="language.translate('Shape stroke style')">
                 @for (style of strokeStyles; track style.value) {
                   <button type="button" [attr.aria-pressed]="strokeStyle() === style.value" (click)="strokeStyle.set(style.value)">
-                    <span class="stroke-sample" [style.border-top-style]="style.value" aria-hidden="true"></span>{{ style.label }}
+                    <span class="stroke-sample" [style.border-top-style]="style.value" aria-hidden="true"></span>{{ language.translate(style.label) }}
                   </button>
                 }
               </div>
             } @else if (tool() === 'pen') {
-              <div class="stroke-options" role="group" aria-label="Pen tip">
+              <div class="stroke-options" role="group" [attr.aria-label]="language.translate('Pen tip')">
                 @for (tip of penTips; track tip.width) {
                   <button type="button" [attr.aria-pressed]="penWidth() === tip.width" (click)="penWidth.set(tip.width)">
-                    <span class="tip-sample" [style.--tip-size]="tip.width + 'px'" aria-hidden="true"></span>{{ tip.label }}
+                    <span class="tip-sample" [style.--tip-size]="tip.width + 'px'" aria-hidden="true"></span>{{ language.translate(tip.label) }}
                   </button>
                 }
               </div>
@@ -266,10 +266,10 @@
           </div>
         }
         @if (tool() === 'eraser') {
-          <p class="tool-note">Drag to erase parts of your marks. Scroll up over the board for a bigger eraser or down for a smaller one.</p>
+          <p class="tool-note">{{ language.translate("Drag to erase parts of your marks. Scroll up over the board for a bigger eraser or down for a smaller one.") }}</p>
         }
         @if (activeShape() === 'circle') {
-          <p class="tool-note">Drag from the center to the edge to draw a circle.</p>
+          <p class="tool-note">{{ language.translate("Drag from the center to the edge to draw a circle.") }}</p>
         }
         <div class="surface">
           @if (image(); as background) { <img [src]="background" [alt]="selected().title" /> }
@@ -326,7 +326,7 @@
             }
           </svg>
           @if (answer(); as entry) {
-            <form class="live-answer-editor" aria-label="Live answer editor" [style.left.%]="entry.point.x * 100"
+            <form class="live-answer-editor" [attr.aria-label]="language.translate('Live answer editor')" [style.left.%]="entry.point.x * 100"
                   [style.top.%]="entry.point.y * 100" [style.width.%]="entry.boxWidth * 100"
                   [class.actions-above]="entry.point.y > .66" (submit)="applyAnswer($event)"
                   (keydown.escape)="!busy() && answer.set(null)">
@@ -336,7 +336,7 @@
                         (keydown.control.enter)="applyAnswer($event)" (keydown.meta.enter)="applyAnswer($event)"></textarea>
               @if (entry.equation) {
                 @if (entry.label) {
-                  <div class="live-equation-preview" aria-label="Equation preview">
+                  <div class="live-equation-preview" [attr.aria-label]="language.translate('Equation preview')">
                     <app-assignment-equation [expression]="entry.label" />
                   </div>
                 }
@@ -345,15 +345,15 @@
                                      (changed)="editAnswer($event)" />
               }
               <div class="live-answer-actions">
-                <button type="button" aria-label="Move answer" title="Drag to move" (pointerdown)="startAnswerDrag($event, 'move')"
+                <button type="button" [attr.aria-label]="language.translate('Move answer')" [title]="language.translate('Drag to move')" (pointerdown)="startAnswerDrag($event, 'move')"
                   (pointermove)="moveAnswerDrag($event, surface)" (lostpointercapture)="endAnswerDrag($event)"
                   (keydown)="nudgeAnswer($event, 'move')"><app-theme-icon name="move" /></button>
-                <button type="submit" aria-label="Apply answer" title="Apply"
+                <button type="submit" [attr.aria-label]="language.translate('Apply answer')" [title]="language.translate('Apply')"
                         [disabled]="busy() || !entry.label.trim() || (entry.equation && entry.label.includes('□'))">
                   <app-theme-icon name="check" /></button>
-                <button type="button" aria-label="Cancel answer" title="Cancel" [disabled]="busy()" (click)="answer.set(null)">
+                <button type="button" [attr.aria-label]="language.translate('Cancel answer')" [title]="language.translate('Cancel')" [disabled]="busy()" (click)="answer.set(null)">
                   <app-theme-icon name="close" /></button>
-                <button type="button" aria-label="Resize answer" title="Drag to resize" (pointerdown)="startAnswerDrag($event, 'resize')"
+                <button type="button" [attr.aria-label]="language.translate('Resize answer')" [title]="language.translate('Drag to resize')" (pointerdown)="startAnswerDrag($event, 'resize')"
                   (pointermove)="moveAnswerDrag($event, surface)" (lostpointercapture)="endAnswerDrag($event)"
                   (keydown)="nudgeAnswer($event, 'resize')"><app-theme-icon name="resize" /></button>
               </div>
@@ -367,12 +367,12 @@
               (changed)="changeNote(note.id, $event)" (removed)="deleteNote(note.id)" />
           }
         </div>
-        <p class="board-note">Marks are shared with the class. Use Show marks to isolate a participant’s annotations.</p>
+        <p class="board-note">{{ language.translate("Marks are shared with the class. Use Show marks to isolate a participant’s annotations.") }}</p>
       </div>
       </div>
       @if (activities.open() && activityView() === 'split') {
         <div #activityDivider class="split-divider activity-divider" role="separator" tabindex="0"
-          aria-label="Resize whiteboard and activities" aria-orientation="vertical" aria-valuemin="43" aria-valuemax="72"
+          [attr.aria-label]="language.translate('Resize whiteboard and activities')" aria-orientation="vertical" aria-valuemin="43" aria-valuemax="72"
           [attr.aria-valuenow]="activityBoardShare()" (keydown)="keyboardActivityResize($event)"
           (pointerdown)="startActivityResize($event, activityDivider)" (pointermove)="resizeActivity($event, activityLayout)"
           (pointerup)="stopActivityResize($event)" (pointercancel)="stopActivityResize($event)"
@@ -383,7 +383,7 @@
       </section>
       }
       @if (videoOpen() && classroomView() === 'split') {
-        <div #divider class="split-divider" role="separator" tabindex="0" aria-label="Resize whiteboard and presentation"
+        <div #divider class="split-divider" role="separator" tabindex="0" [attr.aria-label]="language.translate('Resize whiteboard and presentation')"
           aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70"
           [attr.aria-valuenow]="videoFirst() ? 100 - boardShare() : boardShare()"
           [attr.aria-valuetext]="'Whiteboard width ' + boardShare() + '%'"
@@ -397,11 +397,11 @@
             [instructorId]="room.instructorId" (shareChanged)="onShareChanged($event)"
             (expandPresentation)="selectView('presentation')" (left)="leaveClassroom()" />
         } @loading {
-          <p class="video-status" role="status">Loading video controls…</p>
+          <p class="video-status" role="status">{{ language.translate("Loading video controls…") }}</p>
         }
       }
     </div>
   } @else if (!error() && !syncError()) {
-    <p role="status">Loading classroom whiteboard…</p>
+    <p role="status">{{ language.translate("Loading classroom whiteboard…") }}</p>
   }
 </section>

@@ -129,6 +129,7 @@ const nepaliHeader = {
           (keydown.escape)="dismissLanguage($event, languageTrigger)">
           <button #languageTrigger type="button" class="language-trigger"
             [attr.aria-label]="label('Language') + ' · ' + (language() === 'ne' ? 'नेपाली' : 'English')"
+            [title]="locale.translate('Interface language')"
             [attr.aria-expanded]="languageOpen()" [attr.aria-controls]="languageOpen() ? 'language-options' : null"
             (click)="languageOpen.set(!languageOpen())">
             <span class="language-globe" aria-hidden="true"></span>

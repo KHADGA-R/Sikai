@@ -1,5 +1,6 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ApiError, ApiService } from './api.service';
+import { LanguageService } from './language.service';
 
 export type AccountRole = 'student' | 'instructor';
 export interface User { id: string; name: string; email: string; role: AccountRole | 'admin'; }
@@ -9,6 +10,8 @@ interface Session { token: string; expiresAt: number; user: User; }
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
+  private readonly language = inject(LanguageService);
+  private languageWrite = Promise.resolve();
   private readonly currentUser = signal<User | null>(null);
   readonly user = this.currentUser.asReadonly();
   readonly isLoggedIn = computed(() => this.user() !== null);
@@ -20,6 +23,23 @@ export class AuthService {
   /** Clear the displayed identity whenever the API service removes a revoked or logged-out token. */
   constructor() {
     effect(() => { if (!this.api.token()) this.currentUser.set(null); });
+    effect(() => {
+      const id = this.user()?.id, language = this.language.current();
+      if (!id) return;
+      const hasPreference = this.language.hasPreference();
+      const token = untracked(() => this.api.token());
+      this.languageWrite = this.languageWrite.then(async () => {
+        if (token !== this.api.token()) return;
+        if (hasPreference) {
+          await this.api.request('PUT', '/me/interface-language', { language });
+        } else {
+          const saved = await this.api.request<{ language: 'en' | 'ne' }>('GET', '/me/interface-language');
+          if (token === this.api.token() && !this.language.hasPreference() && (saved?.language === 'en' || saved?.language === 'ne')) {
+            this.language.set(saved.language);
+          }
+        }
+      }).catch(() => { /* A later sign-in or language change retries the preference. */ });
+    });
   }
 
   /** Resolve the stored token through /auth/me and ignore a response if another login replaced its token. */

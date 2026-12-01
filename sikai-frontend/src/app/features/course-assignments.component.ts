@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -34,67 +35,67 @@ interface AssignmentsPage {
   template: `
     <section class="container section assignments-page">
       @if (page(); as course) {
-        <a class="back" routerLink="/instructor/courses">← My courses</a>
+        <a class="back" routerLink="/instructor/courses">{{ language.translate("← My courses") }}</a>
         <header><h1>{{ course.courseTitle }}</h1></header>
-        <nav class="course-section-nav" aria-label="Course sections">
-          <a routerLink="/instructor/courses" [queryParams]="{course: courseId()}">Lessons</a>
-          <a [routerLink]="['/courses', courseId(), 'assignments']" aria-current="page">Assignments</a>
+        <nav class="course-section-nav" [attr.aria-label]="language.translate('Course sections')">
+          <a routerLink="/instructor/courses" [queryParams]="{course: courseId()}">{{ language.translate("Lessons") }}</a>
+          <a [routerLink]="['/courses', courseId(), 'assignments']" aria-current="page">{{ language.translate("Assignments") }}</a>
         </nav>
         @if (course.canPublish) {
           <a class="button outline new-activity" [routerLink]="['/courses', courseId(), 'assignments', 'new-activity']"
-             [queryParams]="{lesson: lessonFilter() || null, kind: kindFilter() || null}">New drag-and-drop activity</a>
+             [queryParams]="{lesson: lessonFilter() || null, kind: kindFilter() || null}">{{ language.translate("New drag-and-drop activity") }}</a>
           <details class="panel assignment-form">
-            <summary class="button primary">New assignment</summary>
+            <summary class="button primary">{{ language.translate("New assignment") }}</summary>
             <form #publishForm="ngForm" (ngSubmit)="publish(worksheet, publishForm)">
               <fieldset [disabled]="publishing()">
-                <label>Title <input name="title" [(ngModel)]="title" maxlength="160" required /></label>
+                <label>{{ language.translate("Title") }} <input name="title" [(ngModel)]="title" maxlength="160" required /></label>
                 <div class="form-row">
-                  <label>Assignment type
-                    <select name="kind" [(ngModel)]="kind"><option value="homework">Homework</option><option value="classwork">Classwork</option></select>
+                  <label>{{ language.translate("Assignment type") }}
+                    <select name="kind" [(ngModel)]="kind"><option value="homework">{{ language.translate("Homework") }}</option><option value="classwork">{{ language.translate("Classwork") }}</option></select>
                   </label>
-                  <label>Lesson
-                    <select name="lesson" aria-label="Assignment lesson" [(ngModel)]="lesson">
-                      <option [ngValue]="null">Course-wide</option>
+                  <label>{{ language.translate("Lesson") }}
+                    <select name="lesson" [attr.aria-label]="language.translate('Assignment lesson')" [(ngModel)]="lesson">
+                      <option [ngValue]="null">{{ language.translate("Course-wide") }}</option>
                       @for (item of course.lessons; track item.id) { <option [ngValue]="item.id">{{ item.title }}</option> }
                     </select>
                   </label>
                 </div>
-                <label>Instructions <textarea name="instructions" [(ngModel)]="instructions" rows="3" maxlength="4000"></textarea></label>
-                <label>Due date <input name="due" type="datetime-local" [(ngModel)]="due" /></label>
-                <label>Maximum points <input name="maxPoints" type="number" min="1" max="10000" step="1" [(ngModel)]="maxPoints" />
-                  <small>Leave blank for an ungraded assignment.</small>
+                <label>{{ language.translate("Instructions") }} <textarea name="instructions" [(ngModel)]="instructions" rows="3" maxlength="4000"></textarea></label>
+                <label>{{ language.translate("Due date") }} <input name="due" type="datetime-local" [(ngModel)]="due" /></label>
+                <label>{{ language.translate("Maximum points") }} <input name="maxPoints" type="number" min="1" max="10000" step="1" [(ngModel)]="maxPoints" />
+                  <small>{{ language.translate("Leave blank for an ungraded assignment.") }}</small>
                 </label>
-                <label>Worksheet <input #worksheet type="file" accept="application/pdf,image/png,image/jpeg" required />
-                  <small>PDF up to 20 MB or PNG/JPG up to 5 MB</small>
+                <label>{{ language.translate("Worksheet") }} <input #worksheet type="file" accept="application/pdf,image/png,image/jpeg" required />
+                  <small>{{ language.translate("PDF up to 20 MB or PNG/JPG up to 5 MB") }}</small>
                 </label>
                 <button type="submit" class="button primary" [disabled]="publishForm.invalid || !title.trim() || publishing()">
-                  {{ publishing() ? 'Publishing…' : 'Publish assignment' }}
+                  {{ publishing() ? 'Publishing…' : language.translate("Publish assignment") }}
                 </button>
               </fieldset>
             </form>
           </details>
         }
         <div class="filters">
-          <label>Type <select aria-label="Filter by assignment type" [value]="kindFilter()" (change)="setFilter('kind', $any($event.target).value)">
-            <option value="">All assignments</option><option value="homework">Homework</option><option value="classwork">Classwork</option>
+          <label>{{ language.translate("Type") }} <select [attr.aria-label]="language.translate('Filter by assignment type')" [value]="kindFilter()" (change)="setFilter('kind', $any($event.target).value)">
+            <option value="">{{ language.translate("All assignments") }}</option><option value="homework">{{ language.translate("Homework") }}</option><option value="classwork">{{ language.translate("Classwork") }}</option>
           </select></label>
-          <label>Lesson <select aria-label="Filter by lesson" [value]="lessonFilter()" (change)="setFilter('lesson', $any($event.target).value)">
-            <option value="">All lessons</option><option value="course">Course-wide</option>
+          <label>{{ language.translate("Lesson") }} <select [attr.aria-label]="language.translate('Filter by lesson')" [value]="lessonFilter()" (change)="setFilter('lesson', $any($event.target).value)">
+            <option value="">{{ language.translate("All lessons") }}</option><option value="course">{{ language.translate("Course-wide") }}</option>
             @for (item of course.lessons; track item.id) { <option [value]="item.id">{{ item.title }}</option> }
           </select></label>
         </div>
         @for (assignment of visible(); track assignment.id) {
           <article class="panel assignment-card">
             <div>
-              <p class="assignment-meta">{{ assignment.kind === 'homework' ? 'Homework' : 'Classwork' }} · {{ assignment.lessonTitle ?? 'Course-wide' }}</p>
+              <p class="assignment-meta">{{ assignment.kind === 'homework' ? language.translate("Homework") : language.translate("Classwork") }} · {{ assignment.lessonTitle ?? language.translate("Course-wide") }}</p>
               <h2>{{ assignment.title }}</h2>
               @if (assignment.instructions) { <p class="instructions">{{ assignment.instructions }}</p> }
             </div>
             <div class="assignment-facts">
-              @if (assignment.activity && !assignment.activityPublished) { <p><strong>Unpublished</strong></p> }
-              <p>{{ assignment.dueAt == null ? 'No deadline' : 'Due ' + (assignment.dueAt | date:'medium') }}</p>
-              <p>{{ assignment.maxPoints == null ? 'Ungraded' : assignment.maxPoints + ' points' }}</p>
-              @if (assignment.activity && assignment.maxPoints == null) { <p>Drag-and-drop practice</p> }
+              @if (assignment.activity && !assignment.activityPublished) { <p><strong>{{ language.translate("Unpublished") }}</strong></p> }
+              <p>{{ assignment.dueAt == null ? language.translate("No deadline") : 'Due ' + (assignment.dueAt | date:'medium':undefined:language.locale()) }}</p>
+              <p>{{ assignment.maxPoints == null ? language.translate("Ungraded") : assignment.maxPoints + ' points' }}</p>
+              @if (assignment.activity && assignment.maxPoints == null) { <p>{{ language.translate("Drag-and-drop practice") }}</p> }
               @else if (course.canPublish) { <p>{{ assignment.submissionCount }} {{ assignment.submissionCount === 1 ? 'submission' : 'submissions' }}</p> }
             </div>
             <div class="assignment-actions">
@@ -102,31 +103,31 @@ interface AssignmentsPage {
               @if (course.canPublish) {
                 <button type="button" class="button outline" [disabled]="!!changingPublication()"
                   (click)="setActivityPublication(assignment)">
-                  {{ assignment.activityPublished ? 'Unpublish activity' : 'Republish activity' }}
+                  {{ assignment.activityPublished ? language.translate("Unpublish activity") : language.translate("Republish activity") }}
                 </button>
               }
               <a class="button outline" [routerLink]="['/courses', courseId(), 'assignments', assignment.id, 'activity']"
-                 [queryParams]="{kind: kindFilter() || null, lesson: lessonFilter() || null}">Open activity</a>
+                 [queryParams]="{kind: kindFilter() || null, lesson: lessonFilter() || null}">{{ language.translate("Open activity") }}</a>
               @if (course.canPublish && assignment.maxPoints != null) {
                 <a class="button primary" [routerLink]="['/courses', courseId(), 'assignments', assignment.id, 'submissions']"
-                   [queryParams]="{kind: kindFilter() || null, lesson: lessonFilter() || null}">View submissions</a>
+                   [queryParams]="{kind: kindFilter() || null, lesson: lessonFilter() || null}">{{ language.translate("View submissions") }}</a>
               }
             } @else {
             @if (course.canPublish) {
               <a class="button primary" [routerLink]="['/courses', courseId(), 'assignments', assignment.id, 'submissions']"
-                 [queryParams]="{kind: kindFilter() || null, lesson: lessonFilter() || null}">View submissions</a>
+                 [queryParams]="{kind: kindFilter() || null, lesson: lessonFilter() || null}">{{ language.translate("View submissions") }}</a>
             }
             <button type="button" class="button outline" [title]="assignment.fileName" [disabled]="!!downloading()" (click)="download(assignment)">
-              {{ downloading() === assignment.id ? 'Downloading…' : 'Download worksheet' }}
+              {{ downloading() === assignment.id ? 'Downloading…' : language.translate("Download worksheet") }}
             </button>
             }
             </div>
           </article>
-        } @empty { <p>{{ course.assignments.length ? 'No assignments match these filters.' : 'No assignments yet. Use New assignment to publish homework or classwork.' }}</p> }
-      } @else if (loading()) { <p role="status">Loading assignments…</p> }
-      @else { <a class="back" [routerLink]="['/courses', courseId()]">← Course details</a> }
-      @if (error()) { <p class="error-note" role="alert">{{ error() }}</p> }
-      @if (message()) { <p class="success-note" role="status">{{ message() }}</p> }
+        } @empty { <p>{{ course.assignments.length ? language.translate("No assignments match these filters.") : 'No assignments yet. Use New assignment to publish homework or classwork.' }}</p> }
+      } @else if (loading()) { <p role="status">{{ language.translate("Loading assignments…") }}</p> }
+      @else { <a class="back" [routerLink]="['/courses', courseId()]">{{ language.translate("← Course details") }}</a> }
+      @if (error()) { <p class="error-note" role="alert">{{ language.translate(error()) }}</p> }
+      @if (message()) { <p class="success-note" role="status">{{ language.translate(message()) }}</p> }
     </section>
   `,
   styles: [`
@@ -149,6 +150,7 @@ interface AssignmentsPage {
   `],
 })
 export class CourseAssignmentsComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

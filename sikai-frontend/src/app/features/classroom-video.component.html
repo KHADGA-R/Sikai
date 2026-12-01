@@ -3,8 +3,8 @@
     <h2>Sikai Video</h2>
     @if (state() === 'connected' || state() === 'reconnecting') {
       <div class="video-controls">
-        @let microphoneAction = microphone() ? 'Mute' : 'Turn on microphone';
-        @let cameraAction = camera() ? 'Turn off camera' : 'Turn on camera';
+        @let microphoneAction = language.translate(microphone() ? 'Mute' : 'Turn on microphone');
+        @let cameraAction = language.translate(camera() ? 'Turn off camera' : 'Turn on camera');
         <button type="button" [attr.aria-pressed]="microphone()" [disabled]="changingMedia() || state() !== 'connected' || (studentMicLocked() && !microphone())"
           [attr.aria-label]="microphoneAction" [title]="microphoneAction" (click)="toggle('microphone')">
           <app-theme-icon [name]="microphone() ? 'microphone' : 'microphone-off'" />
@@ -13,20 +13,20 @@
           [attr.aria-label]="cameraAction" [title]="cameraAction" (click)="toggle('camera')">
           <app-theme-icon [name]="camera() ? 'camera' : 'camera-off'" />
         </button>
-        <button #backgroundButton type="button" class="background-trigger" aria-label="Background effects" title="Background effects"
+        <button #backgroundButton type="button" class="background-trigger" [attr.aria-label]="language.translate('Background effects')" [title]="language.translate('Background effects')"
           [class.effect-active]="camera() && cameraBackground() !== 'none'"
           [attr.popovertarget]="'camera-background-' + slotId()" (click)="positionBackgroundPicker(backgroundButton, backgroundPicker)">
           <app-theme-icon name="background-effects" />
         </button>
-        <div #backgroundPicker popover class="background-picker" role="dialog" aria-label="Background effects" [id]="'camera-background-' + slotId()">
+        <div #backgroundPicker popover class="background-picker" role="dialog" [attr.aria-label]="language.translate('Background effects')" [id]="'camera-background-' + slotId()">
           <div class="background-heading">
-            <strong>Background effects</strong>
-            <button type="button" aria-label="Close background effects" [attr.popovertarget]="backgroundPicker.id" popovertargetaction="hide">✕</button>
+            <strong>{{ language.translate("Background effects") }}</strong>
+            <button type="button" [attr.aria-label]="language.translate('Close background effects')" [attr.popovertarget]="backgroundPicker.id" popovertargetaction="hide">✕</button>
           </div>
           @if (!canShare() && classBackground()) {
-            <p>Your teacher set the background for student cameras.</p>
+            <p>{{ language.translate("Your teacher set the background for student cameras.") }}</p>
           } @else if (!camera()) {
-            <p>Turn on your camera to use background effects.</p>
+            <p>{{ language.translate("Turn on your camera to use background effects.") }}</p>
           } @else {
             <div class="background-options">
               @for (option of cameraBackgrounds; track option.id) {
@@ -39,41 +39,41 @@
                       <app-theme-icon [name]="option.id === 'blur' ? 'background-effects' : 'camera'" />
                     </span>
                   }
-                  <span>{{ option.label }}</span>
+                  <span>{{ language.translate(option.label) }}</span>
                   @if (cameraBackground() === option.id) { <span class="background-check" aria-hidden="true">✓</span> }
                 </button>
               }
             </div>
           }
         </div>
-        <button type="button" aria-label="Audio only" [attr.aria-pressed]="audioOnly()"
-          [title]="audioOnly() ? 'Turn off audio-only mode' : 'Turn on audio-only mode'"
+        <button type="button" [attr.aria-label]="language.translate('Audio only')" [attr.aria-pressed]="audioOnly()"
+          [title]="language.translate(audioOnly() ? 'Turn off audio-only mode' : 'Turn on audio-only mode')"
           [disabled]="changingMedia() || state() !== 'connected'" (click)="setAudioOnly(!audioOnly())">
           <app-theme-icon name="headphones" />
         </button>
         @if (canShare()) {
-          <button #classControlsButton type="button" aria-label="Class controls" title="Class controls"
+          <button #classControlsButton type="button" [attr.aria-label]="language.translate('Class controls')" [title]="language.translate('Class controls')"
             [attr.popovertarget]="'class-controls-' + slotId()" (click)="positionBackgroundPicker(classControlsButton, classControlsPicker)">
             <app-theme-icon name="people" />
           </button>
           <div #classControlsPicker popover class="background-picker class-controls-picker" role="dialog"
-            aria-label="Class controls" [id]="'class-controls-' + slotId()">
+            [attr.aria-label]="language.translate('Class controls')" [id]="'class-controls-' + slotId()">
             <div class="background-heading">
-              <strong>Class controls</strong>
-              <button type="button" aria-label="Close class controls" [attr.popovertarget]="classControlsPicker.id" popovertargetaction="hide">✕</button>
+              <strong>{{ language.translate("Class controls") }}</strong>
+              <button type="button" [attr.aria-label]="language.translate('Close class controls')" [attr.popovertarget]="classControlsPicker.id" popovertargetaction="hide">✕</button>
             </div>
             <fieldset [disabled]="changingClassControls() || state() !== 'connected'">
-              <legend>Student microphones</legend>
+              <legend>{{ language.translate("Student microphones") }}</legend>
               <div class="class-mic-actions">
-                <button type="button" [attr.aria-pressed]="classMic() === 'muted'" (click)="setClassMic('muted')">Mute all students</button>
+                <button type="button" [attr.aria-pressed]="classMic() === 'muted'" (click)="setClassMic('muted')">{{ language.translate("Mute all students") }}</button>
                 @if (classMic()) {
-                  <button type="button" (click)="setClassMic('')">Allow all to unmute</button>
+                  <button type="button" (click)="setClassMic('')">{{ language.translate("Allow all to unmute") }}</button>
                 }
               </div>
               <label>
-                Invite a student to speak
+                {{ language.translate("Invite a student to speak") }}
                 <select #speaker (change)="setClassMic(speaker.value); speaker.value = ''" [disabled]="!students().length">
-                  <option value="" disabled selected>Choose a student</option>
+                  <option value="" disabled selected>{{ language.translate("Choose a student") }}</option>
                   @for (student of students(); track student.id) {
                     <option [value]="student.id">{{ student.name }}{{ classMic() === student.id ? ' (invited)' : '' }}</option>
                   }
@@ -81,28 +81,28 @@
               </label>
             </fieldset>
             <label>
-              Student camera backgrounds
+              {{ language.translate("Student camera backgrounds") }}
               <select #classBlur [disabled]="changingClassControls() || state() !== 'connected'" (change)="setClassBackground(classBlur)">
-                <option value="" [selected]="!classBackground()">Students choose their own</option>
+                <option value="" [selected]="!classBackground()">{{ language.translate("Students choose their own") }}</option>
                 @for (option of cameraBackgrounds; track option.id) {
                   @if (option.id !== 'none') {
-                    <option [value]="option.id" [selected]="classBackground() === option.id">{{ option.label }}</option>
+                    <option [value]="option.id" [selected]="classBackground() === option.id">{{ language.translate(option.label) }}</option>
                   }
                 }
               </select>
             </label>
           </div>
-          @let shareAction = sharing() ? 'Stop sharing' : 'Share screen';
+          @let shareAction = language.translate(sharing() ? 'Stop sharing' : 'Share screen');
           <button type="button" [attr.aria-pressed]="sharing()" [disabled]="audioOnly() || changingMedia() || state() !== 'connected'"
             [attr.aria-label]="shareAction" [title]="shareAction" (click)="toggle('screen')">
             <app-theme-icon [name]="sharing() ? 'stop-sharing' : 'share-screen'" />
           </button>
           @if (spotlightId()) {
             <button type="button" class="stop-spotlight" [disabled]="state() !== 'connected' || changingSpotlight()"
-              (click)="setSpotlight()">End spotlight</button>
+              (click)="setSpotlight()">{{ language.translate("End spotlight") }}</button>
           }
         }
-        <button type="button" class="leave" aria-label="Leave class" title="Leave class" (click)="leaveClass()">
+        <button type="button" class="leave" [attr.aria-label]="language.translate('Leave class')" [title]="language.translate('Leave class')" (click)="leaveClass()">
           <app-theme-icon name="leave-class" />
         </button>
       </div>
@@ -113,58 +113,58 @@
       <audio autoplay [classroomTrack]="audio.track"></audio>
     }
   }
-  @if (error(); as problem) { <p class="error-note" role="alert">{{ problem }}</p> }
+  @if (error(); as problem) { <p class="error-note" role="alert">{{ language.translate(problem) }}</p> }
   @if (studentMicLocked()) {
-    <p class="class-media-status" role="status">Your teacher muted student microphones.</p>
+    <p class="class-media-status" role="status">{{ language.translate("Your teacher muted student microphones.") }}</p>
   } @else if (invitedToSpeak() && !microphone()) {
-    <p class="class-media-status" role="status">Your teacher invited you to speak. Turn on your microphone when ready.</p>
+    <p class="class-media-status" role="status">{{ language.translate("Your teacher invited you to speak. Turn on your microphone when ready.") }}</p>
   }
   @if (!canShare() && classBackground()) {
-    <p class="class-media-status" role="status">Your teacher set the background for student cameras.</p>
+    <p class="class-media-status" role="status">{{ language.translate("Your teacher set the background for student cameras.") }}</p>
   }
   @switch (state()) {
     @case ('idle') {
       <div class="class-preflight">
         @if (needsRejoin()) {
-          <button type="button" class="button primary" (click)="join()">Rejoin class</button>
+          <button type="button" class="button primary" (click)="join()">{{ language.translate("Rejoin class") }}</button>
         } @else {
-          <h3>Check your devices</h3>
-          <p>You’ll join with your microphone and camera off.</p>
+          <h3>{{ language.translate("Check your devices") }}</h3>
+          <p>{{ language.translate("You’ll join with your microphone and camera off.") }}</p>
           <div class="preflight-actions">
-            <button type="button" [disabled]="checkingDevice()" (click)="checkDevice('camera')">Check camera</button>
-            <button type="button" [disabled]="checkingDevice()" (click)="checkDevice('microphone')">Check microphone</button>
+            <button type="button" [disabled]="checkingDevice()" (click)="checkDevice('camera')">{{ language.translate("Check camera") }}</button>
+            <button type="button" [disabled]="checkingDevice()" (click)="checkDevice('microphone')">{{ language.translate("Check microphone") }}</button>
             @if (cameraPreview() || deviceMessage()) {
-              <button type="button" (click)="stopDeviceChecks()">Stop checks</button>
+              <button type="button" (click)="stopDeviceChecks()">{{ language.translate("Stop checks") }}</button>
             }
           </div>
           @if (cameraPreview(); as preview) {
-            <video class="preflight-preview" autoplay playsinline muted [srcObject]="preview" aria-label="Camera preview"></video>
+            <video class="preflight-preview" autoplay playsinline muted [srcObject]="preview" [attr.aria-label]="language.translate('Camera preview')"></video>
           }
-          @if (deviceMessage()) { <p role="status">{{ deviceMessage() }}</p> }
+          @if (deviceMessage()) { <p role="status">{{ language.translate(deviceMessage()) }}</p> }
           @if (micPreviewReady()) {
-            <label>Microphone level <meter min="0" max="100" [value]="micLevel()"></meter></label>
+            <label>{{ language.translate("Microphone level") }} <meter min="0" max="100" [value]="micLevel()"></meter></label>
           }
           <div class="preflight-actions">
-            <button type="button" class="button primary" (click)="join(false)">Join video</button>
-            <button type="button" class="button outline" (click)="join(true)">Join with audio only</button>
+            <button type="button" class="button primary" (click)="join(false)">{{ language.translate("Join video") }}</button>
+            <button type="button" class="button outline" (click)="join(true)">{{ language.translate("Join with audio only") }}</button>
           </div>
         }
       </div>
     }
-    @case ('connecting') { <p role="status">Connecting to the classroom…</p> }
-    @case ('reconnecting') { <p class="class-media-status" role="status">Reconnecting… Your classroom view will stay open.</p> }
+    @case ('connecting') { <p role="status">{{ language.translate("Connecting to the classroom…") }}</p> }
+    @case ('reconnecting') { <p class="class-media-status" role="status">{{ language.translate("Reconnecting… Your classroom view will stay open.") }}</p> }
   }
   @if (state() === 'connected' && connectionNotice()) {
-    <p class="class-media-status" role="status">{{ connectionNotice() }}</p>
+    <p class="class-media-status" role="status">{{ language.translate(connectionNotice()) }}</p>
   }
   @if (state() === 'connected' || state() === 'reconnecting') {
-    @if (audioBlocked()) { <button type="button" class="button outline" (click)="enableAudio()">Enable audio</button> }
+    @if (audioBlocked()) { <button type="button" class="button outline" (click)="enableAudio()">{{ language.translate("Enable audio") }}</button> }
     @if (spotlightedParticipant(); as participant) {
-      <figure #spotlightStage class="video-tile spotlight-stage" aria-label="Class spotlight">
+      <figure #spotlightStage class="video-tile spotlight-stage" [attr.aria-label]="language.translate('Class spotlight')">
         <video autoplay playsinline muted [classroomTrack]="participant.camera" [attr.aria-label]="participant.name + ' camera spotlight'"></video>
         <figcaption>
-          <span><strong>Spotlight</strong> · {{ participant.name }}</span>
-          <button type="button" (click)="toggleFullscreen(spotlightStage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen spotlight' }}</button>
+          <span><strong>{{ language.translate("Spotlight") }}</strong> · {{ participant.name }}</span>
+          <button type="button" (click)="toggleFullscreen(spotlightStage)">{{ fullscreen() ? language.translate("Exit fullscreen") : language.translate("Fullscreen spotlight") }}</button>
         </figcaption>
       </figure>
     } @else {
@@ -173,43 +173,43 @@
           @if (participant.screen; as screen) {
             <figure #stage class="video-tile screen-tile">
               <div #screenViewport class="screen-viewport" [class.zoomed]="screenZoom() > 100"
-                [attr.tabindex]="screenZoom() > 100 ? 0 : null" role="region" aria-label="Shared screen viewport"
+                [attr.tabindex]="screenZoom() > 100 ? 0 : null" role="region" [attr.aria-label]="language.translate('Shared screen viewport')"
                 (pointerdown)="startPan($event, screenViewport)" (pointermove)="movePan($event)"
                 (pointerup)="stopPan($event)" (pointercancel)="stopPan($event)" (lostpointercapture)="stopPan($event)">
                 <video #sharedVideo autoplay playsinline muted [classroomTrack]="screen" [attr.aria-label]="participant.name + ' screen'"
                   [style.width.%]="screenZoom()" [style.height.%]="screenZoom()"></video>
               </div>
               <figcaption>
-                <span>{{ participant.name }} is sharing their screen</span>
-                <div class="screen-controls" role="group" aria-label="Presentation controls">
-                  <button type="button" aria-label="Zoom out" [disabled]="screenZoom() <= 100" (click)="setScreenZoom(screenZoom() - 25, screenViewport)">−</button>
-                  <output aria-label="Presentation zoom">{{screenZoom()}}%</output>
-                  <button type="button" aria-label="Zoom in" [disabled]="screenZoom() >= 800" (click)="setScreenZoom(screenZoom() + 25, screenViewport)">+</button>
-                  <button type="button" [disabled]="screenZoom() === 100" (click)="setScreenZoom(100, screenViewport)">Fit</button>
-                  <button type="button" title="Show the received picture at its native size" (click)="showActualSize(sharedVideo, screenViewport)">Actual size</button>
-                  <button type="button" (click)="toggleFullscreen(stage)">{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}</button>
+                <span>{{ language.translate('{name} is sharing their screen', { name: participant.name }) }}</span>
+                <div class="screen-controls" role="group" [attr.aria-label]="language.translate('Presentation controls')">
+                  <button type="button" [attr.aria-label]="language.translate('Zoom out')" [disabled]="screenZoom() <= 100" (click)="setScreenZoom(screenZoom() - 25, screenViewport)">−</button>
+                  <output [attr.aria-label]="language.translate('Presentation zoom')">{{screenZoom()}}%</output>
+                  <button type="button" [attr.aria-label]="language.translate('Zoom in')" [disabled]="screenZoom() >= 800" (click)="setScreenZoom(screenZoom() + 25, screenViewport)">+</button>
+                  <button type="button" [disabled]="screenZoom() === 100" (click)="setScreenZoom(100, screenViewport)">{{ language.translate("Fit") }}</button>
+                  <button type="button" [title]="language.translate('Show the received picture at its native size')" (click)="showActualSize(sharedVideo, screenViewport)">{{ language.translate("Actual size") }}</button>
+                  <button type="button" (click)="toggleFullscreen(stage)">{{ fullscreen() ? language.translate("Exit fullscreen") : language.translate("Fullscreen") }}</button>
                 </div>
               </figcaption>
             </figure>
           }
         }
-      @if (!sharedScreens().length && (!audioOnly() || receiveScreen())) { <p class="video-placeholder">No screen is being shared.</p> }
+      @if (!sharedScreens().length && (!audioOnly() || receiveScreen())) { <p class="video-placeholder">{{ language.translate("No screen is being shared.") }}</p> }
       </div>
     }
     <div class="participant-heading">
       @if (audioOnly()) {
         <button type="button" [attr.aria-pressed]="receiveScreen()" [disabled]="state() !== 'connected'" (click)="toggleSharedScreen()">
-          {{ receiveScreen() ? 'Hide shared screen' : 'Show shared screen' }}
+          {{ receiveScreen() ? language.translate("Hide shared screen") : language.translate("Show shared screen") }}
         </button>
       }
       <button type="button" [attr.aria-expanded]="!collapsed()"
-        (click)="collapsed.set(!collapsed())">{{ collapsed() ? 'Show cameras' : 'Hide cameras' }}</button>
+        (click)="collapsed.set(!collapsed())">{{ collapsed() ? language.translate("Show cameras") : language.translate("Hide cameras") }}</button>
       <button type="button" [attr.aria-pressed]="gallery()" (click)="collapsed.set(false); gallery.set(!gallery())">
-        {{ gallery() ? 'Camera strip' : compactCameras() && participants().length > 4
-          ? '+' + (participants().length - 4) + ' more' : 'All participants (' + participants().length + ')' }}
+        {{ gallery() ? language.translate("Camera strip") : compactCameras() && participants().length > 4
+          ? language.translate('+{count} more', { count: participants().length - 4 }) : language.translate('All participants ({count})', { count: participants().length }) }}
       </button>
     </div>
-    <div class="video-grid" [class.gallery]="gallery()" [class.compact]="compactCameras()" [hidden]="collapsed()" aria-label="Participant cameras">
+    <div class="video-grid" [class.gallery]="gallery()" [class.compact]="compactCameras()" [hidden]="collapsed()" [attr.aria-label]="language.translate('Participant cameras')">
         @for (participant of visibleParticipants(); track participant.id) {
           <figure class="video-tile" [class.speaking]="activeSpeakers().includes(participant.id)">
             @if (participant.camera; as track) {
@@ -218,17 +218,17 @@
               <div class="video-avatar" aria-hidden="true">{{ participant.name.slice(0, 1) }}</div>
             }
             <figcaption>
-              {{ participant.name }}{{ participant.local ? ' (you)' : '' }}
-              @if (participant.id === instructorId()) { <span> · Teacher</span> }
-              @if (activeSpeakers().includes(participant.id)) { <span class="sr-status"> · Speaking</span> }
+              {{ participant.name }}{{ participant.local ? ' ' + language.translate('(you)') : '' }}
+              @if (participant.id === instructorId()) { <span> {{ language.translate("· Teacher") }}</span> }
+              @if (activeSpeakers().includes(participant.id)) { <span class="sr-status"> {{ language.translate("· Speaking") }}</span> }
             </figcaption>
             @if (!participant.microphone) {
-              <span class="muted-badge" title="Microphone muted" aria-label="Microphone muted">Muted</span>
+              <span class="muted-badge" [title]="language.translate('Microphone muted')" [attr.aria-label]="language.translate('Microphone muted')">{{ language.translate("Muted") }}</span>
             }
             @if (canShare()) {
               @let onStage = spotlightedParticipant()?.id === participant.id;
-              <button type="button" class="spotlight-button" [attr.aria-label]="'Spotlight ' + participant.name"
-                [attr.aria-pressed]="onStage" [title]="!participant.camera ? 'Camera off' : onStage ? 'End spotlight' : 'Spotlight ' + participant.name"
+              <button type="button" class="spotlight-button" [attr.aria-label]="language.translate('Spotlight {name}', { name: participant.name })"
+                [attr.aria-pressed]="onStage" [title]="!participant.camera ? language.translate('Camera off') : onStage ? language.translate('End spotlight') : language.translate('Spotlight {name}', { name: participant.name })"
                 [disabled]="!participant.camera || state() !== 'connected' || changingSpotlight()"
                 (click)="setSpotlight(onStage ? '' : participant.id)">
                 <app-theme-icon name="star" />

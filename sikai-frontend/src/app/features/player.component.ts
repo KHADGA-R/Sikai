@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -19,16 +20,16 @@ type PlayerTab = (typeof playerTabs)[number];
   @if(course(); as c){
     @if(store.isEnrolled(c.id) || teacher()){
       <header class="player-header">
-        <div><a class="back" [routerLink]="teacher() ? '/instructor/courses' : '/my-learning'">{{teacher() ? '← My Courses' : '← My Learning'}}</a><h1>{{c.title}}</h1></div>
+        <div><a class="back" [routerLink]="teacher() ? '/instructor/courses' : '/my-learning'">{{teacher() ? language.translate("← My Courses") : language.translate("← My Learning")}}</a><h1>{{c.title}}</h1><p>{{ language.translate("Teaching language") }} &middot; {{ language.translate(c.language?.trim() || "Not specified") }}</p></div>
         @if (lessons().length && !teacher()) {
           <div class="course-progress">
             <span>{{completedCount()}} of {{lessons().length}} lessons complete</span>
-            <progress aria-label="Course progress" [value]="completedCount()" [max]="lessons().length"></progress>
+            <progress [attr.aria-label]="language.translate('Course progress')" [value]="completedCount()" [max]="lessons().length"></progress>
           </div>
         }
       </header>
       @if(!teacher() && lessons().length && completedCount() === lessons().length) {
-        <p><a class="button outline" [routerLink]="['/certificates/earn', c.id]">Get your certificate</a></p>
+        <p><a class="button outline" [routerLink]="['/certificates/earn', c.id]">{{ language.translate("Get your certificate") }}</a></p>
       }
       <div class="lesson-workspace" [class.content-hidden]="!contentOpen() || !lessons().length">
       <div class="lesson-stage">
@@ -60,29 +61,29 @@ type PlayerTab = (typeof playerTabs)[number];
             @else if(lesson.kind === 'audio'){<audio #media controls [src]="fileUrl()" (loadedmetadata)="applySeek(lesson.id, media)"
               (timeupdate)="rememberPlayback(lesson.id, media)" (pause)="rememberPlayback(lesson.id, media, true)" (seeked)="rememberPlayback(lesson.id, media, true)"
               (ended)="rememberPlayback(lesson.id, media, true)" style="width:100%"></audio><div class="chapter-links">@for(chapter of lesson.chapters; track chapter.seconds){<button class="button outline" (click)="media.currentTime = chapter.seconds">{{formatTime(chapter.seconds)}} · {{chapter.title}}</button>}</div>}
-            @else{<div class="video-placeholder"><span>📄</span><strong>{{lesson.title}}</strong><a class="button primary" [href]="fileUrl()" target="_blank" rel="noopener">Open PDF</a></div>}
+            @else{<div class="video-placeholder"><span>📄</span><strong>{{lesson.title}}</strong><a class="button primary" [href]="fileUrl()" target="_blank" rel="noopener">{{ language.translate("Open PDF") }}</a></div>}
           } @else {<div class="video-placeholder"><span>{{c.emoji}}</span><strong>{{lesson.title}}</strong><small>{{lesson.hasFile ? 'Unable to load this file. Select the lesson again to retry.' : 'Your instructor has not uploaded this file yet.'}}</small></div>}
           </div>
           <div class="lesson-navigation">
-            <button type="button" class="button outline" [disabled]="!previousLesson() || previousLesson()?.locked" (click)="step(-1)">← Previous lesson</button>
+            <button type="button" class="button outline" [disabled]="!previousLesson() || previousLesson()?.locked" (click)="step(-1)">{{ language.translate("← Previous lesson") }}</button>
             <button type="button" class="button outline" aria-controls="course-content" [attr.aria-expanded]="contentOpen()" (click)="toggleContent()">
               {{contentOpen() ? 'Hide course content' : 'Show course content'}}
             </button>
             @if (lesson.hasQuiz && !lesson.locked && !quizOpen) {
-              <button type="button" class="button outline" (click)="openQuiz(lesson.id)">{{teacher() ? 'Preview quiz' : 'Take quiz'}}</button>
+              <button type="button" class="button outline" (click)="openQuiz(lesson.id)">{{teacher() ? language.translate("Preview quiz") : language.translate("Take quiz")}}</button>
             }
             <button type="button" class="button outline" [disabled]="!nextLesson() || nextLesson()?.locked" (click)="step(1)">
-              {{nextLesson()?.locked ? 'Next lesson locked' : 'Next lesson →'}}
+              {{nextLesson()?.locked ? language.translate("Next lesson locked") : language.translate("Next lesson →")}}
             </button>
           </div>
           @if (!lesson.locked && !quizOpen && nextLesson()?.locked && lesson.hasQuiz) {
             <p>Pass the quiz for <strong>{{lesson.title}}</strong> with at least {{lesson.quizPassPercent ?? 90}}% to unlock <strong>{{nextLesson()?.title}}</strong>.</p>
           }
-        } @else if(!loading()){<div class="empty"><h2>No lessons yet</h2><p>Your instructor is preparing this course.</p>
-          <a class="button outline" [routerLink]="['/courses', c.id, 'assignments']">View assignments</a></div>}
+        } @else if(!loading()){<div class="empty"><h2>{{ language.translate("No lessons yet") }}</h2><p>Your instructor is preparing this course.</p>
+          <a class="button outline" [routerLink]="['/courses', c.id, 'assignments']">{{ language.translate("View assignments") }}</a></div>}
       </div>
-      <aside id="course-content" class="course-content" aria-label="Course content" [hidden]="!contentOpen() || !lessons().length">
-        <h2>Course content</h2>
+      <aside id="course-content" class="course-content" [attr.aria-label]="language.translate('Course content')" [hidden]="!contentOpen() || !lessons().length">
+        <h2>{{ language.translate("Course content") }}</h2>
         @for(module of store.topics(c.id); track module.id) {
           <details class="curriculum-module" [open]="module.id === currentModule()">
             <summary>{{module.title}} <small>{{module.lessons.length}} lessons</small></summary>
@@ -101,9 +102,9 @@ type PlayerTab = (typeof playerTabs)[number];
       @let lesson = selectedLesson();
       @if(lesson || teacher()) {
         <section class="lesson-content" aria-label="Lesson details">
-          <nav class="player-tabs" aria-label="Lesson sections">
+          <nav class="player-tabs" [attr.aria-label]="language.translate('Lesson sections')">
             @for(tab of visibleTabs(); track tab) {
-              <button type="button" [attr.aria-pressed]="currentTab() === tab" (click)="activeTab.set(tab)">{{tab}}</button>
+              <button type="button" [attr.aria-pressed]="currentTab() === tab" (click)="activeTab.set(tab)">{{language.translate(tab)}}</button>
             }
           </nav>
           @if (activeTool(); as tool) {
@@ -122,16 +123,16 @@ type PlayerTab = (typeof playerTabs)[number];
               }
             }
             @case('Resources') {
-              <h2>Lesson resources</h2>
+              <h2>{{ language.translate("Lesson resources") }}</h2>
               @if(lesson.slidesName){
                 <button type="button" class="button outline" [disabled]="slidesLoading()" (click)="downloadSlides(lesson.id, lesson.slidesName)">{{slidesLoading() ? 'Downloading slides…' : 'Download ' + lesson.slidesName}}</button>
               } @else { <p>No additional resources for this lesson.</p> }
             }
             @case('Assignments') {
-              <h2>Assignments</h2>
+              <h2>{{ language.translate("Assignments") }}</h2>
               <div class="lesson-links">
-                <a class="button primary" [routerLink]="['/courses',c.id,'assignments']" [queryParams]="{lesson: lesson.id}">Lesson assignments</a>
-                <a class="button outline" [routerLink]="['/courses',c.id,'assignments']">All course assignments</a>
+                <a class="button primary" [routerLink]="['/courses',c.id,'assignments']" [queryParams]="{lesson: lesson.id}">{{ language.translate("Lesson assignments") }}</a>
+                <a class="button outline" [routerLink]="['/courses',c.id,'assignments']">{{ language.translate("All course assignments") }}</a>
               </div>
             }
           }
@@ -139,10 +140,11 @@ type PlayerTab = (typeof playerTabs)[number];
         </section>
       }
       </div>
-    } @else if(!store.personalLoading()){<div class="empty"><h2>Enroll to start learning</h2><a class="button primary" [routerLink]="['/courses',c.id]">View course</a></div>}
+    } @else if(!store.personalLoading()){<div class="empty"><h2>Enroll to start learning</h2><a class="button primary" [routerLink]="['/courses',c.id]">{{ language.translate("View course") }}</a></div>}
   } @else if(!loading()){<div class="empty">Course not found. <a routerLink="/">Browse courses</a></div>}
   </section>` })
 export class PlayerComponent {
+  readonly language = inject(LanguageService);
   readonly store = inject(LearnHubStore);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);

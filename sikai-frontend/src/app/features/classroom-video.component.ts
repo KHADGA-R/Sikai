@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, DestroyRef, Directive, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { LocalVideoTrack, Participant, Room, RoomEvent, Track } from 'livekit-client';
 import type { SwitchBackgroundProcessorOptions } from '@livekit/track-processors';
@@ -53,6 +54,7 @@ interface VideoParticipant {
   styleUrl: './classroom-video.component.css',
 })
 export class ClassroomVideoComponent {
+  readonly language = inject(LanguageService);
   readonly slotId = input.required<string>();
   readonly view = input<ClassroomView>('whiteboard');
   readonly instructorId = input('');

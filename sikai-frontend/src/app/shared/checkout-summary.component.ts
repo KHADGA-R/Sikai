@@ -1,14 +1,15 @@
+import { LanguageService } from '../core/language.service';
 import { CurrencyPipe } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { Component, input, inject } from '@angular/core';
 
 @Component({
   selector: 'app-checkout-summary',
   imports: [CurrencyPipe],
   template: `
-    <dl aria-label="Order totals">
-      @if (subtotal() != null) { <div><dt>Catalog subtotal</dt><dd>{{subtotal() | currency:'USD'}}</dd></div> }
-      @if (discount()) { <div><dt>Discount @if (coupon()) { ({{coupon()}}) }</dt><dd>−{{discount() | currency:'USD'}}</dd></div> }
-      <div class="total"><dt>Total</dt><dd>{{total() | currency:currency():'code'}}</dd></div>
+    <dl [attr.aria-label]="language.translate('Order totals')">
+      @if (subtotal() != null) { <div><dt>{{ language.translate("Catalog subtotal") }}</dt><dd>{{subtotal() | currency:'USD'}}</dd></div> }
+      @if (discount()) { <div><dt>{{ language.translate("Discount") }} @if (coupon()) { ({{coupon()}}) }</dt><dd>−{{discount() | currency:'USD'}}</dd></div> }
+      <div class="total"><dt>{{ language.translate("Total") }}</dt><dd>{{total() | currency:currency():'code'}}</dd></div>
     </dl>
   `,
   styles: `
@@ -19,6 +20,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class CheckoutSummaryComponent {
+  readonly language = inject(LanguageService);
   readonly subtotal = input<number | null>(null);
   readonly discount = input(0);
   readonly coupon = input<string | null>(null);

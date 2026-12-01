@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +10,7 @@ import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD
 
 @Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
 export class LiveClassesComponent implements OnDestroy {
+  readonly language = inject(LanguageService);
   readonly live = inject(LiveClassesService); readonly auth = inject(AuthService); private readonly router = inject(Router); private readonly route = inject(ActivatedRoute);
   readonly aboutPage = this.route.snapshot.data['view'] === 'profile';
   readonly categories = CATEGORY_NAMES;
@@ -171,7 +173,7 @@ export class LiveClassesComponent implements OnDestroy {
   /** Build a calendar date in the selected timezone so date filters match displayed slot times. */
   dateKey(time: number): string { const parts = new Intl.DateTimeFormat('en-US', { timeZone: this.timezone(), year:'numeric',month:'2-digit',day:'2-digit' }).formatToParts(time); return ['year','month','day'].map(type => parts.find(p => p.type === type)?.value).join('-'); }
   /** Format an epoch-millisecond instant with the selected timezone and a visible zone label. */
-  when(time: number): string { return new Intl.DateTimeFormat('en', { timeZone: this.timezone(), weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short' }).format(time); }
+  when(time: number): string { return new Intl.DateTimeFormat(this.language.locale(), { timeZone: this.timezone(), weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short' }).format(time); }
   /** Resolve the teacher display name for bookings and calendar exports. */
   teacherName(id: string): string { return this.live.state().teachers.find(t => t.id === id)?.name ?? 'Teacher'; }
   /** Select a teacher and clear slot/date choices from the previous teacher. */

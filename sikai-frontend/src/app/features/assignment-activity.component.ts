@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -13,45 +14,45 @@ interface PublishedActivity extends Activity { title: string; instructions: stri
   imports: [FormsModule, RouterLink, AssignmentActivityPlayerComponent],
   template: `
     <section class="container section activity-page">
-      <a [routerLink]="backLink" [queryParams]="backFilters">Back to assignments</a>
+      <a [routerLink]="backLink" [queryParams]="backFilters">{{ language.translate("Back to assignments") }}</a>
       @if (building) {
-        <h1>New drag-and-drop activity</h1>
+        <h1>{{ language.translate("New drag-and-drop activity") }}</h1>
         <form class="panel builder" (ngSubmit)="publish()">
           <fieldset [disabled]="saving()">
-            <label>Title <input [(ngModel)]="title" name="title" maxlength="160" required /></label>
-            <label>Instructions <textarea [(ngModel)]="instructions" name="instructions" maxlength="4000" rows="2"></textarea></label>
+            <label>{{ language.translate("Title") }} <input [(ngModel)]="title" name="title" maxlength="160" required /></label>
+            <label>{{ language.translate("Instructions") }} <textarea [(ngModel)]="instructions" name="instructions" maxlength="4000" rows="2"></textarea></label>
             <div class="fields">
-              <label>Activity format <select [(ngModel)]="mode" name="mode">
-                <option value="match">Match</option><option value="sort">Sort</option><option value="label">Label a picture</option>
+              <label>{{ language.translate("Activity format") }} <select [(ngModel)]="mode" name="mode">
+                <option value="match">{{ language.translate("Match") }}</option><option value="sort">{{ language.translate("Sort") }}</option><option value="label">{{ language.translate("Label a picture") }}</option>
               </select></label>
-              <label>Assignment type <select [(ngModel)]="kind" name="kind">
-                <option value="classwork">Classwork</option><option value="homework">Homework</option>
+              <label>{{ language.translate("Assignment type") }} <select [(ngModel)]="kind" name="kind">
+                <option value="classwork">{{ language.translate("Classwork") }}</option><option value="homework">{{ language.translate("Homework") }}</option>
               </select></label>
-              <label>Lesson <select [(ngModel)]="lessonId" name="lesson">
-                <option [ngValue]="null">Course-wide</option>
+              <label>{{ language.translate("Lesson") }} <select [(ngModel)]="lessonId" name="lesson">
+                <option [ngValue]="null">{{ language.translate("Course-wide") }}</option>
                 @for (lesson of lessons(); track lesson.id) { <option [ngValue]="lesson.id">{{ lesson.label }}</option> }
               </select></label>
-              <label>Due date <input type="datetime-local" [(ngModel)]="due" name="due" /></label>
-              <label>Maximum points <input type="number" name="points" min="1" max="10000" step="1" [(ngModel)]="maxPoints" />
-                <small>Leave blank for practice with answer checking.</small>
+              <label>{{ language.translate("Due date") }} <input type="datetime-local" [(ngModel)]="due" name="due" /></label>
+              <label>{{ language.translate("Maximum points") }} <input type="number" name="points" min="1" max="10000" step="1" [(ngModel)]="maxPoints" />
+                <small>{{ language.translate("Leave blank for practice with answer checking.") }}</small>
               </label>
             </div>
             @if (mode === 'label') {
-              <label>Picture <input type="file" accept="image/png,image/jpeg" (change)="loadPicture($any($event.target).files?.[0])" />
-                <small>PNG or JPG, up to 1 MB and 4096 pixels per side.</small>
+              <label>{{ language.translate("Picture") }} <input type="file" accept="image/png,image/jpeg" (change)="loadPicture($any($event.target).files?.[0])" />
+                <small>{{ language.translate("PNG or JPG, up to 1 MB and 4096 pixels per side.") }}</small>
               </label>
-              @if (imageLoading()) { <p role="status">Loading picture…</p> }
+              @if (imageLoading()) { <p role="status">{{ language.translate("Loading picture…") }}</p> }
               @if (pictureError()) { <p class="error-note" role="alert">{{ pictureError() }}</p> }
-              <label>Picture description <input [(ngModel)]="imageAlt" name="imageAlt" maxlength="240"
-                placeholder="Describe the picture without giving away the answers" /></label>
+              <label>{{ language.translate("Picture description") }} <input [(ngModel)]="imageAlt" name="imageAlt" maxlength="240"
+                [placeholder]="language.translate('Describe the picture without giving away the answers')" /></label>
             }
             <h2>{{ mode === 'label' ? 'Picture targets' : mode === 'match' ? 'Matching prompts' : 'Sorting groups' }}</h2>
             @if (mode === 'label' && !picture() && !imageLoading()) {
-              <p>Upload a picture to place your selected target.</p>
+              <p>{{ language.translate("Upload a picture to place your selected target.") }}</p>
             }
             @if (mode === 'label' && picture()) {
-              <p>Select a target below, then click its location on the picture. You can also focus the picture and use the arrow keys.</p>
-              <div class="pin-editor" tabindex="0" role="group" aria-label="Position target on picture"
+              <p>{{ language.translate("Select a target below, then click its location on the picture. You can also focus the picture and use the arrow keys.") }}</p>
+              <div class="pin-editor" tabindex="0" role="group" [attr.aria-label]="language.translate('Position target on picture')"
                    (click)="positionTarget($event)" (keydown)="keyboardPosition($event)">
                 <img [src]="picture()" [alt]="imageAlt || 'Activity picture'" />
                 @for (target of targets; track target.id; let i = $index) {
@@ -74,36 +75,36 @@ interface PublishedActivity extends Activity { title: string; instructions: stri
                   </button>
                 }
                 <button type="button" class="button outline" [disabled]="targets.length <= 2"
-                        [attr.aria-label]="'Remove target ' + (i + 1)" (click)="removeTarget(target.id)">Remove</button>
+                        [attr.aria-label]="'Remove target ' + (i + 1)" (click)="removeTarget(target.id)">{{ language.translate("Remove") }}</button>
               </div>
             }
-            <button type="button" class="button outline" [disabled]="targets.length >= 12" (click)="addTarget()">Add target</button>
-            <h2>Answer cards</h2>
+            <button type="button" class="button outline" [disabled]="targets.length >= 12" (click)="addTarget()">{{ language.translate("Add target") }}</button>
+            <h2>{{ language.translate("Answer cards") }}</h2>
             @for (card of cards; track card.id; let i = $index) {
               <div class="builder-row card-row">
                 <label>Card {{ i + 1 }} <input [name]="'card' + card.id" [(ngModel)]="card.label" maxlength="80" required /></label>
                 <label>Correct target for card {{ i + 1 }}
                   <select [name]="'key' + card.id" [(ngModel)]="card.targetId" required>
-                    <option [ngValue]="null">Choose target</option>
+                    <option [ngValue]="null">{{ language.translate("Choose target") }}</option>
                     @for (target of targets; track target.id; let j = $index) {
                       <option [ngValue]="target.id">{{ target.label.trim() || 'Target ' + (j + 1) }}</option>
                     }
                   </select>
                 </label>
                 <button type="button" class="button outline" [disabled]="cards.length <= 2"
-                        [attr.aria-label]="'Remove card ' + (i + 1)" (click)="removeCard(card.id)">Remove</button>
+                        [attr.aria-label]="'Remove card ' + (i + 1)" (click)="removeCard(card.id)">{{ language.translate("Remove") }}</button>
               </div>
             }
-            <button type="button" class="button outline" [disabled]="cards.length >= 30" (click)="addCard()">Add card</button>
+            <button type="button" class="button outline" [disabled]="cards.length >= 30" (click)="addCard()">{{ language.translate("Add card") }}</button>
             <div class="actions">
-              <button type="button" class="button outline" [disabled]="imageLoading()" (click)="previewActivity()">Preview as student</button>
-              <button type="submit" class="button primary" [disabled]="imageLoading()">{{ saving() ? 'Publishing…' : 'Publish activity' }}</button>
+              <button type="button" class="button outline" [disabled]="imageLoading()" (click)="previewActivity()">{{ language.translate("Preview as student") }}</button>
+              <button type="submit" class="button primary" [disabled]="imageLoading()">{{ saving() ? 'Publishing…' : language.translate("Publish activity") }}</button>
             </div>
           </fieldset>
         </form>
         @if (preview(); as activity) {
           <section class="preview">
-            <div class="actions"><h2>Student preview</h2><button type="button" class="button outline" (click)="preview.set(null)">Close preview</button></div>
+            <div class="actions"><h2>{{ language.translate("Student preview") }}</h2><button type="button" class="button outline" (click)="preview.set(null)">{{ language.translate("Close preview") }}</button></div>
             @if (instructions.trim()) { <p class="instructions">{{ instructions }}</p> }
             <app-assignment-activity-player [activity]="activity" />
           </section>
@@ -114,7 +115,7 @@ interface PublishedActivity extends Activity { title: string; instructions: stri
         <app-assignment-activity-player [activity]="activity" [resource]="attemptResource()"
           [closed]="!!activity.unpublished" [readonlyMode]="!!submissionId" [display]="activity.placements ?? null" />
       } @else if (!error()) {
-        <p role="status">Loading activity…</p>
+        <p role="status">{{ language.translate("Loading activity…") }}</p>
       }
       @if (error()) { <p class="error-note" role="alert">{{ error() }}</p> }
     </section>
@@ -144,6 +145,7 @@ interface PublishedActivity extends Activity { title: string; instructions: stri
   `],
 })
 export class AssignmentActivityComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);

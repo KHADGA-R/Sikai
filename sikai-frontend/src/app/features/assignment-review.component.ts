@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,7 @@ interface Roster {
   template: `
     <section class="container section review-page">
       @if (!allGraded()) {
-        <a [routerLink]="['/courses', courseId, 'assignments']" [queryParams]="returnFilters">Back to assignments</a>
+        <a [routerLink]="['/courses', courseId, 'assignments']" [queryParams]="returnFilters">{{ language.translate("Back to assignments") }}</a>
       }
       @if (roster(); as data) {
         <h1>{{ data.assignment.title }}</h1>
@@ -32,38 +33,38 @@ interface Roster {
         <p>{{ data.assignment.maxPoints == null ? 'Ungraded assignment' : 'Maximum score · ' + data.assignment.maxPoints + ' points' }}</p>
         @if (allGraded()) {
           <div class="review-progress">
-            <strong>All submissions graded</strong>
-            <a class="button primary" [routerLink]="['/courses', courseId, 'assignments']" [queryParams]="returnFilters">Back to assignments</a>
+            <strong>{{ language.translate("All submissions graded") }}</strong>
+            <a class="button primary" [routerLink]="['/courses', courseId, 'assignments']" [queryParams]="returnFilters">{{ language.translate("Back to assignments") }}</a>
           </div>
         } @else if (ungraded().length) {
           <div class="review-progress">
             <strong>{{ ungraded().length }} {{ ungraded().length === 1 ? 'submission to grade' : 'submissions to grade' }}</strong>
-            <button type="button" class="button outline" (click)="focusNextUngraded()">Next ungraded</button>
+            <button type="button" class="button outline" (click)="focusNextUngraded()">{{ language.translate("Next ungraded") }}</button>
           </div>
         }
         @for (item of data.submissions; track item.studentId) {
           <article class="panel submission">
             <div class="summary">
-              <div><h3 [id]="'student-review-' + item.studentId" tabindex="-1">{{ item.studentName }}</h3><p>Submitted {{ item.submittedAt | date:'medium' }}</p></div>
+              <div><h3 [id]="'student-review-' + item.studentId" tabindex="-1">{{ item.studentName }}</h3><p>Submitted {{ item.submittedAt | date:'medium':undefined:language.locale() }}</p></div>
               @if (data.assignment.activity) {
                 <a class="button outline" [routerLink]="['/courses', courseId, 'assignments', assignmentId, 'submissions', item.studentId, 'activity']"
-                   [queryParams]="returnFilters">View submitted activity</a>
+                   [queryParams]="returnFilters">{{ language.translate("View submitted activity") }}</a>
               } @else if (item.fileName) {
-                <button type="button" class="button outline" [disabled]="busy()" (click)="download(item)">Download submission</button>
+                <button type="button" class="button outline" [disabled]="busy()" (click)="download(item)">{{ language.translate("Download submission") }}</button>
               } @else {
                 <a class="button outline" [routerLink]="['/courses', courseId, 'assignments', assignmentId, 'submissions', item.studentId, 'whiteboard']"
-                   [queryParams]="returnFilters">View submitted whiteboard</a>
+                   [queryParams]="returnFilters">{{ language.translate("View submitted whiteboard") }}</a>
               }
             </div>
             @if ((item.score != null || item.feedback != null) && editing() !== item.studentId) {
               <div class="saved-review">
                 <div class="review-result">
-                  <span class="review-badge">{{ item.score != null ? 'Graded' : 'Feedback saved' }}</span>
+                  <span class="review-badge">{{ item.score != null ? language.translate("Graded") : 'Feedback saved' }}</span>
                   @if (item.score != null) { <strong>{{ item.score }} / {{ data.assignment.maxPoints }}</strong> }
                 </div>
                 @if (item.feedback) { <p class="review-feedback">{{ item.feedback }}</p> }
                 <button type="button" class="button outline" [disabled]="busy() || !!editing()" (click)="editing.set(item.studentId)">
-                  {{ item.score != null ? 'Edit grade' : 'Edit feedback' }}
+                  {{ item.score != null ? language.translate("Edit grade") : language.translate("Edit feedback") }}
                 </button>
               </div>
             } @else {
@@ -73,27 +74,27 @@ interface Roster {
                   <input type="number" min="0" [max]="data.assignment.maxPoints" step="1" name="score" [ngModel]="item.score" required />
                 </label>
               }
-              <label>Teacher feedback <textarea name="feedback" [ngModel]="item.feedback ?? ''" rows="3" maxlength="4000"></textarea></label>
+              <label>{{ language.translate("Teacher feedback") }} <textarea name="feedback" [ngModel]="item.feedback ?? ''" rows="3" maxlength="4000"></textarea></label>
               <button type="submit" class="button primary" [disabled]="busy() || reviewForm.invalid">
-                {{ data.assignment.maxPoints == null ? 'Save feedback' : item.score != null ? 'Save grade changes' : 'Return grade' }}
+                {{ data.assignment.maxPoints == null ? language.translate("Save feedback") : item.score != null ? 'Save grade changes' : language.translate("Return grade") }}
               </button>
               @if (editing() === item.studentId) {
-                <button type="button" class="button outline" [disabled]="busy()" (click)="editing.set('')">Cancel</button>
+                <button type="button" class="button outline" [disabled]="busy()" (click)="editing.set('')">{{ language.translate("Cancel") }}</button>
               }
             </form>
             }
             @if (saved() === item.studentId) {
               <div class="review-result saved-status">
-                <span role="status">Review saved.</span>
+                <span role="status">{{ language.translate("Review saved.") }}</span>
                 @if (ungraded().length) {
-                  <button type="button" class="button outline" (click)="focusNextUngraded()">Next ungraded</button>
+                  <button type="button" class="button outline" (click)="focusNextUngraded()">{{ language.translate("Next ungraded") }}</button>
                 }
               </div>
             }
           </article>
-        } @empty { <p>No work has been submitted yet.</p> }
-      } @else if (!error()) { <p role="status">Loading submissions…</p> }
-      @if (error()) { <p class="error-note" role="alert">{{ error() }}</p> }
+        } @empty { <p>{{ language.translate("No work has been submitted yet.") }}</p> }
+      } @else if (!error()) { <p role="status">{{ language.translate("Loading submissions…") }}</p> }
+      @if (error()) { <p class="error-note" role="alert">{{ language.translate(error()) }}</p> }
     </section>
   `,
   styles: [`
@@ -116,6 +117,7 @@ interface Roster {
   `],
 })
 export class AssignmentReviewComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   readonly courseId = this.route.snapshot.paramMap.get('id');

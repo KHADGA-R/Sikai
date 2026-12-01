@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
@@ -35,26 +36,26 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
   standalone: true,
   imports: [AssignmentActivityPlayerComponent, ThemeIconComponent, RouterLink],
   template: `
-      <aside class="panel activity-panel" aria-label="Class activities" [hidden]="!open()">
-        <div class="heading"><h2>Class activities</h2>
-          <button type="button" (click)="setOpen(false)">Back to whiteboard</button>
+      <aside class="panel activity-panel" [attr.aria-label]="language.translate('Class activities')" [hidden]="!open()">
+        <div class="heading"><h2>{{ language.translate("Class activities") }}</h2>
+          <button type="button" (click)="setOpen(false)">{{ language.translate("Back to whiteboard") }}</button>
         </div>
         @if (teacher()) {
-          <div class="activity-actions" role="group" aria-label="Activity library">
-            <button type="button" [attr.aria-pressed]="!mathMode()" (click)="showLibrary(false)">My activities</button>
-            <button type="button" [attr.aria-pressed]="mathMode()" (click)="showLibrary(true)">Math K–10</button>
+          <div class="activity-actions" role="group" [attr.aria-label]="language.translate('Activity library')">
+            <button type="button" [attr.aria-pressed]="!mathMode()" (click)="showLibrary(false)">{{ language.translate("My activities") }}</button>
+            <button type="button" [attr.aria-pressed]="mathMode()" (click)="showLibrary(true)">{{ language.translate("Math K–10") }}</button>
           </div>
           @if (mathMode()) {
-            <label>Grade
-              <select aria-label="Grade" [value]="grade()" (change)="selectGrade($any($event.target).value)">
+            <label>{{ language.translate("Grade") }}
+              <select [attr.aria-label]="language.translate('Grade')" [value]="grade()" (change)="selectGrade($any($event.target).value)">
                 @for (gradeNumber of grades; track gradeNumber) {
                   <option [value]="gradeNumber">{{gradeNumber === 0 ? 'Kindergarten' : 'Grade ' + gradeNumber}}</option>
                 }
               </select>
             </label>
             @if (gradeTemplates().length > 1) {
-              <label>Math activity
-                <select aria-label="Math activity" [value]="choice()" (change)="selectMathTemplate($any($event.target).value)">
+              <label>{{ language.translate("Math activity") }}
+                <select [attr.aria-label]="language.translate('Math activity')" [value]="choice()" (change)="selectMathTemplate($any($event.target).value)">
                   @for (group of mathTopics(); track group.topic) {
                     <optgroup [label]="group.topic">
                       @for (item of group.items; track item.id) {
@@ -65,37 +66,37 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
                 </select>
               </label>
             }
-            @if (mathLoading()) { <p role="status">Loading math activities…</p> }
+            @if (mathLoading()) { <p role="status">{{ language.translate("Loading math activities…") }}</p> }
             @if (mathError()) {
-              <p class="error-note" role="alert">{{mathError()}}</p><button type="button" (click)="loadMath()">Retry</button>
+              <p class="error-note" role="alert">{{mathError()}}</p><button type="button" (click)="loadMath()">{{ language.translate("Retry") }}</button>
             }
             @if (mathSelection(); as template) {
               <div class="math-template">
                 <h3>{{template.title}}</h3>
-                @if (template.objective) { <p><strong>Learning goal</strong> · {{template.objective}}</p> }
+                @if (template.objective) { <p><strong>{{ language.translate("Learning goal") }}</strong> · {{template.objective}}</p> }
                 <p>{{template.instructions}}</p>
                 <small>Suggested time · {{template.minutes}} minutes</small>
               </div>
-              <button type="button" [disabled]="busy()" (click)="chooseCopyCourse()">Customize a copy</button>
+              <button type="button" [disabled]="busy()" (click)="chooseCopyCourse()">{{ language.translate("Customize a copy") }}</button>
               @if (copyCourses(); as courses) {
                 @if (courses.length) {
-                  <label>Save a copy to
-                    <select aria-label="Course for template copy" [value]="copyCourse()" (change)="copyCourse.set($any($event.target).value)">
-                      <option value="">Choose a course</option>
+                  <label>{{ language.translate("Save a copy to") }}
+                    <select [attr.aria-label]="language.translate('Course for template copy')" [value]="copyCourse()" (change)="copyCourse.set($any($event.target).value)">
+                      <option value="">{{ language.translate("Choose a course") }}</option>
                       @for (course of courses; track course.id) { <option [value]="course.id">{{course.title}}</option> }
                     </select>
                   </label>
                   @if (copyCourse()) {
                     <a class="template-copy-link" [routerLink]="['/courses', copyCourse(), 'assignments', 'new-activity']"
-                      [queryParams]="{ mathTemplate: template.id }" target="_blank" rel="opener">Open activity editor (new tab)</a>
+                      [queryParams]="{ mathTemplate: template.id }" target="_blank" rel="opener">{{ language.translate("Open activity editor (new tab)") }}</a>
                   }
-                } @else { <p>Publish a course to save a customized copy.</p> }
+                } @else { <p>{{ language.translate("Publish a course to save a customized copy.") }}</p> }
               }
             }
           } @else {
-          <label>Activity
-            <select aria-label="Choose activity" [value]="choice()" (change)="select($any($event.target).value)">
-              <option value="">Choose an activity</option>
+          <label>{{ language.translate("Activity") }}
+            <select [attr.aria-label]="language.translate('Choose activity')" [value]="choice()" (change)="select($any($event.target).value)">
+              <option value="">{{ language.translate("Choose an activity") }}</option>
               @for (item of library(); track item.id) {
                 <option [value]="item.id">{{ item.title }} · {{ item.courseTitle }}{{ item.published ? '' : ' (Unpublished)' }}</option>
               }
@@ -105,30 +106,30 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
             {{ libraryLoading() ? 'Refreshing activities…' : 'Refresh activities' }}
           </button>
           }
-          <label>Time limit (minutes)
-            <input type="number" aria-label="Time limit (minutes)" min="1" max="120" step="1" placeholder="No time limit"
+          <label>{{ language.translate("Time limit (minutes)") }}
+            <input type="number" [attr.aria-label]="language.translate('Time limit (minutes)')" min="1" max="120" step="1" [placeholder]="language.translate('No time limit')"
                    [value]="duration()" [disabled]="busy()" (input)="duration.set($any($event.target).value)" />
           </label>
-          @if (!validDuration()) { <p class="error-note">Enter a whole number from 1 to 120 minutes.</p> }
+          @if (!validDuration()) { <p class="error-note">{{ language.translate("Enter a whole number from 1 to 120 minutes.") }}</p> }
           @if (!mathMode() && libraryError()) { <p class="error-note" role="alert">{{ libraryError() }}</p> }
           @else if (!mathMode() && libraryLoaded() && !library().length) {
             <p>No activities found. Use this teacher account to publish a drag-and-drop activity in a published course.</p>
           }
           <div class="heading">
-            <button type="button" [disabled]="busy() || !choice()" (click)="loadPreview()">Preview activity</button>
+            <button type="button" [disabled]="busy() || !choice()" (click)="loadPreview()">{{ language.translate("Preview activity") }}</button>
             <div class="activity-actions">
               @if (selection(); as selected) {
                 <button type="button" [disabled]="busy()" (click)="setPublication(selected)">
-                  {{ selected.published ? 'Unpublish activity' : 'Republish activity' }}
+                  {{ selected.published ? language.translate("Unpublish activity") : language.translate("Republish activity") }}
                 </button>
               }
               <button type="button" class="button primary" [disabled]="busy() || !(mathSelection() || selection()?.published) || !validDuration()" (click)="launch(choice())">
-                {{ choice() && choice() === run()?.assignmentId ? 'Run again' : 'Launch for class' }}
+                {{ choice() && choice() === run()?.assignmentId ? language.translate("Run again") : language.translate("Launch for class") }}
               </button>
             </div>
           </div>
           @if (preview(); as sample) {
-            <div class="heading"><h4>Preview</h4><button type="button" (click)="preview.set(null)">Close preview</button></div>
+            <div class="heading"><h4>{{ language.translate("Preview") }}</h4><button type="button" (click)="preview.set(null)">{{ language.translate("Close preview") }}</button></div>
             @if (sample.instructions) { <p class="instructions">{{ sample.instructions }}</p> }
             <app-assignment-activity-player [activity]="sample" />
           }
@@ -141,38 +142,38 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
             }
           }
           @if (activityClosed()) {
-            @if (timeExpired()) { <p role="status">Time’s up.</p> }
-            @else if (!teacher()) { <p role="status">Activity closed</p> }
+            @if (timeExpired()) { <p role="status">{{ language.translate("Time’s up.") }}</p> }
+            @else if (!teacher()) { <p role="status">{{ language.translate("Activity closed") }}</p> }
           } @else if (remainingSeconds() != null) {
-            <p class="activity-timer" [class.timer-low]="remainingSeconds()! <= 30" role="timer" aria-label="Time remaining">
-              <span>Time left</span> <strong>{{ countdown() }}</strong>
+            <p class="activity-timer" [class.timer-low]="remainingSeconds()! <= 30" role="timer" [attr.aria-label]="language.translate('Time remaining')">
+              <span>{{ language.translate("Time left") }}</span> <strong>{{ countdown() }}</strong>
             </p>
           }
           @if (teacher()) {
             @if ((current.published && choice() !== current.assignmentId) || !activityClosed() || !current.solution) {
               <div class="heading">
                 @if (current.published && choice() !== current.assignmentId) {
-                  <button type="button" [disabled]="busy() || !validDuration()" (click)="launch(current.assignmentId)">Run again</button>
+                  <button type="button" [disabled]="busy() || !validDuration()" (click)="launch(current.assignmentId)">{{ language.translate("Run again") }}</button>
                 }
                 @if (!activityClosed()) {
-                  <button type="button" [disabled]="busy()" (click)="close(false)">Close activity</button>
+                  <button type="button" [disabled]="busy()" (click)="close(false)">{{ language.translate("Close activity") }}</button>
                 }
                 @if (!current.solution) {
-                  <button type="button" [disabled]="busy()" (click)="close(true)">{{ activityClosed() ? 'Reveal answers' : 'Close and reveal answers' }}</button>
+                  <button type="button" [disabled]="busy()" (click)="close(true)">{{ activityClosed() ? language.translate("Reveal answers") : 'Close and reveal answers' }}</button>
                 }
               </div>
             }
             <div class="heading">
-              <h4>Student progress @if (choice() !== current.assignmentId) { <span>· {{ current.activity.title }}</span> }</h4>
+              <h4>{{ language.translate("Student progress") }} @if (choice() !== current.assignmentId) { <span>· {{ current.activity.title }}</span> }</h4>
               <label class="ranking-toggle"><input type="checkbox" [checked]="showRanking()"
-                (change)="showRanking.set($any($event.target).checked)" /> Show private ranking</label>
+                (change)="showRanking.set($any($event.target).checked)" /> {{ language.translate("Show private ranking") }}</label>
             </div>
-            @if (showRanking()) { <p>Ranked by correct placements, then submission time.</p> }
+            @if (showRanking()) { <p>{{ language.translate("Ranked by correct placements, then submission time.") }}</p> }
             @for (student of orderedProgress(); track student.studentId) {
               <div class="progress-row">
                 <span>@if (showRanking() && student.rank != null) { <strong>#{{ student.rank }}</strong> } {{ student.studentName }}</span>
                 @if (student.state === 'finished') {
-                  <strong>Finished</strong>
+                  <strong>{{ language.translate("Finished") }}</strong>
                   <span class="correctness" [class.needs-review]="student.correct !== student.total">
                     <app-theme-icon [name]="student.correct === student.total ? 'check' : 'close'" />
                     {{ student.correct === student.total ? 'Correct' : 'Needs review' }} · {{ student.correct }} of {{ student.total }} correct
@@ -181,11 +182,11 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
                 } @else {
                   <strong>{{ student.state === 'waiting' ? 'Not started' : 'Working' }}</strong>
                 }
-                <button type="button" [disabled]="student.state === 'waiting' || busy()" (click)="inspect(student)">View work</button>
+                <button type="button" [disabled]="student.state === 'waiting' || busy()" (click)="inspect(student)">{{ language.translate("View work") }}</button>
               </div>
-            } @empty { <p>No confirmed students.</p> }
+            } @empty { <p>{{ language.translate("No confirmed students.") }}</p> }
             @if (inspection(); as work) {
-              <div class="heading"><h4>{{ work.studentName }}’s work</h4><button type="button" (click)="inspection.set(null)">Close view</button></div>
+              <div class="heading"><h4>{{ work.studentName }}’s work</h4><button type="button" (click)="inspection.set(null)">{{ language.translate("Close view") }}</button></div>
               <app-assignment-activity-player [activity]="current.activity" [readonlyMode]="true" [display]="work.placements"
                 [reviewIncorrect]="work.incorrect" />
               @if (work.review.length) {
@@ -207,33 +208,33 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
             }
           }
           @if (current.summary; as summary) {
-            <section class="summary" aria-label="Class summary">
-              <div class="heading"><h4>Class summary</h4>
+            <section class="summary" [attr.aria-label]="language.translate('Class summary')">
+              <div class="heading"><h4>{{ language.translate("Class summary") }}</h4>
                 @if (teacher() && activityClosed()) {
                   <button type="button" [disabled]="busy() || (!current.summaryShared && !summary.submitted)"
                     (click)="shareSummary(!current.summaryShared)">
-                    {{ current.summaryShared ? 'Hide class summary' : 'Share class summary' }}
+                    {{ current.summaryShared ? language.translate("Hide class summary") : language.translate("Share class summary") }}
                   </button>
                 }
               </div>
               @if (summary.submitted) {
                 <p>{{ summary.allCorrect }} of {{ summary.submitted }} submissions had every card correct.</p>
                 @if (summary.mostMissed.length) {
-                  <strong>Most-missed targets</strong>
+                  <strong>{{ language.translate("Most-missed targets") }}</strong>
                   <ul class="missed">
                     @for (target of summary.mostMissed; track target.label) {
                       <li>{{ target.label }} · {{ target.count }} {{ target.count === 1 ? 'missed placement' : 'missed placements' }}</li>
                     }
                   </ul>
                 }
-              } @else { <p>No submissions yet.</p> }
+              } @else { <p>{{ language.translate("No submissions yet.") }}</p> }
             </section>
           }
           @if (current.solution; as solution) {
-            <h4>Correct placements</h4>
+            <h4>{{ language.translate("Correct placements") }}</h4>
             <app-assignment-activity-player [activity]="current.activity" [readonlyMode]="true" [display]="solution" />
           }
-        } @else if (!teacher()) { <p>When your teacher launches an activity, it will appear here.</p> }
+        } @else if (!teacher()) { <p>{{ language.translate("When your teacher launches an activity, it will appear here.") }}</p> }
         @if (error()) { <p class="error-note" role="alert">{{ error() }}</p> }
       </aside>
   `,
@@ -265,6 +266,7 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
   `],
 })
 export class LiveClassActivitiesComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly destroy = inject(DestroyRef);
   readonly slotId = input.required<string>();

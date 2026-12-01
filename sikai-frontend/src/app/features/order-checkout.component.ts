@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -23,6 +24,7 @@ interface OrderPayment extends RedirectPayment { id: string; orderId: string; pr
 
 @Component({ standalone: true, imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
 export class OrderCheckoutComponent {
+  readonly language = inject(LanguageService);
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly store = inject(LearnHubStore);

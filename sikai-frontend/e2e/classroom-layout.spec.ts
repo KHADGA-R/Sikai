@@ -19,6 +19,11 @@ test('presentation zoom and compact cameras work with either split panel order',
   });
   await page.goto('/live-classes/layout-test/whiteboard');
   await page.getByRole('button', {name: 'Presentation', exact: true}).click();
+  await page.locator('.language-trigger').click();
+  await page.getByRole('button', {name: 'नेपाली', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'क्यामेरा जाँच गर्नुहोस्', exact: true})).toBeVisible();
+  await page.locator('.language-trigger').click();
+  await page.getByRole('button', {name: 'English', exact: true}).click();
   // The layout test uses a screen track stub. The separate LiveKit test verifies real media.
   await page.locator('app-classroom-video').evaluate(element => {
     interface Person { id: string; name: string; microphone: boolean; local: boolean; audio: unknown[]; screen?: object; }

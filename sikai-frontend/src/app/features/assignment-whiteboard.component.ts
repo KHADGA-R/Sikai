@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -39,129 +40,129 @@ interface Workspace {
   imports: [RouterLink, ThemeIconComponent, NgTemplateOutlet, AssignmentEquationComponent, EquationKeypadComponent, WhiteboardCalculatorComponent, WhiteboardDrawingToolsComponent],
   template: `
     <section class="container section board-page">
-      <a [routerLink]="backLink" [queryParams]="backQuery">{{ readOnly && studentId !== 'me' ? 'Back to submissions' : 'Back to assignments' }}</a>
+      <a [routerLink]="backLink" [queryParams]="backQuery">{{ readOnly && studentId !== 'me' ? language.translate("Back to submissions") : language.translate("Back to assignments") }}</a>
       @if (assignment(); as info) {
         <h1>{{ info.title }}</h1>
-        @if (readOnly) { <p>Submitted whiteboard</p> }
+        @if (readOnly) { <p>{{ language.translate("Submitted whiteboard") }}</p> }
         @if (info.instructions) { <p class="instructions">{{ info.instructions }}</p> }
       }
-      @if (error()) { <p role="alert">{{ error() }}</p> }
+      @if (error()) { <p role="alert">{{ language.translate(error()) }}</p> }
       @if (failedPage(); as failed) {
         <div class="toolbar">
           <button type="button" (click)="showPage(failed)">Retry page {{ failed }}</button>
-          <button type="button" [disabled]="downloading()" (click)="downloadWorksheet()">Download worksheet</button>
+          <button type="button" [disabled]="downloading()" (click)="downloadWorksheet()">{{ language.translate("Download worksheet") }}</button>
         </div>
       } @else if (loadFailed()) {
         <div class="toolbar">
-          <button type="button" (click)="retryWorksheet()">Retry worksheet</button>
+          <button type="button" (click)="retryWorksheet()">{{ language.translate("Retry worksheet") }}</button>
           @if (assignment()) {
-            <button type="button" [disabled]="downloading()" (click)="downloadWorksheet()">Download worksheet</button>
+            <button type="button" [disabled]="downloading()" (click)="downloadWorksheet()">{{ language.translate("Download worksheet") }}</button>
           }
         </div>
       }
-      @if (downloadError()) { <p role="alert">{{ downloadError() }}</p> }
+      @if (downloadError()) { <p role="alert">{{ language.translate(downloadError()) }}</p> }
       @if (worksheet()) {
         <div class="panel workspace">
           @if (!readOnly) {
-          <div class="toolbar" role="group" aria-label="Annotation tools">
-            <div class="tool-group" role="group" aria-label="Draw and write">
+          <div class="toolbar" role="group" [attr.aria-label]="language.translate('Annotation tools')">
+            <div class="tool-group" role="group" [attr.aria-label]="language.translate('Draw and write')">
             <app-whiteboard-drawing-tools [active]="tool()" (chosen)="selectTool($event)" />
-            <label class="shape-control" title="Shape">
+            <label class="shape-control" [title]="language.translate('Shape')">
               <app-theme-icon [name]="activeShape() || 'shapes'" />
-              <select aria-label="Shape" [value]="activeShape()" (change)="chooseShape($any($event.target).value)">
-                <option value="">Shape</option>
+              <select [attr.aria-label]="language.translate('Shape')" [value]="activeShape()" (change)="chooseShape($any($event.target).value)">
+                <option value="">{{ language.translate("Shape") }}</option>
                 @for (shape of shapes; track shape.id) {
-                  <option [value]="shape.id">{{ shape.label }}</option>
+                  <option [value]="shape.id">{{ language.translate(shape.label) }}</option>
                 }
               </select>
             </label>
             </div>
-            <div class="tool-group history-tools" role="group" aria-label="Edit history">
-            <button type="button" class="icon-button" aria-label="Undo" title="Undo" [disabled]="!canUndo()" (click)="undo()">
+            <div class="tool-group history-tools" role="group" [attr.aria-label]="language.translate('Edit history')">
+            <button type="button" class="icon-button" [attr.aria-label]="language.translate('Undo')" [title]="language.translate('Undo')" [disabled]="!canUndo()" (click)="undo()">
               <app-theme-icon name="undo" />
             </button>
-            <button type="button" class="icon-button" aria-label="Redo" title="Redo" [disabled]="!redoHistory().length" (click)="redo()">
+            <button type="button" class="icon-button" [attr.aria-label]="language.translate('Redo')" [title]="language.translate('Redo')" [disabled]="!redoHistory().length" (click)="redo()">
               <app-theme-icon name="redo" />
             </button>
             </div>
           </div>
           @if (tool() !== 'eraser' && tool() !== 'scroll' && tool() !== 'move') {
-            <div class="toolbar" role="group" aria-label="Ink settings">
+            <div class="toolbar" role="group" [attr.aria-label]="language.translate('Ink settings')">
               <label [attr.title]="tool() === 'highlighter' ? 'Highlight color' : 'Ink color'">
                 <app-theme-icon name="palette" />
                 <input type="color" [attr.aria-label]="tool() === 'highlighter' ? 'Highlight color' : 'Ink color'"
                        [value]="tool() === 'highlighter' ? highlightColor : editor()?.mark?.color ?? color" (input)="setColor($any($event.target).value)" />
               </label>
-              <label>{{ tool() === 'text' || tool() === 'equation' ? 'Text size' : 'Thickness' }}
+              <label>{{ tool() === 'text' || tool() === 'equation' ? language.translate("Text size") : language.translate("Thickness") }}
                 <select [value]="editor()?.mark?.width ?? size()" (change)="setSize(+$any($event.target).value)">
-                  <option value="2">Fine</option><option value="3">Medium</option><option value="6">Bold</option>
+                  <option value="2">{{ language.translate("Fine") }}</option><option value="3">{{ language.translate("Medium") }}</option><option value="6">{{ language.translate("Bold") }}</option>
                 </select>
               </label>
               @if (activeShape()) {
-                <label>Stroke
+                <label>{{ language.translate("Stroke") }}
                   <select [value]="style()" (change)="style.set($any($event.target).value)">
-                    <option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>
+                    <option value="solid">{{ language.translate("Solid") }}</option><option value="dashed">{{ language.translate("Dashed") }}</option><option value="dotted">{{ language.translate("Dotted") }}</option>
                   </select>
                 </label>
               }
             </div>
           }
           @if (tool() === 'text') {
-            <p class="tool-help">Tap the worksheet to type an answer. Tap an existing answer to edit it.</p>
+            <p class="tool-help">{{ language.translate("Tap the worksheet to type an answer. Tap an existing answer to edit it.") }}</p>
           } @else if (tool() === 'equation') {
-            <p class="tool-help">Tap the worksheet to place an equation. Use the keypad to insert math and fill in the blanks.</p>
+            <p class="tool-help">{{ language.translate("Tap the worksheet to place an equation. Use the keypad to insert math and fill in the blanks.") }}</p>
           } @else if (tool() === 'move') {
-            <p class="tool-help">Drag a typed answer to move it.</p>
+            <p class="tool-help">{{ language.translate("Drag a typed answer to move it.") }}</p>
           } @else if (tool() === 'eraser') {
             <div class="toolbar">
-              <label>Eraser size
+              <label>{{ language.translate("Eraser size") }}
                 <select [value]="eraserWidth()" (change)="eraserWidth.set(+$any($event.target).value)">
-                  <option value="8">Small</option><option value="16">Medium</option><option value="24">Large</option>
+                  <option value="8">{{ language.translate("Small") }}</option><option value="16">{{ language.translate("Medium") }}</option><option value="24">{{ language.translate("Large") }}</option>
                 </select>
               </label>
-              <span class="tool-help">Drag to erase ink where the brush passes.</span>
+              <span class="tool-help">{{ language.translate("Drag to erase ink where the brush passes.") }}</span>
             </div>
           }
           }
           <div class="page-controls">
-            <div class="tool-group" role="group" aria-label="Worksheet navigation">
+            <div class="tool-group" role="group" [attr.aria-label]="language.translate('Worksheet navigation')">
             @if (!readOnly) {
-              <button type="button" class="icon-button" aria-label="Move" title="Move answers"
+              <button type="button" class="icon-button" [attr.aria-label]="language.translate('Move')" [title]="language.translate('Move answers')"
                       [attr.aria-pressed]="tool() === 'move'" (click)="selectTool('move')"><app-theme-icon name="move" /></button>
-              <button type="button" class="icon-button" aria-label="Pan" title="Pan worksheet"
+              <button type="button" class="icon-button" [attr.aria-label]="language.translate('Pan')" [title]="language.translate('Pan worksheet')"
                       [attr.aria-pressed]="tool() === 'scroll'" (click)="selectTool('scroll')"><app-theme-icon name="scroll" /></button>
             }
-            <div class="zoom-controls" role="group" aria-label="Worksheet zoom">
-              <button type="button" aria-label="Zoom out" title="Zoom out" [disabled]="zoom() === 100"
+            <div class="zoom-controls" role="group" [attr.aria-label]="language.translate('Worksheet zoom')">
+              <button type="button" [attr.aria-label]="language.translate('Zoom out')" [title]="language.translate('Zoom out')" [disabled]="zoom() === 100"
                       (click)="setZoom(zoom() - 25)">−</button>
-              <output aria-label="Zoom level">{{ zoom() }}%</output>
-              <button type="button" aria-label="Zoom in" title="Zoom in" [disabled]="zoom() === 300"
+              <output [attr.aria-label]="language.translate('Zoom level')">{{ zoom() }}%</output>
+              <button type="button" [attr.aria-label]="language.translate('Zoom in')" [title]="language.translate('Zoom in')" [disabled]="zoom() === 300"
                       (click)="setZoom(zoom() + 25)">+</button>
-              <button type="button" [disabled]="zoom() === 100" (click)="setZoom(100)">Fit width</button>
+              <button type="button" [disabled]="zoom() === 100" (click)="setZoom(100)">{{ language.translate("Fit width") }}</button>
             </div>
             </div>
             <button type="button" class="calculator-toggle" [attr.aria-expanded]="calculatorOpen()"
                     aria-controls="assignment-calculator" (click)="calculatorOpen.set(!calculatorOpen())">
-              <app-theme-icon name="calculator" /> Calculator
+              <app-theme-icon name="calculator" /> {{ language.translate("Calculator") }}
             </button>
             @if (pageCount() > 1) {
-              <button type="button" [disabled]="rendering() || page() <= 1" (click)="showPage(page() - 1)">Previous page</button>
-              <span>Page {{ page() }} of {{ pageCount() }}</span>
-              <button type="button" [disabled]="rendering() || page() >= pageCount()" (click)="showPage(page() + 1)">Next page</button>
+              <button type="button" [disabled]="rendering() || page() <= 1" (click)="showPage(page() - 1)">{{ language.translate("Previous page") }}</button>
+              <span>{{ language.translate('Page {page} of {total}', {page:page(), total:pageCount()}) }}</span>
+              <button type="button" [disabled]="rendering() || page() >= pageCount()" (click)="showPage(page() + 1)">{{ language.translate("Next page") }}</button>
             }
             @if (!readOnly) {
-            <span class="save-status" role="status">{{ saveStatus() }}</span>
+            <span class="save-status" role="status">{{ language.translate(saveStatus()) }}</span>
             @if (saveFailed()) {
-              <button type="button" (click)="resumeWork()">Retry save</button>
+              <button type="button" (click)="resumeWork()">{{ language.translate("Retry save") }}</button>
             }
             @if (submitted()) {
-              <a [routerLink]="backLink" [queryParams]="submittedBackQuery">View assignment status</a>
+              <a [routerLink]="backLink" [queryParams]="submittedBackQuery">{{ language.translate("View assignment status") }}</a>
             } @else if (submitPending() && !submitting()) {
-              <button type="button" (click)="resumeWork()">Retry submission</button>
-              <button type="button" (click)="cancelPendingSubmission()">Cancel pending submission</button>
+              <button type="button" (click)="resumeWork()">{{ language.translate("Retry submission") }}</button>
+              <button type="button" (click)="cancelPendingSubmission()">{{ language.translate("Cancel pending submission") }}</button>
             } @else {
               <button type="button" class="submit-button" [disabled]="!hasMarks() || !!editor() || submitting()" (click)="submit()">
-                {{ submitting() ? 'Submitting…' : 'Submit from whiteboard' }}
+                {{ submitting() ? language.translate("Submitting…") : language.translate("Submit from whiteboard") }}
               </button>
             }
             }
@@ -172,7 +173,7 @@ interface Workspace {
               <app-whiteboard-calculator label="Assignment calculator" (closed)="calculatorOpen.set(false)" />
             }
           </div>
-          <div #worksheetViewport class="worksheet-viewport" role="region" aria-label="Worksheet viewing area" tabindex="0"
+          <div #worksheetViewport class="worksheet-viewport" role="region" [attr.aria-label]="language.translate('Worksheet viewing area')" tabindex="0"
                [class.zoomed]="zoom() > 100" [class.can-pan]="zoom() > 100 && (readOnly || tool() === 'scroll')"
                [class.panning]="panning()" (wheel)="zoomAtPointer($event)"
                (pointerdown)="startPan($event)" (pointermove)="movePan($event)"
@@ -180,7 +181,7 @@ interface Workspace {
                (pointercancel)="endPan($event)" (lostpointercapture)="endPan($event)">
           <div #worksheetSheet class="sheet" [class.editing-answer]="!!editor()" [style.width.%]="zoom()">
             <img [src]="worksheet()" alt="Assignment worksheet, page {{ page() }}" draggable="false" />
-            <svg aria-label="Worksheet annotations" [class.scroll]="readOnly || tool() === 'scroll'" [class.erase]="tool() === 'eraser'"
+            <svg [attr.aria-label]="language.translate('Worksheet annotations')" [class.scroll]="readOnly || tool() === 'scroll'" [class.erase]="tool() === 'eraser'"
                  [class.move-text]="tool() === 'move'" [attr.viewBox]="'0 0 1000 ' + height()"
                  (pointerdown)="start($event)" (pointermove)="move($event)" (pointerup)="finish($event)"
                  (pointercancel)="cancel($event)" (lostpointercapture)="cancel($event)"
@@ -224,7 +225,7 @@ interface Workspace {
               }
             </svg>
             @if (editor(); as entry) {
-              <form class="answer-editor" aria-label="Typed answer editor"
+              <form class="answer-editor" [attr.aria-label]="language.translate('Typed answer editor')"
                     [style.left.%]="entry.mark.points[0].x * 100"
                     [style.top.%]="entry.mark.points[0].y * 100" [style.width.%]="entry.mark.boxWidth! * 100"
                     (submit)="applyAnswer($event)" (keydown.escape)="cancelAnswer($event)">
@@ -235,7 +236,7 @@ interface Workspace {
                           (keydown.control.enter)="applyAnswer($event)" (keydown.meta.enter)="applyAnswer($event)"></textarea>
                 @if (entry.mark.equation) {
                   @if (entry.mark.text) {
-                    <div class="equation-preview" aria-label="Equation preview">
+                    <div class="equation-preview" [attr.aria-label]="language.translate('Equation preview')">
                       <app-assignment-equation [expression]="entry.mark.text" />
                     </div>
                   }
@@ -243,19 +244,19 @@ interface Workspace {
                                        (changed)="editAnswerText($event)" />
                 }
                 <div class="answer-actions">
-                  <button type="button" class="icon-button answer-handle drag-answer" aria-label="Move answer" title="Drag to move"
+                  <button type="button" class="icon-button answer-handle drag-answer" [attr.aria-label]="language.translate('Move answer')" [title]="language.translate('Drag to move')"
                           (pointerdown)="startAnswerGesture($event, 'move')" (pointermove)="updateAnswerGesture($event)"
                           (lostpointercapture)="endAnswerGesture()" (keydown)="nudgeAnswer($event, 'move')">
                     <app-theme-icon name="move" />
                   </button>
-                  <button type="submit" class="icon-button submit-button" aria-label="Apply" title="Apply"
+                  <button type="submit" class="icon-button submit-button" [attr.aria-label]="language.translate('Apply')" [title]="language.translate('Apply')"
                           [disabled]="!entry.mark.text?.trim() || !!(entry.mark.equation && entry.mark.text?.includes('□'))">
                     <app-theme-icon name="check" />
                   </button>
-                  <button type="button" class="icon-button" aria-label="Cancel" title="Cancel" (click)="cancelAnswer()">
+                  <button type="button" class="icon-button" [attr.aria-label]="language.translate('Cancel')" [title]="language.translate('Cancel')" (click)="cancelAnswer()">
                     <app-theme-icon name="close" />
                   </button>
-                  <button type="button" class="icon-button answer-handle resize-answer" aria-label="Resize answer" title="Drag to resize"
+                  <button type="button" class="icon-button answer-handle resize-answer" [attr.aria-label]="language.translate('Resize answer')" [title]="language.translate('Drag to resize')"
                           (pointerdown)="startAnswerGesture($event, 'resize')" (pointermove)="updateAnswerGesture($event)"
                           (lostpointercapture)="endAnswerGesture()" (keydown)="nudgeAnswer($event, 'resize')">
                     <app-theme-icon name="resize" />
@@ -266,9 +267,9 @@ interface Workspace {
           </div>
           </div>
           </div>
-          @if (rendering()) { <p role="status">Loading page…</p> }
+          @if (rendering()) { <p role="status">{{ language.translate("Loading page…") }}</p> }
         </div>
-      } @else if (!error()) { <p role="status">Loading worksheet…</p> }
+      } @else if (!error()) { <p role="status">{{ language.translate("Loading worksheet…") }}</p> }
       <ng-template #answer let-mark let-index="index">
         @if (mark.boxWidth) {
           <svg:foreignObject [attr.data-mark]="index" [attr.x]="mark.points[0].x * 1000"
@@ -361,6 +362,7 @@ interface Workspace {
   `],
 })
 export class AssignmentWhiteboardComponent implements OnDestroy {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);

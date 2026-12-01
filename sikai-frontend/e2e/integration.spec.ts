@@ -649,6 +649,38 @@ test('lesson quizzes persist retries and unlock the next lesson only after a pas
   } finally { await student.close(); }
 });
 
+test('Nepali interface follows booking, assignments and checkout while course language stays separate', async ({ page, browser }) => {
+  await register(page, 'instructor', 'Localization Teacher');
+  const published = await page.request.post('/api/instructor/courses', {
+    headers: {Authorization: 'Bearer ' + await page.evaluate(() => sessionStorage.getItem('sikai.api-token'))},
+    data: {title:'Language metadata course', description:'Teacher-authored description', category:'Languages',
+      subcategory:'English', price:0, level:'BEGINNER', durationHours:1, emoji:'E', accent:'teal', published:true, language:'English'},
+  });
+  expect(published.ok()).toBeTruthy();
+  const course = await published.json();
+  const student = await browser.newPage();
+  try {
+    await register(student, 'student', 'Localization Student');
+    const change = student.waitForResponse(response => response.url().endsWith('/me/interface-language') &&
+      response.request().method() === 'PUT' && response.request().postDataJSON().language === 'ne');
+    await student.locator('.language-trigger').click();
+    await student.getByRole('button', {name:'नेपाली', exact:true}).click();
+    expect((await change).ok()).toBeTruthy();
+    await expect(student.locator('html')).toHaveAttribute('lang','ne');
+    await student.goto('/live-classes');
+    await expect(student.getByRole('button', {name:'कक्षा खोज्नुहोस्', exact:true})).toBeVisible();
+    await student.goto('/my-assignments');
+    await expect(student.getByRole('heading', {name:'मेरा कार्यहरू', exact:true})).toBeVisible();
+    await student.goto('/checkout/' + course.id);
+    await expect(student.getByRole('button', {name:'निःशुल्क भर्ना पूरा गर्नुहोस्', exact:true})).toBeVisible();
+    await student.goto('/courses/' + course.id);
+    await expect(student.getByText('पढाउने भाषा · अङ्ग्रेजी', {exact:true})).toBeVisible();
+    await expect(student.getByRole('heading', {name:'Language metadata course', exact:true})).toBeVisible();
+  } finally {
+    await student.close();
+  }
+});
+
 test('weekly series enrollment, calendar, rescheduling, and roster share the same sessions', async ({ page, browser }) => {
   await register(page, 'instructor', 'Weekly Music Teacher');
   const teacherToken = await page.evaluate(() => sessionStorage.getItem('sikai.api-token'));

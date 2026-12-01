@@ -18,6 +18,20 @@ public class LearningController {
     /** Connect personal learning routes to authenticated course access and parameterized persistence. */
     public LearningController(Db db,CatalogService catalog,NotificationService notifications,LessonQuizService quizzes) { this.db=db; this.catalog=catalog; this.notifications=notifications; this.quizzes=quizzes; }
 
+    record InterfaceLanguage(String language) {}
+
+    @GetMapping("/interface-language")
+    public Object savedInterfaceLanguage(@AuthenticationPrincipal AuthService.User user) {
+        return Map.of("language",db.one("SELECT interface_language FROM app_user WHERE id=?",user.id()).get("interface_language"));
+    }
+
+    @PutMapping("/interface-language")
+    public Object interfaceLanguage(@RequestBody InterfaceLanguage input,@AuthenticationPrincipal AuthService.User user) {
+        Db.require("en".equals(input.language()) || "ne".equals(input.language()),BAD_REQUEST,"Choose English or Nepali");
+        db.update("UPDATE app_user SET interface_language=? WHERE id=?",input.language(),user.id());
+        return Map.of("language",input.language());
+    }
+
     /** Return the principal's saved courses that are still published. */
     @GetMapping("/wishlist") public Object wishlist(@AuthenticationPrincipal AuthService.User user) { return db.list(CatalogService.SELECT+" JOIN wishlist w ON w.course_id=c.id WHERE w.user_id=? AND c.published=TRUE ORDER BY c.id",user.id()); }
 

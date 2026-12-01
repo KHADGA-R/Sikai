@@ -5,6 +5,10 @@ import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
+import { registerLocaleData } from '@angular/common';
+import localeNe from '@angular/common/locales/ne';
+
+registerLocaleData(localeNe);
 
 bootstrapApplication(AppComponent, {
   providers: [provideAppInitializer(() => inject(AuthService).ready), provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' })),

@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { redirectToPayment } from '../core/payment-redirect';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -28,6 +29,7 @@ interface Payment {
   styleUrl: './checkout.component.css'
 })
 export class CheckoutComponent {
+  readonly language = inject(LanguageService);
   readonly auth = inject(AuthService);
   readonly store = inject(LearnHubStore);
   private readonly api = inject(ApiService);

@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -18,70 +19,70 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
 
 @Component({ standalone: true, imports: [RouterLink, DatePipe, CourseArtworkComponent, AchievementShareComponent], template: `
 <section class="container section page-min">
-  <div class="section-heading"><h1>My Learning</h1>
-    @if (auth.user()?.role === 'student') { <a class="button outline" routerLink="/my-assignments">My Assignments</a> }
+  <div class="section-heading"><h1>{{ language.translate("My Learning") }}</h1>
+    @if (auth.user()?.role === 'student') { <a class="button outline" routerLink="/my-assignments">{{ language.translate("My Assignments") }}</a> }
   </div>
   <nav class="course-section-nav" aria-label="My Learning sections">
     @for (tab of tabs; track tab.id) {
       <a routerLink="/my-learning" [queryParams]="tab.id === 'home' ? {} : {view: tab.id}"
-         [attr.aria-current]="view() === tab.id ? 'page' : null">{{tab.title}}</a>
+         [attr.aria-current]="view() === tab.id ? 'page' : null">{{language.translate(tab.title)}}</a>
     }
   </nav>
   @if (view() === 'home') {
     <div class="next-actions">
       @if (nextLesson(); as next) {
-        <article class="panel"><h2>Continue lesson</h2><p>{{next.course.title}} · {{next.lesson.title}}</p>
-          @if (next.seconds >= 1) {<p>Resume at {{formatTime(next.seconds)}}</p>}
+        <article class="panel"><h2>{{ language.translate("Continue lesson") }}</h2><p>{{next.course.title}} · {{next.lesson.title}}</p>
+          @if (next.seconds >= 1) {<p>{{ language.translate('Resume at {time}', {time:formatTime(next.seconds)}) }}</p>}
           @if (next.unlocks) {
-            <p>Pass this lesson’s quiz with at least {{next.lesson.quizPassPercent ?? 90}}% to unlock {{next.unlocks}}.</p>
+            <p>{{ language.translate('Pass this lesson’s quiz with at least {score}% to unlock {lesson}.', {score:next.lesson.quizPassPercent ?? 90, lesson:next.unlocks}) }}</p>
           }
-          <a class="button primary" [routerLink]="['/learn', next.course.id]" [queryParams]="{lesson: next.lesson.id}">Continue lesson</a></article>
+          <a class="button primary" [routerLink]="['/learn', next.course.id]" [queryParams]="{lesson: next.lesson.id}">{{ language.translate("Continue lesson") }}</a></article>
       }
       @if (nextClass(); as booking) {
-        <article class="panel upcoming-action"><h2>Next live class</h2><p>{{booking.start | date:'medium'}}</p>
+        <article class="panel upcoming-action"><h2>{{ language.translate("Next live class") }}</h2><p>{{booking.start | date:'medium':undefined:language.locale()}}</p>
           @if (joinWindow()) {
             @if (meetingUrl(); as url) {
               <a class="button primary" [href]="url" target="_blank" rel="noopener noreferrer"
-                (click)="openBoardAfterMeetingClick($event, booking)">Join live class</a>
+                (click)="openBoardAfterMeetingClick($event, booking)">{{ language.translate("Join live class") }}</a>
             } @else {
-              <button type="button" class="button primary" [disabled]="joining()" (click)="join(booking)">Join live class</button>
+              <button type="button" class="button primary" [disabled]="joining()" (click)="join(booking)">{{ language.translate("Join live class") }}</button>
             }
           } @else {
-            <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">View my classes</a>
+            <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">{{ language.translate("View my classes") }}</a>
           }
           @if (joinError()) { <p role="alert">{{joinError()}}</p> }
         </article>
       } @else if (auth.user()?.role === 'student') {
         <article class="panel upcoming-action">
-          <h2>Next live class</h2>
-          @if (live.error()) { <p>Unable to load your live classes.</p> }
-          @else if (live.loading()) { <p role="status">Checking your bookings…</p> }
-          @else { <p>No upcoming confirmed classes.</p> }
-          <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">View my classes</a>
+          <h2>{{ language.translate("Next live class") }}</h2>
+          @if (live.error()) { <p>{{ language.translate("Unable to load your live classes.") }}</p> }
+          @else if (live.loading()) { <p role="status">{{ language.translate("Checking your bookings…") }}</p> }
+          @else { <p>{{ language.translate("No upcoming confirmed classes.") }}</p> }
+          <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">{{ language.translate("View my classes") }}</a>
         </article>
       }
       @if (nextAssignment(); as assignment) {
-        <article class="panel upcoming-action"><h2>Next assignment due</h2><p>{{assignment.title}} · {{assignment.dueAt | date:'medium'}}</p>
+        <article class="panel upcoming-action"><h2>{{ language.translate("Next assignment due") }}</h2><p>{{assignment.title}} · {{assignment.dueAt | date:'medium':undefined:language.locale()}}</p>
           <a class="button outline" routerLink="/my-assignments" [queryParams]="{course: assignment.courseId}"
-            [fragment]="'assignment-' + assignment.id">View assignment</a></article>
+            [fragment]="'assignment-' + assignment.id">{{ language.translate("View assignment") }}</a></article>
       } @else if (auth.user()?.role === 'student') {
         <article class="panel upcoming-action">
-          <h2>Next assignment due</h2>
-          @if (assignmentError()) { <p role="alert">{{assignmentError()}} <button type="button" (click)="reloadAssignments()">Retry</button></p> }
-          @else if (assignmentsLoading()) { <p role="status">Checking your assignments…</p> }
-          @else { <p>No upcoming assignments due.</p> }
-          <a class="button outline" routerLink="/my-assignments">View my assignments</a>
+          <h2>{{ language.translate("Next assignment due") }}</h2>
+          @if (assignmentError()) { <p role="alert">{{assignmentError()}} <button type="button" (click)="reloadAssignments()">{{ language.translate("Retry") }}</button></p> }
+          @else if (assignmentsLoading()) { <p role="status">{{ language.translate("Checking your assignments…") }}</p> }
+          @else { <p>{{ language.translate("No upcoming assignments due.") }}</p> }
+          <a class="button outline" routerLink="/my-assignments">{{ language.translate("View my assignments") }}</a>
         </article>
       }
     </div>
   }
-  <div class="dashboard-stats"><div><span>Enrolled courses</span><strong>{{rows().length}}</strong></div><div><span>Lessons completed</span><strong>{{completedLessons()}}</strong></div><div><span>Courses completed</span><strong>{{finished().length}}</strong></div></div>
+  <div class="dashboard-stats"><div><span>{{ language.translate("Enrolled courses") }}</span><strong>{{rows().length}}</strong></div><div><span>{{ language.translate("Lessons completed") }}</span><strong>{{completedLessons()}}</strong></div><div><span>{{ language.translate("Courses completed") }}</span><strong>{{finished().length}}</strong></div></div>
   @if(view() === 'certificates') {
     <div class="achievement-grid">@for(badge of badges(); track badge.title){<article class="panel achievement" [class.earned]="badge.earned"><div class="badge-symbol" aria-hidden="true">{{badge.earned ? '★' : '◇'}}</div><span class="badge-state">{{badge.earned ? 'Earned' : 'Not earned yet'}}</span><h2>{{badge.title}}</h2><p>{{badge.description}}</p><small>{{badge.current}} / {{badge.target}}</small>@if(badge.earned){<app-achievement-share [text]="'I earned the ' + badge.title + ' achievement on Sikai!'" />}</article>}</div>
     <section class="panel certificate-list">
       <h2>Course certificates</h2>
       @if(certificateError()) {
-        <p role="alert">{{certificateError()}} <button class="text-button" type="button" (click)="loadCertificates()">Retry</button></p>
+        <p role="alert">{{certificateError()}} <button class="text-button" type="button" (click)="loadCertificates()">{{ language.translate("Retry") }}</button></p>
       }
       @if(certificatesLoading()) { <p role="status">Loading certificates…</p> }
       @for(cert of certificates(); track cert.id) {
@@ -96,7 +97,7 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
     </section>
   } @else {
     @if(view() === 'progress' && rows().length){<div class="panel overall-progress"><h2>Overall progress</h2><div class="progress-line" role="progressbar" aria-label="Overall lesson progress" [attr.aria-valuenow]="overallPercent()" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="overallPercent()"></span></div><p>{{overallPercent()}}% complete across your enrolled courses</p></div>}
-    <div class="learning-grid">@for(row of visibleRows(); track row.course.id){<article class="learning-card"><div class="mini-art"><app-course-artwork [courseId]="row.course.id" [title]="row.course.title" [coverAssetId]="row.course.coverAssetId" /></div><div class="learning-info"><span class="eyebrow purple">{{row.finished ? 'COMPLETED' : row.completed ? 'IN PROGRESS' : 'NOT STARTED'}}</span><h3>{{row.course.title}}</h3><p>by {{row.course.instructor}}</p><div class="progress-line" role="progressbar" [attr.aria-label]="row.course.title + ' progress'" [attr.aria-valuenow]="row.percent" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="row.percent"></span></div><div class="progress-label">{{row.percent}}% complete · {{row.completed}} of {{row.total}} lessons</div><a class="button primary" [routerLink]="['/learn',row.course.id]">{{row.finished ? 'Review course' : 'Continue learning'}}</a>@if(row.finished){<a class="button outline certificate-link" [routerLink]="['/certificates/earn', row.course.id]">Course certificate</a>}</div></article>} @empty {<div class="empty full"><h2>{{view() === 'completed' ? 'No completed courses yet' : 'Your next chapter starts here'}}</h2><p>{{view() === 'completed' ? 'Complete every lesson in a course to see it here.' : 'Enroll in a course to start tracking your progress.'}}</p><a class="button primary" [routerLink]="rows().length ? '/my-learning' : '/'">{{rows().length ? 'Continue learning' : 'Explore courses'}}</a></div>}</div>
+    <div class="learning-grid">@for(row of visibleRows(); track row.course.id){<article class="learning-card"><div class="mini-art"><app-course-artwork [courseId]="row.course.id" [title]="row.course.title" [coverAssetId]="row.course.coverAssetId" /></div><div class="learning-info"><span class="eyebrow purple">{{row.finished ? 'COMPLETED' : row.completed ? 'IN PROGRESS' : 'NOT STARTED'}}</span><h3>{{row.course.title}}</h3><p>by {{row.course.instructor}}</p><div class="progress-line" role="progressbar" [attr.aria-label]="row.course.title + ' progress'" [attr.aria-valuenow]="row.percent" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="row.percent"></span></div><div class="progress-label">{{row.percent}}% complete · {{row.completed}} of {{row.total}} lessons</div><a class="button primary" [routerLink]="['/learn',row.course.id]">{{row.finished ? 'Review course' : 'Continue learning'}}</a>@if(row.finished){<a class="button outline certificate-link" [routerLink]="['/certificates/earn', row.course.id]">Course certificate</a>}</div></article>} @empty {<div class="empty full"><h2>{{view() === 'completed' ? 'No completed courses yet' : 'Your next chapter starts here'}}</h2><p>{{view() === 'completed' ? 'Complete every lesson in a course to see it here.' : 'Enroll in a course to start tracking your progress.'}}</p><a class="button primary" [routerLink]="rows().length ? '/my-learning' : '/'">{{rows().length ? 'Continue learning' : language.translate("Explore courses")}}</a></div>}</div>
   }
 </section>`, styles: [`
   .next-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:14px; margin:16px 0 24px; }
@@ -108,6 +109,7 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
   .overall-progress{margin-bottom:24px}.overall-progress p{font-size:13px;color:var(--ink)}.achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.achievement{text-align:center;background:#faf8f3}.achievement.earned{background:#fffdf7;border-color:#d5b568}.badge-symbol{font-size:44px;color:var(--ink)}.earned .badge-symbol{color:var(--ink)}.badge-state{display:block;font-size:11px;color:var(--ink);margin:10px 0 18px}.earned .badge-state{color:var(--ink);font-weight:700}.achievement h2{font-size:18px}.achievement p{min-height:42px}.achievement small{color:var(--ink)}.certificate-list{margin-top:24px}.certificate-list a{text-decoration:underline}.certificate-link{margin:8px 0 0}@media(max-width:900px){.achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.achievement-grid{grid-template-columns:1fr}}
 `] })
 export class LearningDashboardComponent {
+  readonly language = inject(LanguageService);
   private readonly store = inject(LearnHubStore);
   private readonly api = inject(ApiService);
   readonly auth = inject(AuthService);

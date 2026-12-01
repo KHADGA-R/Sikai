@@ -1,14 +1,15 @@
-import { Component, input, output } from '@angular/core';
+import { LanguageService } from '../core/language.service';
+import { Component, input, output, inject } from '@angular/core';
 
 @Component({
   selector: 'app-checkout-payment-status',
   template: `
     <section role="status">
-      <strong>Payment in progress</strong>
-      <p>{{message() || 'Check your payment status or continue to your payment provider.'}}</p>
+      <strong>{{ language.translate("Payment in progress") }}</strong>
+      <p>{{message() || language.translate("Check your payment status or continue to your payment provider.")}}</p>
       <div>
-        <button type="button" class="button outline" [disabled]="busy()" (click)="verify.emit()">Check payment status</button>
-        <button type="button" class="button outline" [disabled]="busy()" (click)="resume.emit()">Continue payment</button>
+        <button type="button" class="button outline" [disabled]="busy()" (click)="verify.emit()">{{ language.translate("Check payment status") }}</button>
+        <button type="button" class="button outline" [disabled]="busy()" (click)="resume.emit()">{{ language.translate("Continue payment") }}</button>
       </div>
     </section>
   `,
@@ -21,6 +22,7 @@ import { Component, input, output } from '@angular/core';
   `,
 })
 export class CheckoutPaymentStatusComponent {
+  readonly language = inject(LanguageService);
   readonly message = input('');
   readonly busy = input(false);
   readonly verify = output<void>();

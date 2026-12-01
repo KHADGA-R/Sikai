@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, HostListener, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ApiService } from '../core/api.service';
@@ -24,12 +25,12 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
   imports: [NgTemplateOutlet],
   host: { '[class.primary-math]': 'primaryMath()', '[class.kindergarten-math]': 'activity().grade === 0' },
   template: `
-    @if (!readonlyMode() && !closed() && !finished()) { <p>Drag a card, or select a card and then select a target.</p> }
-    @if (loading()) { <p role="status">Loading saved placements…</p> }
-    @if (alreadySubmitted() && !finished()) { <p>Your earlier graded submission is saved. You can still finish this round.</p> }
+    @if (!readonlyMode() && !closed() && !finished()) { <p>{{ language.translate("Drag a card, or select a card and then select a target.") }}</p> }
+    @if (loading()) { <p role="status">{{ language.translate("Loading saved placements…") }}</p> }
+    @if (alreadySubmitted() && !finished()) { <p>{{ language.translate("Your earlier graded submission is saved. You can still finish this round.") }}</p> }
     <div class="panel bank" (dragover)="$event.preventDefault()" (drop)="drop($event, 0)">
-      <div class="heading"><h2>{{ activity().grade === 0 ? 'Pick a card' : 'Card bank' }}</h2>
-        @if (!locked()) { <button type="button" [disabled]="selected() == null" (click)="place(0)">Return selected card</button> }
+      <div class="heading"><h2>{{ activity().grade === 0 ? language.translate("Pick a card") : language.translate("Card bank") }}</h2>
+        @if (!locked()) { <button type="button" [disabled]="selected() == null" (click)="place(0)">{{ language.translate("Return selected card") }}</button> }
       </div>
       <div class="cards">
         @for (card of bank(); track card.id) {
@@ -38,7 +39,7 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
                   (dragstart)="beginDrag($event, card.id)" (click)="select(card.id)">
             <ng-container *ngTemplateOutlet="visualLabel; context: {$implicit: card.label}" />
           </button>
-        } @empty { <span>All cards placed.</span> }
+        } @empty { <span>{{ language.translate("All cards placed.") }}</span> }
       </div>
     </div>
     @if (activity().mode === 'label') {
@@ -89,7 +90,7 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
                       (dragstart)="beginDrag($event, card.id)" (click)="select(card.id)">
                 <ng-container *ngTemplateOutlet="visualLabel; context: {$implicit: card.label}" />
               </button>
-            } @empty { @if (pin == null) { <span>Drop a card here</span> } }
+            } @empty { @if (pin == null) { <span>{{ language.translate("Drop a card here") }}</span> } }
           </div>
     </ng-template>
     <ng-template #visualLabel let-label>
@@ -107,20 +108,20 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
     </ng-template>
     <div class="heading"><p role="status">{{ announcement() }}</p>
       @if (!locked()) {
-        <button type="button" [disabled]="!placedCount()" (click)="reset()">Start over</button>
+        <button type="button" [disabled]="!placedCount()" (click)="reset()">{{ language.translate("Start over") }}</button>
       }
       @if (resource() && !readonlyMode() && !closed() && !finished()) {
         @if (!activity().graded) {
-          <button type="button" [disabled]="loading() || sending() || !placedCount()" (click)="submit(true, false)">Check answers</button>
+          <button type="button" [disabled]="loading() || sending() || !placedCount()" (click)="submit(true, false)">{{ language.translate("Check answers") }}</button>
         }
         <button type="button" [disabled]="loading() || sending() || placedCount() !== activity().cards.length"
-                (click)="submit(false, true)">{{ activity().graded && !alreadySubmitted() ? 'Submit activity' : 'Finish activity' }}</button>
+                (click)="submit(false, true)">{{ activity().graded && !alreadySubmitted() ? language.translate("Submit activity") : language.translate("Finish activity") }}</button>
       }
     </div>
-    @if (resource() && !loading()) { <p role="status">{{ finished() ? 'Activity finished' : saveStatus() }}</p> }
+    @if (resource() && !loading()) { <p role="status">{{ finished() ? language.translate("Activity finished") : language.translate(saveStatus()) }}</p> }
     @if (error()) {
-      <p class="error-note" role="alert">{{ error() }}</p>
-      @if (dirty && !locked()) { <button type="button" (click)="submit(false, false)">Retry save</button> }
+      <p class="error-note" role="alert">{{ language.translate(error()) }}</p>
+      @if (dirty && !locked()) { <button type="button" (click)="submit(false, false)">{{ language.translate("Retry save") }}</button> }
     }
   `,
   styles: [`
@@ -237,6 +238,7 @@ interface AttemptState { placements: Placement[]; revision: number; finished: bo
   `],
 })
 export class AssignmentActivityPlayerComponent implements OnDestroy {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   readonly activity = input.required<Activity>();

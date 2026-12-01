@@ -27,7 +27,7 @@
         <label>Who this course is for<textarea [(ngModel)]="course.audience" (ngModelChange)="change()" rows="2" maxlength="4000"></textarea></label>
         <label>Prerequisites<textarea [(ngModel)]="course.prerequisites" (ngModelChange)="change()" rows="2" maxlength="4000"></textarea></label>
         <label>Learning outcomes<textarea [(ngModel)]="course.outcomes" (ngModelChange)="change()" rows="3" maxlength="4000" placeholder="One outcome per line"></textarea></label>
-        <label>Course language<input [(ngModel)]="course.language" (ngModelChange)="change()" maxlength="80" /></label>
+        <label>{{ language.translate('Teaching language') }}<input [(ngModel)]="course.language" (ngModelChange)="change()" maxlength="80" /></label>
         <label>Cover image<input type="file" accept="image/png,image/jpeg" (change)="chooseCover($event)" /><small>PNG or JPEG, up to 5 MB</small></label>
         @if (coverUrl) {
           <div class="editor-actions"><img class="course-cover" [src]="coverUrl" alt="Course cover" /><button class="button outline" (click)="removeCover()">Remove cover</button></div>

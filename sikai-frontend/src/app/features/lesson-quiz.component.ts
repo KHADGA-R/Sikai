@@ -1,3 +1,4 @@
+import { LanguageService } from '../core/language.service';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
 
@@ -7,13 +8,13 @@ interface Result { correct: number; total: number; passed: boolean; feedback: { 
 @Component({
   selector: 'app-lesson-quiz',
   template: `
-    <section aria-label="Lesson quiz">
-      <button type="button" class="button outline" (click)="replay.emit()">Replay lesson</button>
-      <h2>Lesson quiz</h2>
-      @if (loading()) { <p role="status">Loading quiz…</p> }
+    <section [attr.aria-label]="language.translate('Lesson quiz')">
+      <button type="button" class="button outline" (click)="replay.emit()">{{ language.translate("Replay lesson") }}</button>
+      <h2>{{ language.translate("Lesson quiz") }}</h2>
+      @if (loading()) { <p role="status">{{ language.translate("Loading quiz…") }}</p> }
       @if (error()) {
         <p class="error-note" role="alert">{{error()}}</p>
-        <button type="button" class="button outline" (click)="reloadQuiz()">Reload quiz</button>
+        <button type="button" class="button outline" (click)="reloadQuiz()">{{ language.translate("Reload quiz") }}</button>
       }
       @if (quiz(); as content) {
         <p>Answer all {{content.questions.length}} questions correctly to pass. You can retry as many times as you need.</p>
@@ -28,11 +29,11 @@ interface Result { correct: number; total: number; passed: boolean; feedback: { 
           }
         }
         @if (result()?.passed || content.passed) {
-          @if (!result()) { <p>You’ve already passed this quiz.</p> }
-          @if (canAdvance()) { <button type="button" class="button primary" (click)="advance.emit()">Next lesson</button> }
-          @else if (courseComplete()) { <p role="status"><strong>Course complete</strong></p> }
+          @if (!result()) { <p>{{ language.translate("You’ve already passed this quiz.") }}</p> }
+          @if (canAdvance()) { <button type="button" class="button primary" (click)="advance.emit()">{{ language.translate("Next lesson") }}</button> }
+          @else if (courseComplete()) { <p role="status"><strong>{{ language.translate("Course complete") }}</strong></p> }
         } @else if (result()) {
-          <button type="button" class="button primary" (click)="retry()">Retry quiz</button>
+          <button type="button" class="button primary" (click)="retry()">{{ language.translate("Retry quiz") }}</button>
         } @else {
           @let index = questionIndex();
           @let question = content.questions[index];
@@ -44,11 +45,11 @@ interface Result { correct: number; total: number; passed: boolean; feedback: { 
             }
           </fieldset>
           <div class="quiz-actions">
-            @if (index > 0) { <button type="button" class="button outline" [disabled]="busy()" (click)="move(-1)">Back</button> }
+            @if (index > 0) { <button type="button" class="button outline" [disabled]="busy()" (click)="move(-1)">{{ language.translate("Back") }}</button> }
             @if (index < content.questions.length - 1) {
-              <button type="button" class="button primary" [disabled]="answers()[index] === undefined" (click)="move(1)">Next question</button>
+              <button type="button" class="button primary" [disabled]="answers()[index] === undefined" (click)="move(1)">{{ language.translate("Next question") }}</button>
             } @else {
-              <button type="button" class="button primary" [disabled]="busy() || !complete()" (click)="submit()">Submit quiz</button>
+              <button type="button" class="button primary" [disabled]="busy() || !complete()" (click)="submit()">{{ language.translate("Submit quiz") }}</button>
             }
           </div>
         }
@@ -66,6 +67,7 @@ interface Result { correct: number; total: number; passed: boolean; feedback: { 
   `,
 })
 export class LessonQuizComponent {
+  readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   readonly courseId = input.required<number>();
   readonly lessonId = input.required<number>();

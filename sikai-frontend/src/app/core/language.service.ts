@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
+import { workflowNepali } from './workflow-nepali';
 
 const pageLabels = {
   "Rooted in Nepal.": "नेपालमा जरा गाडेको।",
@@ -178,24 +179,35 @@ const pageLabels = {
 @Injectable({ providedIn: 'root' })
 export class LanguageService {
   private readonly selection = signal<'en' | 'ne'>('en');
+  private readonly explicit = signal(false);
+  readonly hasPreference = this.explicit.asReadonly();
   readonly current = this.selection.asReadonly();
+  readonly locale = computed(() => this.current() === 'ne' ? 'ne' : 'en-US');
 
   constructor() {
     try {
-      if (localStorage.getItem('sikai.language') === 'ne') this.selection.set('ne');
+      const saved = localStorage.getItem('sikai.language');
+      if (saved === 'en' || saved === 'ne') {
+        this.selection.set(saved);
+        this.explicit.set(true);
+      }
     } catch { /* Storage is optional. */ }
+    document.documentElement.lang = this.current();
   }
 
   set(language: 'en' | 'ne'): void {
     this.selection.set(language);
+    this.explicit.set(true);
+    document.documentElement.lang = language;
     try {
       localStorage.setItem('sikai.language', language);
     } catch { /* The current selection still applies. */ }
   }
 
   translate(text: string, values?: Record<string, string | number>): string {
-    const label = this.current() === 'ne' && Object.hasOwn(pageLabels, text)
-      ? pageLabels[text as keyof typeof pageLabels]
+    const label = this.current() === 'ne'
+      ? (Object.hasOwn(workflowNepali, text) ? workflowNepali[text] :
+        Object.hasOwn(pageLabels, text) ? pageLabels[text as keyof typeof pageLabels] : text)
       : text;
     return values ? label.replace(/\{(\w+)\}/g, (token, key: string) => String(values[key] ?? token)) : label;
   }

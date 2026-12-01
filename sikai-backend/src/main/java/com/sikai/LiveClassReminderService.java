@@ -64,7 +64,7 @@ public class LiveClassReminderService {
         long now = System.currentTimeMillis();
         var eligible = db.list("""
             SELECT b.timezone, s.start_at, s.meeting_url, t.subject,
-                   instructor.name AS teacher_name, student.name AS student_name, student.email
+                   instructor.name AS teacher_name, student.name AS student_name, student.email, student.interface_language
             FROM booking b
             JOIN live_slot s ON s.id = b.slot_id
             JOIN teacher t ON t.id = s.teacher_id
