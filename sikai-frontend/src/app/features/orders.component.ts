@@ -6,6 +6,7 @@ import { ApiService } from '../core/api.service';
 import { LanguageService } from '../core/language.service';
 import { RedirectPayment, redirectToPayment } from '../core/payment-redirect';
 import { BrandLogoComponent } from '../shared/brand-logo.component';
+import { LiveOrderSession } from '../core/live-classes';
 
 type SupportKind = 'refund' | 'cancellation';
 
@@ -17,6 +18,7 @@ interface Order {
   id: string; orderNumber: string; createdAt: number; completedAt: number | null; status: string;
   subtotal: number; discountAmount: number; couponCode: string | null;
   amount: number; currency: string; payment: OrderPayment | null;
+  liveSession?: LiveOrderSession | null;
   items: { courseId: number; title: string; amount: number; enrolled: boolean }[];
   supportRequests: { kind: SupportKind; status: string; refundReference?: string | null; refundedAt?: number | null }[];
 }
@@ -80,7 +82,7 @@ export class OrdersComponent {
         return;
       }
       await this.load();
-      this.notice.set(result.status === 'completed' ? 'Payment verified. Your courses are ready.'
+      this.notice.set(result.status === 'completed' ? order.liveSession ? 'Payment verified. Check the booking status below.' : 'Payment verified. Your courses are ready.'
         : result.status === 'failed' ? 'This payment ended. Review checkout to try again.' : 'Payment is still in progress.');
     } catch (error) { this.showError(error); }
     finally { this.busy.set(''); }
@@ -95,6 +97,11 @@ export class OrdersComponent {
     if (order.status === 'completed') return this.paid(order) ? 'Paid' : 'Enrollment confirmed';
     if (this.inProgress(order)) return 'Payment in progress';
     return order.payment?.status === 'failed' ? 'Payment ended' : 'Checkout started';
+  }
+
+  bookingLabel(session: LiveOrderSession): string {
+    return ({confirmed:'Booking confirmed',cancelled:'Booking cancelled',pending:'Booking pending',
+      needs_attention:'Payment received. Booking needs review.'})[session.bookingStatus];
   }
 
   paid(order: Order): boolean { return order.payment?.status === 'completed'; }

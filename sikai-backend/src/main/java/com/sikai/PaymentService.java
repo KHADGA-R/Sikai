@@ -45,12 +45,13 @@ public class PaymentService {
     public Map<String,Object> quoteOrder(String orderId,AuthService.User user,String country) {
         var order=orders.owned(orderId,user);
         var active=db.list("SELECT p.*,o.amount AS original_amount FROM checkout_payment p JOIN checkout_order o ON o.id=p.order_id WHERE o.user_id=? AND o.id=? AND p.status IN ('creating','pending') ORDER BY p.created_at DESC",user.id(),orderId);
-        var result=quoteData(((Number)order.get("courseId")).longValue(),user,(BigDecimal)order.get("amount"),active,country);
+        var result=quoteData((Long)order.get("courseId"),user,(BigDecimal)order.get("amount"),active,country);
         result.put("orderId",orderId); result.put("items",order.get("items")); result.put("status",order.get("status"));
         result.put("subtotal",order.get("subtotal")); result.put("discountAmount",order.get("discountAmount")); result.put("couponCode",order.get("couponCode"));
+        result.put("liveSession",order.get("liveSession"));
         return result;
     }
-    private Map<String,Object> quoteData(long courseId,AuthService.User user,BigDecimal usd,List<Map<String,Object>> active,String requested) {
+    private Map<String,Object> quoteData(Long courseId,AuthService.User user,BigDecimal usd,List<Map<String,Object>> active,String requested) {
         String country=billingCountry(requested);
         if (!active.isEmpty() && active.get(0).get("billing_country") instanceof String saved) country=saved;
         boolean inNpr=rate.signum()>0 && (country==null || country.equals("NP"));
@@ -59,7 +60,7 @@ public class PaymentService {
         result.put("courseId",courseId); result.put("amount",active.isEmpty()?amount:active.get(0).get("amount"));
         result.put("currency",active.isEmpty()?(inNpr?"NPR":"USD"):active.get(0).get("currency")); result.put("originalAmount",active.isEmpty()?usd:active.get(0).get("original_amount")); result.put("originalCurrency","USD");
         result.put("billingCountry",country);
-        result.put("exchangeRate",rate); result.put("enrolled",db.exists("SELECT user_id FROM enrollment WHERE user_id=? AND course_id=?",user.id(),courseId));
+        result.put("exchangeRate",rate); result.put("enrolled",courseId!=null && db.exists("SELECT user_id FROM enrollment WHERE user_id=? AND course_id=?",user.id(),courseId));
         final String market=country;
         var providers=List.of(option("esewa","eSewa",usd,active),option("khalti","Khalti",usd,active),option("paypal","PayPal",usd,active))
             .stream().filter(p -> offers(market,p.get("id").toString()) ||
@@ -98,9 +99,11 @@ public class PaymentService {
     @Transactional
     public Reservation reserve(String orderId,String provider,BigDecimal expectedAmount,String expectedCurrency,String requestedCountry,AuthService.User user) {
         String country=billingCountry(requestedCountry);
+        orders.lockScheduleFor(orderId,user);
         lock(user);
         var order=db.one("SELECT * FROM checkout_order WHERE id=? AND user_id=?",orderId,user.id());
         Db.require("pending".equals(order.get("status")),CONFLICT,"This order is already completed");
+        orders.checkSeatHold(orderId,user);
         var existing=db.list("SELECT * FROM checkout_payment WHERE order_id=? AND status IN ('creating','pending','completed') ORDER BY created_at DESC",orderId);
         if(!existing.isEmpty()) {
             var payment=existing.get(0);
@@ -122,7 +125,7 @@ public class PaymentService {
         Db.require(amount.signum()>0,BAD_REQUEST,"Use free checkout for this course");
         Db.require(amount.compareTo(expectedAmount)==0,CONFLICT,"Checkout total changed. Refresh and review the new total");
         Db.require(!provider.equals("khalti") || amount.compareTo(new BigDecimal("10"))>=0,BAD_REQUEST,"Khalti requires at least NPR 10");
-        orders.reserveDiscount(orderId,user);
+        if(order.get("live_slot_id")==null) orders.reserveDiscount(orderId,user);
         String id=Db.id();
         db.update("INSERT INTO checkout_payment(id,order_id,course_id,provider,amount,currency,status,created_at,billing_country) VALUES (?,?,?,?,?,?,'creating',?,?)",id,orderId,order.get("course_id"),provider,amount,currency,System.currentTimeMillis(),country);
         return new Reservation(db.one("SELECT * FROM checkout_payment WHERE id=?",id),true);
@@ -166,6 +169,7 @@ public class PaymentService {
 
     @Transactional
     public Map<String,Object> settle(String id,PaymentGateway.Verification verified,AuthService.User user) {
+        orders.lockScheduleFor(owned(id,user).get("order_id").toString(),user);
         lock(user); var payment=owned(id,user);
         if("completed".equals(payment.get("status"))) return response(payment);
         if("failed".equals(payment.get("status")) && !"completed".equals(verified.status())) return response(payment);
@@ -174,9 +178,13 @@ public class PaymentService {
             db.update("UPDATE checkout_payment SET status='completed',transaction_id=? WHERE id=?",verified.transactionId(),id);
         } else {
             db.update("UPDATE checkout_payment SET status=? WHERE id=?",verified.status(),id);
-            if("failed".equals(verified.status())) orders.releaseDiscount(payment.get("order_id").toString());
+            if("failed".equals(verified.status())) {
+                db.update("UPDATE checkout_order SET seat_hold_until=0 WHERE id=? AND live_slot_id IS NOT NULL",payment.get("order_id"));
+                orders.releaseDiscount(payment.get("order_id").toString());
+            }
         }
         return response(owned(id,user));
     }
+    public void checkSeatHold(String orderId,AuthService.User user) { orders.checkSeatHold(orderId,user); }
     private void lock(AuthService.User user) { db.one("SELECT id FROM app_user WHERE id=? FOR UPDATE",user.id()); }
 }

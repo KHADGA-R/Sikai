@@ -811,6 +811,7 @@ test('live teacher availability, student booking, messaging, meeting link and ca
   const future = new Date(Date.now() + 3 * 86400000);
   const local = new Date(future.getTime() - future.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   await page.getByLabel('Start date and time', { exact: true }).fill(local);
+  await page.getByLabel('Session title', { exact: true }).fill('Music practice');
   await page.getByRole('button', { name: 'Publish available time', exact: true }).click();
   await expect(page.getByText('Availability published.', { exact: false })).toBeVisible();
 
@@ -1658,6 +1659,7 @@ test.describe('Sikai Video with a real local media server', () => {
     const future = new Date(Date.now() + 4 * 60_000);
     const local = new Date(future.getTime() - future.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
     await page.getByLabel('Start date and time').fill(local);
+    await page.getByLabel('Session title', { exact: true }).fill('Live classroom practice');
     await page.getByLabel('Student seats').fill('2');
     await page.getByRole('combobox', { name: 'Classroom', exact: true }).selectOption({ label: 'Sikai Video' });
     await page.getByRole('button', { name: 'Publish available time' }).click();

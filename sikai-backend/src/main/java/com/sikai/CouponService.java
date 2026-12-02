@@ -48,6 +48,7 @@ public class CouponService {
     private Map<String,Object> editable(String orderId,AuthService.User user) {
         db.one("SELECT id FROM app_user WHERE id=? FOR UPDATE",user.id());
         var order=db.one("SELECT * FROM checkout_order WHERE id=? AND user_id=?",orderId,user.id());
+        Db.require(order.get("live_slot_id")==null,CONFLICT,"Course promo codes do not apply to live sessions");
         Db.require("pending".equals(order.get("status")),CONFLICT,"This order is already complete");
         Db.require(!db.exists("SELECT id FROM checkout_payment WHERE order_id=? AND status IN ('creating','pending','completed')",orderId),CONFLICT,"A payment is in progress. The promo code and total cannot be changed");
         return order;

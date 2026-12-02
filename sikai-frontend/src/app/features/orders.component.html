@@ -25,8 +25,11 @@
           }
         </dl>
         <table class="receipt-items">
-          <thead><tr><th scope="col">{{ language.translate('Course') }}</th><th scope="col">{{ language.translate('Catalog price') }}</th></tr></thead>
+          <thead><tr><th scope="col">{{ language.translate(order.liveSession ? 'Live session' : 'Course') }}</th><th scope="col">{{ language.translate('Catalog price') }}</th></tr></thead>
           <tbody>
+            @if (order.liveSession; as session) {
+              <tr><td>{{session.title}}<br /><small>{{session.start | date:'medium':undefined:language.locale()}}</small></td><td>USD&nbsp;{{order.subtotal | currency:'USD':''}}</td></tr>
+            }
             @for(item of order.items; track item.courseId) {
               <tr><td>{{item.title}}</td><td>USD&nbsp;{{item.amount | currency:'USD':''}}</td></tr>
             }
@@ -46,8 +49,12 @@
             <strong>{{payment.currency}}&nbsp;{{payment.amount | currency:payment.currency:''}}</strong>
           } @else { <strong>{{ language.translate('No payment required.') }}</strong> }
         </div>
+        @if (order.liveSession; as session) { <p>{{ language.translate(bookingLabel(session)) }}</p> }
         <div class="order-actions receipt-hide">
           <button class="button primary" type="button" (click)="print()">{{ language.translate('Print / Save as PDF') }}</button>
+          @if (order.liveSession?.bookingStatus === 'confirmed') {
+            <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings',focusSlot:order.liveSession?.slotId}">{{ language.translate('View my classes') }}</a>
+          }
           @for(item of order.items; track item.courseId) {
             @if(item.enrolled){<a class="button outline" [routerLink]="['/learn',item.courseId]">{{ language.translate('Continue learning') }} · {{item.title}}</a>}
           }
@@ -66,6 +73,12 @@
           </div>
           <p class="history-number">{{ language.translate('Order number') }} <ng-container [ngTemplateOutlet]="orderNumber" [ngTemplateOutletContext]="{$implicit:order}" /></p>
           <ul>
+            @if (order.liveSession; as session) {
+              <li>{{session.title}} · {{session.start | date:'medium':undefined:language.locale()}} · {{ language.translate(bookingLabel(session)) }}
+                @if(session.bookingStatus === 'confirmed'){<a routerLink="/live-classes" [queryParams]="{view:'bookings',focusSlot:session.slotId}">{{ language.translate('View my classes') }}</a>}
+                @if(session.bookingStatus === 'needs_attention' && !refundsOnly){<a routerLink="/orders/refunds">{{ language.translate('Request a refund') }}</a>}
+              </li>
+            }
             @for (item of order.items; track item.courseId) {
               <li>{{item.title}} · {{ language.translate(item.enrolled ? 'Enrolled' : 'Enrollment pending') }}
                 @if(item.enrolled){<a [routerLink]="['/learn',item.courseId]">{{ language.translate('Continue learning') }}</a>}

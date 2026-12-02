@@ -1,6 +1,6 @@
 import { LanguageService } from '../core/language.service';
 import { GRADE_GROUPS, matchesSchoolGrade } from '../core/grades';
-import { DatePipe, registerLocaleData } from '@angular/common';
+import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localeNe from '@angular/common/locales/ne';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
 import { COURSE_CATEGORIES, subcategoriesFor } from '../core/categories';
@@ -17,19 +17,31 @@ import { LiveClassDiscovery } from '../core/live-classes';
 const COURSE_PAGE_SIZE = 8;
 registerLocaleData(localeNe);
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink, DatePipe, CourseCardComponent, ThemeIconComponent], styles: [`
+@Component({ standalone: true, imports: [FormsModule, RouterLink, DatePipe, CurrencyPipe, CourseCardComponent, ThemeIconComponent], styles: [`
   .discovery-row { margin: 0 0 32px; }
   .discovery-row h3 { margin: 0 0 14px; font-size: 1.25rem; }
-  .live-discovery { background: #eaf5f1; border: 1px solid #cae2da; border-radius: 18px; padding: clamp(14px, 2vw, 24px); }
+  .live-discovery { background: #f3f7f5; border: 1px solid #d9e7e0; border-radius: 18px; padding: clamp(14px, 2vw, 24px); }
   .live-discovery-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; margin-bottom: 16px; }
   .live-discovery .live-discovery-header h3 { margin: 0; color: var(--ink); }
   .live-discovery-header a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-  .live-discovery-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-color: #cae2da; }
+  .live-discovery-controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px 18px; }
+  .live-discovery-controls select { padding:7px 10px; border:1px solid #c4d7cc; border-radius:8px; background:#fff; color:var(--ink); }
+  .live-discovery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .live-discovery-card { display:flex; flex-direction:column; gap:9px; padding:15px; min-width:0; border-color:#dce5df; }
+  .live-subject { display:inline-flex; align-items:center; gap:7px; align-self:start; padding:5px 8px; border-radius:7px;
+    color:#18283a; background:var(--live-subject-bg,#e7f1eb); font-weight:700; font-size:.84rem; }
+  .live-subject app-theme-icon { color:color-mix(in srgb,var(--live-subject-ink,#224d40) 65%,#18283a); }
+  .live-subject app-theme-icon { width:19px; height:19px; }
+  .live-discovery-card h4 { overflow-wrap:anywhere; font-size:1.06rem; line-height:1.35; }
   .live-discovery-card h4, .live-discovery-card p { margin: 0; }
   .live-discovery-card p { font-size: .875rem; }
   .live-discovery-card time { display: grid; gap: 2px; color: var(--ink); font-size: .875rem; font-weight: 800; }
   .live-discovery-card time strong { font-size: 1rem; }
-  .live-discovery-card a { align-self: start; margin-top: auto; }
+  .live-discovery-card a { align-self:start; margin-top:auto; }
+  .live-card-detail { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.875rem; }
+  .live-price { font-weight:700; }
+  @media(max-width:900px){ .live-discovery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:540px){ .live-discovery-grid { grid-template-columns:1fr; } }
   .live-discovery-empty { margin: 0; }
   .all-courses-heading { margin: 0 0 14px; font-size: 1.25rem; }
   .catalog-more { display: flex; justify-content: center; margin-top: 24px; }
@@ -43,7 +55,11 @@ registerLocaleData(localeNe);
     <div class="sikai-hero-copy">
       <h1>{{ language.translate('Rooted in Nepal.') }}<br><em>{{ language.translate('Open to the') }} <span class="hero-underline">{{ language.translate('World.') }}</span></em></h1>
       <p>{{ language.translate('A world of culture, creativity, and possibility. Explore new skills, learn from passionate teachers, and carry your learning wherever life takes you.') }}</p>
-      <div class="hero-buttons"><a class="button primary" href="#courses" (click)="openDiscovery($event)">{{ language.translate('Explore Courses') }} <span aria-hidden="true">&rarr;</span></a><a class="button hero-outline" routerLink="/demo-classes">{{ language.translate('Book a free demo') }}</a><a class="button hero-outline" routerLink="/instructor">{{ language.translate('Become an Instructor') }}</a></div>
+      <div class="hero-buttons">
+        <a class="button primary" href="#courses" (click)="openDiscovery($event)">{{ language.translate('Explore Courses') }} <span aria-hidden="true">&rarr;</span></a>
+        <a class="button hero-demo" routerLink="/demo-classes" [queryParams]="{utm_campaign: demoCampaign()}"><app-theme-icon name="calendar" />{{ language.translate('Book a free demo') }}</a>
+        <a class="button hero-instructor" routerLink="/instructor"><app-theme-icon name="graduation" />{{ language.translate('Become an Instructor') }}</a>
+      </div>
       <div class="hero-highlights"><span><app-theme-icon name="play" />{{ language.translate('Live & On-demand') }}</span><span><app-theme-icon name="people" />{{ language.translate('Expert Instructors') }}</span><span><app-theme-icon name="star" />{{ language.translate('Learner Community') }}</span></div>
     </div>
     <div class="landing-hero-art">
@@ -81,21 +97,47 @@ registerLocaleData(localeNe);
     <section class="discovery-row live-discovery" aria-labelledby="featured-live-heading">
       <div class="live-discovery-header">
         <h3 id="featured-live-heading">{{ language.translate('Upcoming Live Classes') }}</h3>
-        <a routerLink="/live-classes">{{ language.translate('View all live classes') }}</a>
+        <div class="live-discovery-controls">
+          <select [attr.aria-label]="language.translate('Filter live classes by subject')" [ngModel]="liveSubject()" (ngModelChange)="filterLive($event)">
+            <option value="">{{ language.translate('All subjects') }}</option>
+            @for (category of interests; track category.name) { <option [value]="category.name">{{language.translate(category.name)}}</option> }
+          </select>
+          <a routerLink="/live-classes" [queryParams]="{show:'all',subject:liveSubject() || null}">{{ language.translate('View all live classes') }}</a>
+        </div>
       </div>
-      @if (liveDiscovery().length) {
-        <div class="course-grid featured-grid">
+      @if (liveDiscoveryLoading()) {
+        <p role="status">{{ language.translate('Refreshing live classes...') }}</p>
+      } @else if (liveDiscoveryError()) {
+        <p role="alert">{{ language.translate('Unable to load live classes.') }}</p>
+      } @else if (liveDiscovery().length) {
+        <div class="live-discovery-grid">
           @for (session of liveDiscovery(); track session.slotId) {
             <article class="panel live-discovery-card">
+              @let style = liveSubjectStyle(session.subject);
+              @let title = liveTitle(session);
+              <span class="live-subject" [style.--live-subject-bg]="style.background" [style.--live-subject-ink]="style.ink">
+                <app-theme-icon [name]="style.icon" /> {{language.translate(session.subject)}}
+              </span>
+              <h4>{{title}}</h4>
+              <p>{{ language.translate('With {teacher}', {teacher:session.teacherName}) }}</p>
+              <div class="live-card-detail">
+                <span>{{ language.translate(session.capacity > 1 ? 'Group class' : 'One-to-one session') }}</span>
+                @if(session.capacity > 1){<span>{{ language.translate('{count} seats left', {count:session.seatsRemaining}) }}</span>}
+                @if(session.series){<span>{{ language.translate('Weekly series') }}</span>}
+              </div>
               <time [attr.datetime]="session.start | date:'yyyy-MM-ddTHH:mm:ssZZZZZ'">
-                <span>{{ session.start | date:'EEE, MMM d':undefined:language.current() }}</span>
-                <strong>{{ session.start | date:'h:mm a z':undefined:language.current() }}</strong>
+                <strong>{{ session.start | date:'EEE, MMM d · h:mm a z':undefined:language.current() }}</strong>
               </time>
-              <h4>{{ session.subject }}</h4>
-              <p>{{ language.translate('With {teacher} · {minutes} min', { teacher: session.teacherName, minutes: (session.end - session.start) / 60000 }) }}</p>
-              <a class="button outline" routerLink="/live-classes"
-                [queryParams]="{teacher: session.teacherId, slot: session.slotId}"
-                [attr.aria-label]="language.translate('View class with {teacher} at {time}', { teacher: session.teacherName, time: (session.start | date:'EEE, MMM d, h:mm a z':undefined:language.current()) ?? '' })">{{ language.translate('View class') }}</a>
+              <p>{{ language.translate('{count} minutes', {count:(session.end-session.start)/60000}) }}</p>
+              <p class="live-price">
+                @if(session.price){ USD&nbsp;{{session.price | currency:'USD':''}} @if(session.capacity > 1){ {{language.translate('per student')}} } }
+                @else { {{language.translate(session.demo ? 'Free demo' : 'Free')}} }
+              </p>
+              <a class="button outline" [routerLink]="session.demo ? '/demo-classes' : '/live-classes'"
+                [queryParams]="{teacher:session.teacherId,slot:session.slotId,subject:session.subject}"
+                [attr.aria-label]="language.translate(session.demo ? 'Book free demo: {title}' : session.series ? 'View series dates: {title}' : 'Book class: {title}',{title})">
+                {{language.translate(session.demo ? 'Book free demo' : session.series ? 'View series dates' : 'Book class')}}
+              </a>
             </article>
           }
         </div>
@@ -124,7 +166,14 @@ registerLocaleData(localeNe);
     </div>
   }
 </section>
-</section><section class="container cta-banner"><div><span class="eyebrow">{{ language.translate('FOR TEACHERS, CREATORS & CULTURAL KEEPERS') }}</span><h2>{{ language.translate('Share what you know. Inspire what comes next.') }}</h2><p>{{ language.translate('Bring your knowledge to Sikai. Create courses, share stories, and help others grow.') }}</p></div><a routerLink="/instructor" class="button light">{{ language.translate('Become an Instructor') }} &rarr;</a></section>` })
+</section>
+<section class="container cta-banner instructor-callout" aria-labelledby="instructor-callout-title">
+  <div>
+    <h2 id="instructor-callout-title">{{ language.translate('Share what you know. Inspire what comes next.') }}</h2>
+    <p>{{ language.translate('Bring your knowledge to Sikai. Create courses, share stories, and help others grow.') }}</p>
+  </div>
+  <a routerLink="/instructor" class="button light"><app-theme-icon name="graduation" />{{ language.translate('Become an Instructor') }} <span aria-hidden="true">&rarr;</span></a>
+</section>` })
 export class CatalogComponent {
   readonly language = inject(LanguageService);
 
@@ -180,10 +229,16 @@ export class CatalogComponent {
   chooseInterest(category: string): void { this.grade.set('All'); this.academicOnly.set(false); this.category.set(category); this.subcategory.set('All'); }
 
   search = signal(''); category = signal('All'); level = signal('All'); price = signal('All');
-  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map(params => params.get('q') ?? '')), { initialValue: '' });
+  private readonly route = inject(ActivatedRoute);
+  private readonly query = toSignal(this.route.queryParamMap.pipe(map(params => params.get('q') ?? '')), { initialValue: '' });
+  readonly demoCampaign = toSignal(this.route.queryParamMap.pipe(map(params => params.get('utm_campaign')?.slice(0, 100) ?? null)));
   private readonly api = inject(ApiService);
   readonly liveDiscovery = signal<LiveClassDiscovery[]>([]);
   readonly liveDiscoveryLoaded = signal(false);
+  readonly liveDiscoveryLoading = signal(false);
+  readonly liveDiscoveryError = signal(false);
+  readonly liveSubject = signal('');
+  private liveRequest = 0;
   readonly hasFilters = computed(() => !!this.search().trim() || this.academicOnly() ||
     [this.category(), this.subcategory(), this.level(), this.price()].some(filter => filter !== 'All'));
   private readonly publishedCourses = computed(() => this.store.courses().filter(course => course.published));
@@ -202,17 +257,40 @@ export class CatalogComponent {
     this.trendingCourses().length === 5 ? 'Trending Courses' : 'Featured Courses');
 
   constructor() {
-    void this.api.request<LiveClassDiscovery[]>('GET', '/live-classes/discovery', undefined, false)
-      .then(classes => {
-        this.liveDiscovery.set(classes);
-        this.liveDiscoveryLoaded.set(true);
-      })
-      .catch(() => { /* The catalog remains available if live discovery is unavailable. */ });
+    void this.filterLive('');
     effect(() => {
       const query = this.query();
       this.reset();
       this.search.set(query);
     });
+  }
+
+  async filterLive(subject: string): Promise<void> {
+    const request=++this.liveRequest;
+    this.liveSubject.set(subject);
+    this.liveDiscoveryLoaded.set(true);
+    this.liveDiscoveryLoading.set(true);
+    this.liveDiscoveryError.set(false);
+    try {
+      const path='/live-classes/discovery'+(subject?'?subject='+encodeURIComponent(subject):'');
+      const classes=await this.api.request<LiveClassDiscovery[]>('GET',path,undefined,false);
+      if(request===this.liveRequest) this.liveDiscovery.set(classes);
+    } catch {
+      if(request===this.liveRequest) this.liveDiscoveryError.set(true);
+    } finally {
+      if(request===this.liveRequest) this.liveDiscoveryLoading.set(false);
+    }
+  }
+
+  liveTitle(session: LiveClassDiscovery): string {
+    return session.title || this.language.translate(session.demo ? '{subject} demo with {teacher}' : '{subject} lesson with {teacher}',
+      {subject:this.language.translate(session.subject),teacher:session.teacherName});
+  }
+
+  liveSubjectStyle(subject: string): {icon: string; background: string; ink: string} {
+    const category=this.learningCategories.find(item=>item.category===subject);
+    return category ? {icon:category.icon,background:category.background,ink:category.color}
+      : {icon:'temple',background:'#f4ebdf',ink:'#805130'};
   }
   readonly filtered = computed(() => this.store.courses().filter(c => c.published &&
     (!this.academicOnly() || matchesSchoolGrade(c, this.grade())) &&

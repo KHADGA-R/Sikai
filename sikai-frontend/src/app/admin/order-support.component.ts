@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
+import { LiveOrderSession } from '../core/live-classes';
 
 interface SupportRequest { id: string; orderNumber: string; kind: string; status: string; createdAt: number }
 interface RequestDetails extends Omit<SupportRequest,'orderNumber'> {
@@ -9,6 +10,7 @@ interface RequestDetails extends Omit<SupportRequest,'orderNumber'> {
 }
 interface SupportOrder {
   orderNumber: string; buyerEmail: string; status: string;
+  liveSession?: LiveOrderSession | null;
   payment: {status: string; provider: string; amount: number; currency: string; paymentReference: string | null} | null;
   items: {title: string; courseId: number}[];
   supportRequests: RequestDetails[];
@@ -33,6 +35,10 @@ interface SupportOrder {
           <dl>
             <div><dt>Buyer email</dt><dd>{{order.buyerEmail}}</dd></div>
             <div><dt>Order status</dt><dd>{{order.status}}</dd></div>
+            @if(order.liveSession; as session) {
+              <div><dt>Live session</dt><dd>{{session.title}} · {{session.start | date:'medium'}}</dd></div>
+              <div><dt>Booking status</dt><dd>{{statusLabel(session.bookingStatus)}}</dd></div>
+            }
             @if(order.payment; as payment) {
               <div><dt>Payment</dt><dd>{{payment.status}} · {{payment.provider}} · {{payment.currency}} {{payment.amount | currency:payment.currency:''}}</dd></div>
               @if(payment.paymentReference) { <div><dt>Payment reference</dt><dd>{{payment.paymentReference}}</dd></div> }

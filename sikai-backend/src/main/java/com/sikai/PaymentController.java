@@ -42,6 +42,7 @@ public class PaymentController {
         var payment=payments.owned(id,user);
         if("paypal".equals(payment.get("provider")) && "creating".equals(payment.get("status"))) { initialize(id,user); payment=payments.owned(id,user); }
         var result=payments.settle(id,payments.verify(payment,null),user);
+        if("pending".equals(result.get("status"))) payments.checkSeatHold(result.get("orderId").toString(),user);
         if("pending".equals(result.get("status")) && "esewa".equals(result.get("provider"))) {
             var redirect=result.get("redirect");
             Db.require(redirect instanceof Map<?,?> && "GET".equals(((Map<?,?>)redirect).get("method")),org.springframework.http.HttpStatus.CONFLICT,"This older eSewa checkout cannot be reopened safely. Use the original eSewa tab or check status after it expires");

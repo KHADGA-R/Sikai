@@ -245,6 +245,67 @@ class PaymentIntegrationTest {
             .filteredOn("refund_confirmed"::equals).hasSize(1);
     }
 
+    @Test void paidLiveSeatIsHeldAndBookedOnlyAfterVerifiedPayment() throws Exception {
+        String teacher=register("instructor"),buyer=register("student"),other=register("student");
+        String slot=paidSlot(teacher);
+        String checkout="/api/checkout/live-sessions/"+slot+"/order";
+        var details=Map.of("goals","Work on fractions","timezone","UTC");
+        call("POST","/api/live-classes/bookings",buyer,Map.of("slotId",slot,"goals","","timezone","UTC"),409);
+        var order=call("POST",checkout,buyer,details,200);
+        String orderId=order.path("id").asText();
+        assertThat(call("POST",checkout,buyer,details,200).path("id").asText()).isEqualTo(orderId);
+        assertThat(order.at("/liveSession/bookingStatus").asText()).isEqualTo("pending");
+        assertThat(order.at("/liveSession/holdUntil").asLong()).isGreaterThan(System.currentTimeMillis());
+        assertThat(call("GET","/api/live-classes/slots",null,null,200).findValuesAsText("id")).doesNotContain(slot);
+        assertThat(call("GET","/api/live-classes/discovery?subject=Music",null,null,200).findValuesAsText("slotId")).doesNotContain(slot);
+        call("POST",checkout,other,details,409);
+        assertThat(call("GET","/api/live-classes/bookings",buyer,null,200)).isEmpty();
+        var payment=start(buyer,orderId,"khalti",200);
+        String paymentId=payment.path("id").asText();
+        state.set("Pending");
+        verify(buyer,paymentId,Map.of(),200);
+        assertThat(call("GET","/api/live-classes/bookings",buyer,null,200)).isEmpty();
+        state.set("Completed");
+        verify(buyer,paymentId,Map.of(),200);
+        verify(buyer,paymentId,Map.of(),200);
+        var bookings=call("GET","/api/live-classes/bookings",buyer,null,200);
+        assertThat(bookings).hasSize(1);
+        assertThat(bookings.at("/0/slotId").asText()).isEqualTo(slot);
+        assertThat(call("GET","/api/me/enrollments",buyer,null,200)).isEmpty();
+        var receipt=call("GET","/api/checkout/orders/"+orderId+"/receipt",buyer,null,200);
+        assertThat(receipt.at("/liveSession/bookingStatus").asText()).isEqualTo("confirmed");
+        assertThat(receipt.at("/payment/currency").asText()).isEqualTo("NPR");
+    }
+
+    @Test void expiredPaidSeatReturnsToAvailabilityAndLatePaymentCannotOverbook() throws Exception {
+        String teacher=register("instructor"),first=register("student"),second=register("student");
+        String slot=paidSlot(teacher);
+        String checkout="/api/checkout/live-sessions/"+slot+"/order";
+        var details=Map.of("goals","","timezone","UTC");
+        String firstOrder=call("POST",checkout,first,details,200).path("id").asText();
+        String attempt=start(first,firstOrder,"khalti",200).path("id").asText();
+        db.update("UPDATE checkout_order SET seat_hold_until=0 WHERE id=?",firstOrder);
+        assertThat(call("GET","/api/live-classes/slots",null,null,200).findValuesAsText("id")).contains(slot);
+        assertThat(call("GET","/api/live-classes/discovery?subject=Music",null,null,200).findValuesAsText("slotId")).contains(slot);
+        state.set("Pending");
+        call("POST","/api/checkout/payments/"+attempt+"/resume",first,null,409);
+        call("POST",checkout,second,details,200);
+        state.set("Completed");
+        verify(first,attempt,Map.of(),200);
+        var receipt=call("GET","/api/checkout/orders/"+firstOrder+"/receipt",first,null,200);
+        assertThat(receipt.at("/liveSession/bookingStatus").asText()).isEqualTo("needs_attention");
+        assertThat(receipt.at("/payment/status").asText()).isEqualTo("completed");
+        assertThat(call("GET","/api/live-classes/bookings",first,null,200)).isEmpty();
+        assertThat(receipt.at("/supportRequests/0/status").asText()).isEqualTo("requested");
+    }
+
+    private String paidSlot(String teacher) throws Exception {
+        call("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Music","bio","Live lessons","languages","English"),200);
+        return call("POST","/api/live-classes/slots",teacher,
+            Map.of("start",System.currentTimeMillis()+3_600_000,"minutes",30,"meetingUrl","","capacity",1,
+                "paidTitle","Private music lesson","paidPrice",10),201).path("id").asText();
+    }
+
     @Test void khaltiUsesPaisaAndVerifiesBeforeIdempotentEnrollment() throws Exception {
         String buyer=register("student"),other=register("student"); long course=course(); String order=order(buyer,course);
         var quote=call("GET","/api/checkout/courses/"+course,buyer,null,200);

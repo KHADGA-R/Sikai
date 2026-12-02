@@ -1,6 +1,6 @@
 import { LanguageService } from '../core/language.service';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ApiService } from '../core/api.service';
@@ -14,18 +14,20 @@ import { CheckoutSummaryComponent } from '../shared/checkout-summary.component';
 import { CheckoutPaymentStatusComponent } from '../shared/checkout-payment-status.component';
 import { BillingCountryComponent } from '../shared/billing-country.component';
 import { BillingCountryService } from '../core/billing-country';
+import { LiveOrderSession } from '../core/live-classes';
 
 interface OrderQuote {
   billingCountry?: string | null;
   orderId: string; status: string; amount: number; currency: string; originalAmount: number;
   subtotal?: number; discountAmount?: number; couponCode?: string | null;
+  liveSession?: LiveOrderSession | null;
   items: {courseId: number; title: string; amount: number}[];
   activeAttempt: string | null; activeProvider: string | null; paymentAvailable: boolean; configurationMessage: string;
   providers: {id: string; label: string; amount: number; currency: string; available: boolean}[];
 }
 interface OrderPayment extends RedirectPayment { id: string; orderId: string; provider: string; amount: number; currency: string; }
 
-@Component({ standalone: true, imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent, BillingCountryComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
+@Component({ standalone: true, imports: [RouterLink, CurrencyPipe, DatePipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent, BillingCountryComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
 export class OrderCheckoutComponent {
   readonly language = inject(LanguageService);
   readonly billing = inject(BillingCountryService);
@@ -100,7 +102,7 @@ export class OrderCheckoutComponent {
       if (payment.orderId !== this.id()) throw new Error('This payment belongs to a different checkout.');
       this.provider.set(payment.provider);
       if (payment.status === 'completed') {
-        this.quote.update(q => q && {...q, status: 'completed'}); await this.refreshLearning();
+        await this.finishPayment();
       } else if (payment.status === 'failed') {
         this.quote.set(await this.loadQuote()); this.accepted.set(false);
         this.message.set('Payment was cancelled or expired. Review your total before trying again.');
@@ -115,7 +117,7 @@ export class OrderCheckoutComponent {
       const payment = await this.api.request<OrderPayment>('POST', `/checkout/payments/${encodeURIComponent(this.attempt()!)}/resume`);
       if (payment.orderId !== this.id()) throw new Error('This payment belongs to a different checkout.');
       if (payment.status === 'completed') {
-        this.quote.update(q => q && {...q, status: 'completed'}); await this.refreshLearning();
+        await this.finishPayment();
       } else if (payment.status === 'failed') {
         this.quote.set(await this.loadQuote()); this.accepted.set(false);
         this.message.set('The previous payment session expired or was cancelled. Review your total to start a fresh payment.');
@@ -125,6 +127,13 @@ export class OrderCheckoutComponent {
     finally { this.busy.set(false); }
   }
   private async refreshLearning(): Promise<void> { await Promise.all([this.store.refreshPersonal(), this.cart.refresh()]); }
+  private async finishPayment(): Promise<void> {
+    if (this.quote()?.liveSession) this.quote.set(await this.loadQuote());
+    else {
+      this.quote.update(q => q && {...q,status:'completed'});
+      await this.refreshLearning();
+    }
+  }
   async reloadQuote(): Promise<void> {
     this.busy.set(true); this.accepted.set(false); this.error.set('');
     try {

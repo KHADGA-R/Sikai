@@ -1,17 +1,39 @@
 <section class="container checkout-page page-min">
-  <a class="back" routerLink="/cart">{{ language.translate("← Back to cart") }}</a>
+  <a class="back" [routerLink]="quote()?.liveSession ? '/live-classes' : '/cart'">{{ language.translate(quote()?.liveSession ? 'Back to live classes' : '← Back to cart') }}</a>
   @if (loading()) {<div class="checkout-state" role="status">{{ language.translate("Preparing your checkout...") }}</div>}
   @else if (quote(); as q) {
-    @if (complete()) {
+    @if (complete() && q.liveSession; as session) {
+      <div class="checkout-state success" role="status">
+        <h1>{{ language.translate(session.bookingStatus === 'confirmed' ? 'Your live class is booked' : session.bookingStatus === 'cancelled' ? 'Booking cancelled' : 'Payment received. Booking needs review.') }}</h1>
+        <p>{{session.title}} · {{session.start | date:'medium':undefined:language.locale()}}</p>
+        @if (session.bookingStatus === 'confirmed') {
+          <a class="button primary" routerLink="/live-classes" [queryParams]="{view:'bookings',focusSlot:session.slotId}">{{ language.translate('View my classes') }}</a>
+        } @else if (session.bookingStatus === 'needs_attention') {
+          <a class="button primary" routerLink="/orders/refunds">{{ language.translate('View refund requests') }}</a>
+        }
+        <a class="button outline" [routerLink]="['/orders',q.orderId,'receipt']">{{ language.translate('View receipt') }}</a>
+        <a class="button outline" routerLink="/orders">{{ language.translate('Orders & Payments') }}</a>
+      </div>
+    } @else if (complete()) {
       <div class="checkout-state success" role="status"><span class="success-mark" aria-hidden="true">✓</span><span class="eyebrow purple">{{ language.translate("YOUR NEXT CHAPTER") }}</span><h1>{{ language.translate("Your courses are ready!") }}</h1><p>{{ language.translate(q.items.length === 1 ? '{count} course has been added to your learning library.' : '{count} courses have been added to your learning library.', {count:q.items.length}) }}</p><a class="button primary" routerLink="/my-learning">{{ language.translate("Go to my learning") }}</a>
         <div class="purchased-courses">@for (item of q.items; track item.courseId) {<a [routerLink]="['/learn',item.courseId]">{{ language.translate('Start {title} ↗', {title:item.title}) }}</a>}</div>
         <a class="button outline" [routerLink]="['/orders', q.orderId, 'receipt']">{{ language.translate('View receipt') }}</a>
         <a class="button outline" routerLink="/orders">{{ language.translate('Orders & Payments') }}</a>
       </div>
     } @else {
-      <header class="checkout-heading"><span class="eyebrow purple">{{ language.translate("LEARN MORE, TOGETHER") }}</span><h1>{{ language.translate(q.items.length === 1 ? 'One checkout. {count} course.' : 'One checkout. {count} new possibilities.', {count:q.items.length}) }}</h1><p>{{ language.translate("Review all your courses and complete your enrollment.") }}</p></header>
+      @if (q.liveSession; as session) {
+        <header class="checkout-heading">
+          <h1>{{ language.translate('Live class checkout') }}</h1>
+          <p>{{session.title}} · {{session.start | date:'medium':undefined:language.locale()}}</p>
+          @if (session.holdUntil) {
+            <p>{{ language.translate('Seat hold expires') }} · {{session.holdUntil | date:'shortTime':undefined:language.locale()}}</p>
+          }
+        </header>
+      } @else {
+        <header class="checkout-heading"><span class="eyebrow purple">{{ language.translate("LEARN MORE, TOGETHER") }}</span><h1>{{ language.translate(q.items.length === 1 ? 'One checkout. {count} course.' : 'One checkout. {count} new possibilities.', {count:q.items.length}) }}</h1><p>{{ language.translate("Review all your courses and complete your enrollment.") }}</p></header>
+      }
       <div class="checkout-grid"><div class="checkout-main">
-        <section class="checkout-panel"><h2><span class="step-number">1</span> {{ language.translate("Your account") }}</h2><div class="account-row"><span class="account-avatar" aria-hidden="true">{{auth.user()?.name?.charAt(0)}}</span><div><strong>{{auth.user()?.name}}</strong><p>{{auth.user()?.email}}</p></div><span class="account-label">{{ language.translate("Signed in") }}</span></div><p class="small-note">{{ language.translate("All courses will be added to this account.") }}</p></section>
+        <section class="checkout-panel"><h2><span class="step-number">1</span> {{ language.translate("Your account") }}</h2><div class="account-row"><span class="account-avatar" aria-hidden="true">{{auth.user()?.name?.charAt(0)}}</span><div><strong>{{auth.user()?.name}}</strong><p>{{auth.user()?.email}}</p></div><span class="account-label">{{ language.translate("Signed in") }}</span></div><p class="small-note">{{ language.translate(q.liveSession ? 'The booking will be linked to this account.' : 'All courses will be added to this account.') }}</p></section>
         <section class="checkout-panel"><h2><span class="step-number">2</span> {{free() ? language.translate("Complete enrollment") : language.translate("Payment")}}</h2>
           @if (free()) {<div class="payment-notice"><strong>{{q.discountAmount ? language.translate("Your total is covered") : language.translate("All learning. No payment needed.")}}</strong><p>{{q.discountAmount ? language.translate("Your promo code covers the order. No payment details are needed.") : language.translate("Every course in this order is free.")}}</p></div>}
           @else {
@@ -20,21 +42,22 @@
               @for (p of q.providers; track p.id) {<label [class.selected]="provider() === p.id" [class.unavailable]="!p.available"><input type="radio" name="payment-provider" [value]="p.id" [checked]="provider() === p.id" [disabled]="!p.available" (change)="provider.set(p.id); accepted.set(false)"><strong>{{p.label}}</strong><span>{{p.available ? (p.amount | currency:p.currency:'code') : p.id === 'paypal' ? language.translate("Available soon") : language.translate("Unavailable")}}</span></label>}
             </fieldset>
             @if (!q.paymentAvailable) {<p role="status">{{ language.translate(q.configurationMessage) }}</p>}
-            <p class="small-note">{{ language.translate("Your total is fixed when payment starts. One payment covers every course in this order.") }}</p>
+            <p class="small-note">{{ language.translate(q.liveSession ? 'Your seat is confirmed after payment is verified.' : 'Your total is fixed when payment starts. One payment covers every course in this order.') }}</p>
           }
           @if (attempt()) {<app-checkout-payment-status [message]="message()" [busy]="busy()" (verify)="verify()" (resume)="resume()" /><a class="library-link" routerLink="/orders">{{ language.translate('Orders & Payments') }}</a>}
-          @else {<label class="confirm-label"><input type="checkbox" [checked]="accepted()" [disabled]="busy()" (change)="accepted.set($any($event.target).checked)"><span>{{ language.translate("I have reviewed all courses, the total, and the payment currency.") }}</span></label>}
+          @else {<label class="confirm-label"><input type="checkbox" [checked]="accepted()" [disabled]="busy()" (change)="accepted.set($any($event.target).checked)"><span>{{ language.translate(q.liveSession ? 'I have reviewed the session, the total, and the payment currency.' : 'I have reviewed all courses, the total, and the payment currency.') }}</span></label>}
           @if (message() && !attempt()) {<p role="status">{{ language.translate(message()) }}</p>}
         </section>
-      </div><aside class="checkout-panel order-summary"><h2>{{ language.translate('Order summary · {count} courses', {count:q.items.length}) }}</h2>
+      </div><aside class="checkout-panel order-summary"><h2>{{ language.translate(q.liveSession ? 'Order summary' : 'Order summary · {count} courses', {count:q.items.length}) }}</h2>
+        @if(q.liveSession; as session) { <div class="order-course"><div><h3>{{session.title}}</h3><p>{{session.start | date:'medium':undefined:language.locale()}}</p></div></div> }
         <div class="order-items">@for (item of q.items; track item.courseId) {<div class="order-course"><div class="order-art teal"><app-course-artwork [courseId]="item.courseId" [title]="item.title" /></div><div><h3>{{item.title}}</h3><p>{{item.amount === 0 ? language.translate("Free") : (item.amount | currency:'USD')}}</p></div></div>}</div>
-        <app-coupon-entry [orderId]="q.orderId" [couponCode]="q.couponCode ?? null" [locked]="busy() || !!attempt()" (busyChange)="couponBusy.set($event); accepted.set(false)" (changed)="reloadQuote()" />
+        @if(!q.liveSession) { <app-coupon-entry [orderId]="q.orderId" [couponCode]="q.couponCode ?? null" [locked]="busy() || !!attempt()" (busyChange)="couponBusy.set($event); accepted.set(false)" (changed)="reloadQuote()" /> }
         <app-checkout-summary [subtotal]="q.subtotal ?? q.originalAmount" [discount]="q.discountAmount ?? 0" [coupon]="q.couponCode ?? null" [total]="total() ?? null" [currency]="currency() ?? 'USD'" />
         @if (error()) {<p class="error-note" role="alert">{{ language.translate(error()) }}</p>}
         @if (!free() && (selected()?.available || attempt())) {
             <p class="charge-total"><strong>{{ language.translate("Amount charged") }}</strong> {{ total() | currency:(currency() ?? "USD"):"code" }}</p>
           }
-          <button class="button primary full-btn" [disabled]="busy() || couponBusy() || !accepted() || !!attempt() || (!free() && !selected()?.available)" (click)="confirm()">{{busy() ? language.translate("Processing...") : free() ? (q.discountAmount ? language.translate("Complete enrollment") : language.translate("Complete free enrollment")) : language.translate('Pay with {provider}', { provider: selected()?.label ?? language.translate('your payment provider') })}}</button><p class="summary-note">{{free() ? language.translate("No payment required.") : language.translate("All courses unlock after payment is confirmed.")}}</p><a class="browse-link" routerLink="/cart">{{ language.translate("Edit courses in your cart") }}</a>
+          <button class="button primary full-btn" [disabled]="busy() || couponBusy() || !accepted() || !!attempt() || (!free() && !selected()?.available)" (click)="confirm()">{{busy() ? language.translate("Processing...") : free() ? (q.discountAmount ? language.translate("Complete enrollment") : language.translate("Complete free enrollment")) : language.translate('Pay with {provider}', { provider: selected()?.label ?? language.translate('your payment provider') })}}</button><p class="summary-note">{{free() ? language.translate("No payment required.") : language.translate(q.liveSession ? 'After verification, check My Classes for your booking.' : 'All courses unlock after payment is confirmed.')}}</p>@if(!q.liveSession) { <a class="browse-link" routerLink="/cart">{{ language.translate("Edit courses in your cart") }}</a> }
       </aside></div>
     }
   } @else {<div class="checkout-state"><h1>{{ language.translate("Checkout unavailable") }}</h1><p role="alert">{{error() || language.translate("This checkout could not be found.")}}</p><a class="button primary" routerLink="/cart">{{ language.translate("Return to cart") }}</a></div>}

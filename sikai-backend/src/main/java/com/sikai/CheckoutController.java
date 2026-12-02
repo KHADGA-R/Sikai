@@ -14,6 +14,7 @@ import static org.springframework.http.HttpStatus.*;
 @RequestMapping("/api/checkout")
 public class CheckoutController {
     public record Input(@Positive Long courseId,@Size(min=1,max=20) List<@NotNull @Positive Long> courseIds) {}
+    public record LiveInput(@NotNull @Size(max=1000) String goals,@NotBlank @Size(max=100) String timezone) {}
     private final Db db;
     private final CatalogService catalog;
     private final PaymentService payments;
@@ -33,6 +34,10 @@ public class CheckoutController {
     }
     @GetMapping("/orders/{id}")
     public Map<String,Object> order(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) { return orders.owned(id,user); }
+    @PostMapping("/live-sessions/{slotId}/order")
+    public Object liveOrder(@PathVariable String slotId,@Valid @RequestBody LiveInput input,@AuthenticationPrincipal AuthService.User user) {
+        return orders.createLive(slotId,input.goals(),input.timezone(),user);
+    }
     @GetMapping("/orders/{id}/quote")
     public Object quoteOrder(@PathVariable String id,@RequestParam(required=false) String billingCountry,@AuthenticationPrincipal AuthService.User user) { return payments.quoteOrder(id,user,billingCountry); }
     @GetMapping("/orders")
@@ -48,7 +53,7 @@ public class CheckoutController {
     }
     @GetMapping("/pending")
     public Object pending(@AuthenticationPrincipal AuthService.User user) {
-        return db.list("SELECT DISTINCT o.id,o.course_title AS title,o.amount,o.currency,(SELECT COUNT(*) FROM checkout_order_item i WHERE i.order_id=o.id) AS \"courseCount\" FROM checkout_order o JOIN checkout_payment p ON p.order_id=o.id WHERE o.user_id=? AND o.status='pending' AND p.status IN ('creating','pending') ORDER BY o.id",user.id());
+        return db.list("SELECT DISTINCT o.id,o.course_title AS title,o.amount,o.currency,(SELECT COUNT(*) FROM checkout_order_item i WHERE i.order_id=o.id) AS \"courseCount\" FROM checkout_order o JOIN checkout_payment p ON p.order_id=o.id WHERE o.user_id=? AND o.live_slot_id IS NULL AND o.status='pending' AND p.status IN ('creating','pending') ORDER BY o.id",user.id());
     }
     @PostMapping("/orders/{id}/complete") @Transactional
     public Object complete(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) {

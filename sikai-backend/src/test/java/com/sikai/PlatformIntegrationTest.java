@@ -273,7 +273,7 @@ class PlatformIntegrationTest {
             if (hour<3) request("POST","/api/live-classes/bookings",student,Map.of("slotId",slot,"goals","","timezone","UTC"),201);
         }
         request("POST","/api/live-classes/slots",other,Map.of("start",start,"minutes",30,"meetingUrl",""),201);
-        var classes=request("GET","/api/live-classes/discovery",null,null,200);
+        var classes=request("GET","/api/live-classes/discovery?subject=Music",null,null,200);
         assertThat(classes).hasSize(5);
         assertThat(classes.get(0).get("teacherId").asText()).isEqualTo(otherId);
         assertThat(classes.get(0).get("start").asLong()).isEqualTo(start);

@@ -14,14 +14,35 @@ public class CheckoutOrders {
     private final CatalogService catalog;
     private final NotificationService notifications;
     private final CouponService coupons;
-    private static final String SELECT="SELECT id,order_number,course_id AS \"courseId\",course_title AS \"courseTitle\",subtotal,discount_amount AS \"discountAmount\",coupon_code AS \"couponCode\",amount,currency,status,created_at AS \"createdAt\",completed_at AS \"completedAt\" FROM checkout_order";
-    public CheckoutOrders(Db db,CatalogService catalog,NotificationService notifications,CouponService coupons) { this.db=db; this.catalog=catalog; this.notifications=notifications; this.coupons=coupons; }
+    private final LiveService live;
+    private static final String SELECT="SELECT id,order_number,course_id AS \"courseId\",course_title AS \"courseTitle\",subtotal,discount_amount AS \"discountAmount\",coupon_code AS \"couponCode\",amount,currency,status,created_at AS \"createdAt\",completed_at AS \"completedAt\",live_slot_id,booking_id,seat_hold_until FROM checkout_order";
+    public CheckoutOrders(Db db,CatalogService catalog,NotificationService notifications,CouponService coupons,LiveService live) { this.db=db; this.catalog=catalog; this.notifications=notifications; this.coupons=coupons; this.live=live; }
 
     public List<Map<String,Object>> items(String orderId) {
         return db.list("SELECT course_id AS \"courseId\",course_title AS title,amount FROM checkout_order_item WHERE order_id=? ORDER BY course_id",orderId);
     }
     public Map<String,Object> owned(String id,AuthService.User user) {
-        var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id()); order.put("items",items(id)); return publicNumber(order);
+        var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id()); order.put("items",items(id)); return describe(order);
+    }
+
+    private Map<String,Object> describe(Map<String,Object> order) {
+        publicNumber(order);
+        Object slotId=order.remove("live_slot_id"),bookingId=order.remove("booking_id"),hold=order.remove("seat_hold_until");
+        if (slotId instanceof String id) {
+            var slot=live.paidSession(id);
+            var details=new LinkedHashMap<String,Object>();
+            details.put("slotId",id);
+            details.put("title",order.get("courseTitle"));
+            details.put("start",slot.start());
+            details.put("end",slot.end());
+            details.put("bookingId",bookingId);
+            details.put("holdUntil",hold);
+            boolean confirmed=bookingId!=null && db.exists("SELECT id FROM booking WHERE id=? AND status='confirmed'",bookingId);
+            details.put("bookingStatus",confirmed?"confirmed":bookingId!=null?"cancelled":
+                "completed".equals(order.get("status"))?"needs_attention":"pending");
+            order.put("liveSession",details);
+        }
+        return order;
     }
 
     public Object history(int page,boolean paidOnly,AuthService.User user) {
@@ -65,7 +86,7 @@ public class CheckoutOrders {
     }
 
     private void addHistoryDetails(Map<String,Object> order,AuthService.User user) {
-        publicNumber(order);
+        describe(order);
         String id=order.get("id").toString();
         order.put("items",db.list("""
             SELECT i.course_id AS "courseId",i.course_title AS title,i.amount,
@@ -112,9 +133,54 @@ public class CheckoutOrders {
         for(var course:courses) db.update("INSERT INTO checkout_order_item(order_id,course_id,course_title,amount) VALUES (?,?,?,?)",id,course.get("id"),course.get("title"),course.get("price"));
         return owned(id,user);
     }
+
+    @Transactional
+    public Map<String,Object> createLive(String slotId,String goals,String timezone,AuthService.User user) {
+        Db.require("student".equals(user.role()),FORBIDDEN,"Sign in as a student to book this session");
+        live.validateBookingTimezone(timezone);
+        live.lockSchedule();
+        db.one("SELECT id FROM app_user WHERE id=? FOR UPDATE",user.id());
+        var slot=live.paidSession(slotId);
+        String key="live:"+slotId;
+        var existing=db.list("SELECT id,status,seat_hold_until FROM checkout_order WHERE user_id=? AND basket_key=?",user.id(),key);
+        String id=existing.isEmpty()?Db.id():(String)existing.get(0).get("id");
+        long now=System.currentTimeMillis();
+        if(!existing.isEmpty() && ("completed".equals(existing.get(0).get("status")) ||
+            db.exists("SELECT id FROM checkout_payment WHERE order_id=? AND status IN ('creating','pending')",id) ||
+            ((Number)existing.get(0).get("seat_hold_until")).longValue()>now)) return owned(id,user);
+        Db.require(live.paidSeatAvailable(slot,user,id),CONFLICT,"This class no longer has a seat available for you");
+        long until=Math.min(slot.start(),now+900_000L);
+        if(existing.isEmpty()) {
+            db.update("""
+                INSERT INTO checkout_order(id,user_id,course_title,amount,subtotal,currency,status,created_at,basket_key,
+                                           live_slot_id,seat_hold_until,booking_goals,booking_timezone)
+                VALUES(?,?,?,?,?,'USD','pending',?,?,?,?,?,?)
+                """,id,user.id(),slot.title(),slot.price(),slot.price(),now,key,slotId,until,goals.trim(),timezone);
+        } else db.update("UPDATE checkout_order SET seat_hold_until=?,booking_goals=?,booking_timezone=? WHERE id=?",
+            until,goals.trim(),timezone,id);
+        return owned(id,user);
+    }
+
+    void lockScheduleFor(String orderId,AuthService.User user) {
+        if(db.exists("SELECT id FROM checkout_order WHERE id=? AND user_id=? AND live_slot_id IS NOT NULL",orderId,user.id()))
+            live.lockSchedule();
+    }
+
+    public void checkSeatHold(String orderId,AuthService.User user) {
+        var rows=db.list("SELECT seat_hold_until FROM checkout_order WHERE id=? AND user_id=? AND live_slot_id IS NOT NULL",orderId,user.id());
+        if(!rows.isEmpty()) Db.require(rows.get(0).get("seat_hold_until") instanceof Number hold && hold.longValue()>System.currentTimeMillis(),
+            CONFLICT,"The seat hold expired. Check the payment status or return to Live Classes.");
+    }
     /** Called under the buyer lock before any new payment or free fulfillment. */
     public void validate(String orderId,AuthService.User user) {
-        var order=owned(orderId,user); var lines=items(orderId); BigDecimal total=BigDecimal.ZERO;
+        var order=owned(orderId,user);
+        if(order.get("liveSession") instanceof Map<?,?> session) {
+            checkSeatHold(orderId,user);
+            var slot=live.paidSession(session.get("slotId").toString());
+            Db.require(live.paidSeatAvailable(slot,user,orderId),CONFLICT,"This class no longer has a seat available for you");
+            return;
+        }
+        var lines=items(orderId); BigDecimal total=BigDecimal.ZERO;
         Db.require(!lines.isEmpty(),CONFLICT,"Checkout has no courses");
         for(var item:lines) {
             long id=((Number)item.get("courseId")).longValue();
@@ -133,6 +199,20 @@ public class CheckoutOrders {
     }
     /** Caller holds the buyer lock; all items and the receipt commit in the same transaction. */
     public void fulfill(String orderId,AuthService.User user) {
+        var order=db.one("SELECT live_slot_id,booking_goals,booking_timezone FROM checkout_order WHERE id=? AND user_id=?",orderId,user.id());
+        if(order.get("live_slot_id") instanceof String id) {
+            String booking=live.confirmPaidSeat(live.paidSession(id),user,(String)order.get("booking_goals"),(String)order.get("booking_timezone"),orderId);
+            long completed=System.currentTimeMillis();
+            db.update("UPDATE checkout_order SET status='completed',completed_at=?,booking_id=?,seat_hold_until=NULL WHERE id=?",
+                completed,booking,orderId);
+            if(booking==null) {
+                db.update("""
+                    INSERT INTO order_support_request(id,order_id,kind,message,created_at)
+                    VALUES(?,?,'refund',?,?)
+                    """,Db.id(),orderId,"Payment settled after the class could no longer be booked. Review the original charge.",completed);
+            }
+            return;
+        }
         coupons.complete(orderId,user);
         for(var item:items(orderId)) {
             long courseId=((Number)item.get("courseId")).longValue();

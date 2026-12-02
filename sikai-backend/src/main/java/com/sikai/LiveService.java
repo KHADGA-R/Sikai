@@ -17,7 +17,9 @@ public class LiveService {
     public record TeacherInput(@NotBlank String subject,@NotBlank @Size(max=1000) String bio,@NotBlank @Size(max=120) String languages,@Size(max=300000) String photoUrl) {}
     /** Start is epoch milliseconds; duration is one of the supported minute values. */
     public record SlotInput(long start,int minutes,@NotNull @Size(max=2048) String meetingUrl,@Min(1) @Max(50) Integer capacity,
-                            Boolean sikaiVideo,@Size(max=80) String demoSubject,@Size(max=80) String demoLevel) {}
+                            Boolean sikaiVideo,@Size(max=80) String demoSubject,@Size(max=80) String demoLevel,
+                            @Size(max=120) String paidTitle,@DecimalMin("0.01") @Digits(integer=7,fraction=2) java.math.BigDecimal paidPrice,
+                            @Size(max=120) String sessionTitle,@Size(max=80) String sessionSubject) {}
     public record CohortInput(@NotBlank @Size(max=120) String title,@NotBlank @Size(max=100) String timezone,
         @Min(2) @Max(26) int sessions,@NotNull @jakarta.validation.Valid SlotInput first) {}
     public record CohortEnrollment(@NotNull @Size(max=1000) String goals,@NotBlank @Size(max=100) String timezone) {}
@@ -28,8 +30,12 @@ public class LiveService {
                             String replacing,@Size(max=100) String demoCampaign) {}
     static final String TEACHERS="SELECT t.id,t.owner_id AS \"ownerId\",u.name,t.subject,t.bio,t.languages,t.photo_url AS \"photoUrl\" FROM teacher t JOIN app_user u ON u.id=t.owner_id";
     private static final String BOOKED="(SELECT COUNT(*) FROM booking b WHERE b.slot_id=s.id AND b.status='confirmed')";
-    private static final String SLOT_FIELDS="SELECT s.id,s.teacher_id AS \"teacherId\",s.start_at AS start,s.end_at AS \"end\",s.closed,s.capacity,s.cohort_id AS \"cohortId\",c.title AS \"cohortTitle\",s.demo_subject AS \"demoSubject\",s.demo_level AS \"demoLevel\",s.capacity-"+BOOKED+" AS \"seatsRemaining\"";
-    private static final String SLOT_FROM=" FROM live_slot s LEFT JOIN live_cohort c ON c.id=s.cohort_id";
+    private static final String HELD="""
+        (SELECT COUNT(*) FROM checkout_order h WHERE h.live_slot_id=s.id AND h.status='pending'
+            AND h.seat_hold_until > (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000))
+        """;
+    private static final String SLOT_FIELDS="SELECT s.id,s.teacher_id AS \"teacherId\",s.start_at AS start,s.end_at AS \"end\",s.closed,s.capacity,s.cohort_id AS \"cohortId\",c.title AS \"cohortTitle\",s.session_title AS \"sessionTitle\",COALESCE(s.demo_subject,s.session_subject,profile.subject) AS subject,s.demo_subject AS \"demoSubject\",s.demo_level AS \"demoLevel\",s.paid_title AS \"paidTitle\",s.paid_price AS \"paidPrice\",s.capacity-"+BOOKED+"-"+HELD+" AS \"seatsRemaining\"";
+    private static final String SLOT_FROM=" FROM live_slot s JOIN teacher profile ON profile.id=s.teacher_id LEFT JOIN live_cohort c ON c.id=s.cohort_id";
     static final String SLOTS=SLOT_FIELDS+SLOT_FROM;
     private static final String PRIVATE_SLOTS=SLOT_FIELDS+",s.meeting_url AS \"meetingUrl\",s.sikai_video AS \"sikaiVideo\""+SLOT_FROM;
     static final String BOOKINGS="SELECT b.id,b.slot_id AS \"slotId\",b.student_id AS \"studentId\",u.name AS \"studentName\",u.email AS \"studentEmail\",b.goals,b.timezone,b.status,b.joined_at AS \"joinedAt\",b.attendance,b.demo_campaign AS \"demoCampaign\" FROM booking b JOIN app_user u ON u.id=b.student_id";
@@ -47,7 +53,7 @@ public class LiveService {
     /** List future slots with seats available, omitting meeting URLs. */
     public Object slots() {
         long now=System.currentTimeMillis();
-        return db.list(SLOTS+" WHERE s.closed=FALSE AND s.start_at>? AND "+BOOKED+"<s.capacity "+"""
+        return db.list(SLOTS+" WHERE s.closed=FALSE AND s.start_at>? AND "+BOOKED+"+"+HELD+"<s.capacity "+"""
             AND NOT EXISTS (SELECT 1 FROM live_slot sibling WHERE sibling.cohort_id=s.cohort_id
               AND sibling.closed=FALSE AND sibling.start_at>? AND
               (SELECT COUNT(*) FROM booking b WHERE b.slot_id=sibling.id AND b.status='confirmed')>=sibling.capacity)
@@ -55,8 +61,9 @@ public class LiveService {
             """,now,now);
     }
 
-    /** Return the next five open class times, with aggregate booking activity for each teacher. */
-    public Object discovery() {
+    /** Show the five nearest times plus the nearest open session for each other available subject. */
+    public Object discovery(String subject) {
+        if (subject!=null) catalog.classification(subject,null);
         long now = System.currentTimeMillis();
         return db.list("""
             WITH activity AS (
@@ -64,24 +71,38 @@ public class LiveService {
                 FROM booking b JOIN live_slot s ON s.id = b.slot_id
                 WHERE b.status = 'confirmed' AND b.created_at >= ?
                 GROUP BY s.teacher_id
-            )
-            SELECT s.id AS "slotId", t.id AS "teacherId", u.name AS "teacherName", t.subject,
+            ), available AS (
+            SELECT s.id AS "slotId", t.id AS "teacherId", u.name AS "teacherName",
+                   COALESCE(s.demo_subject,s.session_subject,t.subject) AS subject,
+                   COALESCE(s.paid_title,c.title,s.session_title) AS title,s.capacity,
+                   s.capacity-%s-%s AS "seatsRemaining",s.paid_price AS price,
+                   (s.demo_subject IS NOT NULL) AS demo,(s.cohort_id IS NOT NULL) AS series,
                    s.start_at AS "start", s.end_at AS "end", COALESCE(a.recent_bookings, 0) AS "recentBookings"
             FROM live_slot s
             JOIN teacher t ON t.id = s.teacher_id
             JOIN app_user u ON u.id = t.owner_id
+            LEFT JOIN live_cohort c ON c.id=s.cohort_id
             LEFT JOIN activity a ON a.teacher_id = t.id
-            WHERE s.closed = FALSE AND s.demo_subject IS NULL AND s.start_at > ?
-              AND (SELECT COUNT(*) FROM booking b WHERE b.slot_id = s.id AND b.status = 'confirmed') < s.capacity
+            WHERE s.closed = FALSE AND s.start_at > ?
+              AND COALESCE(s.demo_subject,s.session_subject,t.subject)=COALESCE(?,s.demo_subject,s.session_subject,t.subject)
+              AND %s+%s < s.capacity
               AND NOT EXISTS (
                   SELECT 1 FROM live_slot sibling WHERE sibling.cohort_id=s.cohort_id
                     AND sibling.closed=FALSE AND sibling.start_at>?
                     AND (sibling.start_at<s.start_at OR
                          (SELECT COUNT(*) FROM booking b WHERE b.slot_id=sibling.id AND b.status='confirmed')>=sibling.capacity)
               )
-            ORDER BY s.start_at, s.id
-            LIMIT 5
-            """, now - Duration.ofDays(30).toMillis(), now, now);
+            ), ranked AS (
+                SELECT available.*,
+                       ROW_NUMBER() OVER (ORDER BY "start","slotId") AS chronological_rank,
+                       ROW_NUMBER() OVER (PARTITION BY subject ORDER BY "start","slotId") AS subject_rank
+                FROM available
+            )
+            SELECT "slotId","teacherId","teacherName",subject,title,capacity,"seatsRemaining",price,demo,series,
+                   "start","end","recentBookings"
+            FROM ranked WHERE chronological_rank<=5 OR subject_rank=1
+            ORDER BY "start","slotId"
+            """.formatted(BOOKED,HELD,BOOKED,HELD), now - Duration.ofDays(30).toMillis(), now, subject, now);
     }
 
     /**
@@ -110,14 +131,15 @@ public class LiveService {
 
     @Transactional public Object addCohort(CohortInput input,AuthService.User user) {
         catalog.instructor(user); lock();
-        Db.require(input.first.demoSubject==null && input.first.demoLevel==null,BAD_REQUEST,"Publish demo classes as individual sessions");
+        Db.require(input.first.demoSubject==null && input.first.demoLevel==null && input.first.paidPrice==null &&
+            input.first.paidTitle==null,BAD_REQUEST,"Publish demo and paid classes as individual sessions");
         var zone=zone(input.timezone);
         String teacher=teacherId(user), cohort=Db.id();
         db.update("INSERT INTO live_cohort(id,teacher_id,title,timezone) VALUES (?,?,?,?)",cohort,teacher,input.title.trim(),zone.getId());
         var first=Instant.ofEpochMilli(input.first.start).atZone(zone);
         for(int week=0;week<input.sessions;week++) {
             var slot=input.first;
-            createSlot(new SlotInput(first.plusWeeks(week).toInstant().toEpochMilli(),slot.minutes,slot.meetingUrl,slot.capacity,slot.sikaiVideo,null,null),user,teacher,cohort);
+            createSlot(new SlotInput(first.plusWeeks(week).toInstant().toEpochMilli(),slot.minutes,slot.meetingUrl,slot.capacity,slot.sikaiVideo,null,null,null,null,null,slot.sessionSubject),user,teacher,cohort);
         }
         return Map.of("id",cohort);
     }
@@ -134,8 +156,13 @@ public class LiveService {
     private String createSlot(SlotInput input,AuthService.User user,String tid,String cohortId) {
         safeUrl(input.meetingUrl);
         boolean demo=input.demoSubject!=null;
+        String subject=demo?input.demoSubject:input.sessionSubject;
+        if(subject!=null) catalog.classification(subject,null);
+        else subject=(String)db.one("SELECT subject FROM teacher WHERE id=?",tid).get("subject");
+        boolean paid=input.paidPrice!=null;
+        Db.require(!paid || !demo && input.paidTitle!=null && !input.paidTitle.isBlank(),BAD_REQUEST,"Enter a title for the paid session");
+        Db.require(paid || input.paidTitle==null,BAD_REQUEST,"Enter a price for the paid session");
         if (demo) {
-            catalog.classification(input.demoSubject,null);
             Db.require(input.demoLevel!=null && !input.demoLevel.isBlank(),BAD_REQUEST,"Enter a grade or skill level for the demo");
         } else Db.require(input.demoLevel==null,BAD_REQUEST,"Choose a demo subject first");
         var durations=demo?Set.of(15,30):Set.of(30,45,60,90);
@@ -149,9 +176,10 @@ public class LiveService {
         Db.require(!sikaiVideo || video.configured(),SERVICE_UNAVAILABLE,"Sikai Video is not configured");
         Db.require(!sikaiVideo || input.meetingUrl.isBlank(),BAD_REQUEST,"Choose Sikai Video or a meeting link");
         String id=Db.id(); db.update("""
-            INSERT INTO live_slot(id,teacher_id,start_at,end_at,meeting_url,capacity,sikai_video,cohort_id,demo_subject,demo_level)
-            VALUES (?,?,?,?,?,?,?,?,?,?)
-            """,id,tid,input.start,end,input.meetingUrl.trim(),capacity,sikaiVideo,cohortId,input.demoSubject,demo?input.demoLevel.trim():null);
+            INSERT INTO live_slot(id,teacher_id,start_at,end_at,meeting_url,capacity,sikai_video,cohort_id,demo_subject,demo_level,paid_title,paid_price,session_title,session_subject)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,id,tid,input.start,end,input.meetingUrl.trim(),capacity,sikaiVideo,cohortId,input.demoSubject,demo?input.demoLevel.trim():null,
+            paid?input.paidTitle.trim():null,input.paidPrice,input.sessionTitle==null || input.sessionTitle.isBlank()?null:input.sessionTitle.trim(),subject);
         return id;
     }
 
@@ -159,20 +187,22 @@ public class LiveService {
         lock();
         slotOwner(id,user);
         catalog.classification(input.subject,null);
-        var slot=db.one("SELECT start_at,end_at,closed,cohort_id,demo_subject FROM live_slot WHERE id=?",id);
+        var slot=db.one("SELECT start_at,end_at,closed,cohort_id,demo_subject,paid_price FROM live_slot WHERE id=?",id);
         long start=((Number)slot.get("start_at")).longValue();
         long duration=((Number)slot.get("end_at")).longValue()-start;
         Db.require(start>System.currentTimeMillis() && Boolean.FALSE.equals(slot.get("closed")) &&
-            slot.get("cohort_id")==null && slot.get("demo_subject")==null && Set.of(900_000L,1_800_000L).contains(duration),
+            slot.get("cohort_id")==null && slot.get("demo_subject")==null && slot.get("paid_price")==null && Set.of(900_000L,1_800_000L).contains(duration),
             CONFLICT,"Choose an upcoming standalone 15- or 30-minute slot");
         Db.require(!db.exists("SELECT id FROM booking WHERE slot_id=?",id),CONFLICT,"Publish a new demo time for a slot with booking history");
-        db.update("UPDATE live_slot SET demo_subject=?,demo_level=? WHERE id=?",input.subject,input.level.trim(),id);
+        db.update("UPDATE live_slot SET demo_subject=?,demo_level=?,session_subject=? WHERE id=?",input.subject,input.level.trim(),input.subject,id);
     }
 
     /** Close an owned slot while retaining booking history; confirmed bookings block withdrawal. */
     @Transactional public void removeSlot(String id,AuthService.User user) {
         lock(); slotOwner(id,user);
         Db.require(!db.exists("SELECT id FROM booking WHERE slot_id=? AND status='confirmed'",id),CONFLICT,"Cancel active bookings first");
+        Db.require(!db.exists("SELECT id FROM checkout_order WHERE live_slot_id=? AND status='pending' AND seat_hold_until>?",
+            id,System.currentTimeMillis()),CONFLICT,"A student is checking out for this session");
         db.update("UPDATE live_slot SET closed=TRUE WHERE id=?",id);
     }
 
@@ -229,6 +259,7 @@ public class LiveService {
 
     private String bookSlot(BookInput input,AuthService.User user,String cohortId) {
         var slot=db.one("SELECT s.*,t.owner_id FROM live_slot s JOIN teacher t ON t.id=s.teacher_id WHERE s.id=?",input.slotId);
+        Db.require(slot.get("paid_price")==null,CONFLICT,"Use checkout to book this paid session");
         Db.require(Objects.equals(slot.get("cohort_id"),cohortId),CONFLICT,"Enroll in the full series to book these sessions");
         long start=((Number)slot.get("start_at")).longValue(),end=((Number)slot.get("end_at")).longValue();
         Db.require(start>System.currentTimeMillis() && !Boolean.TRUE.equals(slot.get("closed")),CONFLICT,"Slot is closed or has started");
@@ -242,7 +273,8 @@ public class LiveService {
             Db.require(old.get("cohort_id")==null,CONFLICT,"Ask your teacher to reschedule a series session");
             Db.require(old.get("student_id").equals(user.id()) && old.get("status").equals("confirmed") && ((Number)old.get("start_at")).longValue()>System.currentTimeMillis(),CONFLICT,"Only your upcoming confirmed bookings can be rescheduled");
             Db.require(!old.get("slot_id").equals(input.slotId),CONFLICT,"Choose a different slot");
-            var priorSlot=db.one("SELECT demo_subject FROM live_slot WHERE id=?",old.get("slot_id"));
+            var priorSlot=db.one("SELECT demo_subject,paid_price FROM live_slot WHERE id=?",old.get("slot_id"));
+            Db.require(priorSlot.get("paid_price")==null,CONFLICT,"Contact order support to change a paid booking");
             Db.require(Objects.equals(priorSlot.get("demo_subject"),subject),CONFLICT,"Choose a new time for the same class type and demo subject");
         }
         if(subject!=null) {
@@ -270,6 +302,47 @@ public class LiveService {
      */
     private boolean busy(String user,long start,long end,String exclude,String teachingSlot) {
         return db.exists("SELECT b.id FROM booking b JOIN live_slot s ON s.id=b.slot_id JOIN teacher t ON t.id=s.teacher_id WHERE b.status='confirmed' AND b.id<>? AND s.start_at<? AND s.end_at>? AND (b.student_id=? OR (t.owner_id=? AND s.id<>?))",exclude,end,start,user,user,teachingSlot);
+    }
+
+    void lockSchedule() { lock(); }
+
+    record PaidSession(String id,String title,java.math.BigDecimal price,long start,long end,int capacity,String owner,boolean closed) {}
+
+    PaidSession paidSession(String id) {
+        var row=db.one("""
+            SELECT s.id,s.paid_title,s.paid_price,s.start_at,s.end_at,s.capacity,s.closed,t.owner_id
+            FROM live_slot s JOIN teacher t ON t.id=s.teacher_id WHERE s.id=? AND s.paid_price IS NOT NULL
+            """,id);
+        return new PaidSession(id,(String)row.get("paid_title"),(java.math.BigDecimal)row.get("paid_price"),
+            ((Number)row.get("start_at")).longValue(),((Number)row.get("end_at")).longValue(),
+            ((Number)row.get("capacity")).intValue(),(String)row.get("owner_id"),Boolean.TRUE.equals(row.get("closed")));
+    }
+
+    boolean paidSeatAvailable(PaidSession slot,AuthService.User user,String orderId) {
+        if (slot.closed() || slot.start()<=System.currentTimeMillis() || slot.owner().equals(user.id()) ||
+            busy(user.id(),slot.start(),slot.end(),"","") || busy(slot.owner(),slot.start(),slot.end(),"",slot.id())) return false;
+        if (db.exists("""
+            SELECT o.id FROM checkout_order o JOIN live_slot s ON s.id=o.live_slot_id
+            WHERE o.user_id=? AND o.id<>? AND o.status='pending' AND o.seat_hold_until>?
+              AND s.start_at<? AND s.end_at>?
+            """,user.id(),orderId,System.currentTimeMillis(),slot.end(),slot.start())) return false;
+        var booked=db.one("""
+            SELECT (SELECT COUNT(*) FROM booking WHERE slot_id=? AND status='confirmed') +
+                   (SELECT COUNT(*) FROM checkout_order WHERE live_slot_id=? AND id<>? AND status='pending' AND seat_hold_until>?) AS used
+            """,slot.id(),slot.id(),orderId,System.currentTimeMillis());
+        return ((Number)booked.get("used")).intValue()<slot.capacity();
+    }
+
+    void validateBookingTimezone(String timezone) { zone(timezone); }
+
+    String confirmPaidSeat(PaidSession slot,AuthService.User user,String goals,String timezone,String orderId) {
+        if (!paidSeatAvailable(slot,user,orderId)) return null;
+        String id=Db.id();
+        db.update("""
+            INSERT INTO booking(id,slot_id,student_id,goals,timezone,status,created_at) VALUES(?,?,?,?,?,'confirmed',?)
+            """,id,slot.id(),user.id(),goals,timezone,System.currentTimeMillis());
+        notifications.liveEvent(id,"live_booked",id,user.id());
+        return id;
     }
 
     /** Load participant-only bookings and attach their messages and private slot details. */
@@ -363,6 +436,7 @@ public class LiveService {
     /** Serialize cancellation and permit it only for a participant's upcoming confirmed booking. */
     @Transactional public void cancel(String id,AuthService.User user) {
         lock(); var booking=participant(id,user);
+        Db.require(!db.exists("SELECT id FROM checkout_order WHERE booking_id=?",id),CONFLICT,"Contact order support to cancel a paid booking");
         Db.require(booking.get("status").equals("confirmed") && ((Number)booking.get("start_at")).longValue()>System.currentTimeMillis(),CONFLICT,"Only upcoming confirmed classes can be cancelled");
         db.update("UPDATE booking SET status='cancelled' WHERE id=?",id);
         notifications.liveEvent(id,"live_cancelled",id,user.id());
@@ -392,7 +466,7 @@ public class LiveService {
     /** List teaching availability and meeting links only for the current instructor owner. */
     public Object ownSlots(AuthService.User user) {
         catalog.instructor(user);
-        var slots=db.list(PRIVATE_SLOTS+" JOIN teacher t ON t.id=s.teacher_id WHERE t.owner_id=? ORDER BY s.start_at",user.id());
+        var slots=db.list(PRIVATE_SLOTS+" WHERE profile.owner_id=? ORDER BY s.start_at",user.id());
         slots.forEach(this::setClassroomAvailability);
         return slots;
     }

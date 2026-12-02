@@ -3,15 +3,25 @@ export interface Teacher { id: string; ownerId: string; name: string; subject: s
 export function safeTeacherPhoto(value: unknown): value is string {
   return typeof value === 'string' && (value === '' || value.length <= 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value));
 }
-export interface LiveSlot { id: string; teacherId: string; start: number; end: number; meetingUrl: string; closed?: boolean; capacity?: number; seatsRemaining?: number; classroomAvailable?: boolean; sikaiVideo?: boolean; cohortId?: string | null; cohortTitle?: string | null; demoSubject?: string | null; demoLevel?: string | null; }
+export interface LiveSlot { id: string; teacherId: string; start: number; end: number; meetingUrl: string; closed?: boolean; capacity?: number; seatsRemaining?: number; classroomAvailable?: boolean; sikaiVideo?: boolean; cohortId?: string | null; cohortTitle?: string | null; demoSubject?: string | null; demoLevel?: string | null; paidTitle?: string | null; paidPrice?: number | null; sessionTitle?: string | null; subject?: string; }
 export interface LiveClassDiscovery {
   slotId: string;
   teacherId: string;
   teacherName: string;
   subject: string;
+  title: string | null;
+  capacity: number;
+  seatsRemaining: number;
+  price: number | null;
+  demo: boolean;
+  series: boolean;
   start: number;
   end: number;
   recentBookings: number;
+}
+export interface LiveOrderSession {
+  slotId: string; title: string; start: number; end: number; bookingId: string | null; holdUntil: number | null;
+  bookingStatus: 'pending' | 'confirmed' | 'cancelled' | 'needs_attention';
 }
 export interface ClassMessage { id: string; senderId: string; senderName: string; text: string; sentAt: number; }
 export interface Booking { id: string; slotId: string; studentId: string; studentName: string; studentEmail?: string; timezone?: string; goals: string; status: 'confirmed' | 'cancelled'; messages: ClassMessage[]; joinedAt?: number | null; attendance?: 'present' | 'absent' | 'excused' | null; }

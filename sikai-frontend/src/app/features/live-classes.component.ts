@@ -1,6 +1,6 @@
 import { LanguageService } from '../core/language.service';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
@@ -8,12 +8,13 @@ import { CATEGORY_NAMES } from '../core/categories';
 import { LiveClassesService } from '../core/live-classes.service';
 import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, safeMeetingUrl } from '../core/live-classes';
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
+@Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet, CurrencyPipe], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
 export class LiveClassesComponent implements OnDestroy {
   readonly language = inject(LanguageService);
   readonly live = inject(LiveClassesService); readonly auth = inject(AuthService); private readonly router = inject(Router); private readonly route = inject(ActivatedRoute);
   readonly aboutPage = this.route.snapshot.data['view'] === 'profile';
   readonly demoPage = this.route.snapshot.data['demoOnly'] === true;
+  readonly allOfferings = this.route.snapshot.queryParamMap.get('show') === 'all';
   private readonly campaign = this.route.snapshot.queryParamMap.get('utm_campaign')?.slice(0,100);
   get fromMyCourses(): boolean { return this.route.snapshot.queryParamMap.get('from') === 'my-courses'; }
   readonly categories = CATEGORY_NAMES;
@@ -24,9 +25,15 @@ export class LiveClassesComponent implements OnDestroy {
   readonly busy = signal(false); readonly error = signal(''); readonly notice = signal(''); readonly selectedSlot = signal(''); readonly rescheduling = signal('');
   goals = ''; start = ''; minutes = 45; capacity: number | null = 1; meetingUrl = ''; bio = ''; languages = ''; teachingSubject = 'Culture & Heritage';
   sikaiVideo = false;
-  publishingDemo = false;
-  demoSubject = '';
+  offeringType: 'regular' | 'demo' | 'paid' | 'paid-group' = 'regular';
+  get publishingDemo(): boolean { return this.offeringType === 'demo'; }
+  get publishingPaid(): boolean { return this.offeringType === 'paid' || this.publishingPaidGroup; }
+  get publishingPaidGroup(): boolean { return this.offeringType === 'paid-group'; }
+  offeringSubject = '';
   demoLevel = '';
+  sessionTitle = '';
+  paidTitle = '';
+  paidPrice: number | null = null;
   series = false; cohortTitle = ''; sessionCount: number | null = 6;
   readonly editingSession = signal('');
   sessionStart = '';
@@ -45,9 +52,12 @@ export class LiveClassesComponent implements OnDestroy {
     slot.start > this.now() && (slot.seatsRemaining ?? 1) > 0 &&
     (this.replacingDemo() ? slot.demoSubject === this.replacingDemo() : this.subject() === 'All' || slot.demoSubject === this.subject())));
   readonly teachers = computed(() => this.live.state().teachers.filter(teacher => {
-    const demos = this.browseDemos() ? this.openDemos().filter(slot => slot.teacherId === teacher.id) : [];
-    const matches = this.browseDemos() ? demos.length > 0 : this.subject() === 'All' || teacher.subject === this.subject();
-    const keywords = [teacher.name,teacher.subject,teacher.languages,...demos.map(slot => slot.demoSubject)].join(' ');
+    const demos = this.browseDemos() || this.allOfferings ? this.openDemos().filter(slot => slot.teacherId === teacher.id) : [];
+    const subjects = this.live.state().slots.filter(slot => slot.teacherId === teacher.id && !slot.demoSubject &&
+      !slot.closed && slot.start > this.now() && (slot.seatsRemaining ?? 1) > 0).map(slot => slot.subject ?? teacher.subject);
+    const matches = this.browseDemos() ? demos.length > 0 : this.subject() === 'All' || teacher.subject === this.subject() ||
+      subjects.includes(this.subject()) || demos.length > 0;
+    const keywords = [teacher.name,teacher.subject,teacher.languages,...subjects,...demos.map(slot => slot.demoSubject)].join(' ');
     return matches && keywords.toLowerCase().includes(this.query().trim().toLowerCase());
   }));
   readonly selectedTeacher = computed(() => this.live.state().teachers.find(t => t.id === this.teacherId()));
@@ -58,7 +68,10 @@ export class LiveClassesComponent implements OnDestroy {
       .map(booking => state.slots.find(slot => slot.id === booking.slotId)?.cohortId));
     return state.slots.filter(slot => !slot.closed && slot.teacherId === this.teacherId() && slot.start > this.now() &&
       (slot.seatsRemaining ?? 1) > 0 && !mine.has(slot.id) &&
-      (this.browseDemos() ? this.openDemos().includes(slot) : !slot.demoSubject) &&
+      (this.browseDemos() ? this.openDemos().includes(slot) : slot.demoSubject
+        ? this.allOfferings && this.openDemos().includes(slot)
+        : this.subject() === 'All' || this.subject() === (slot.subject ?? this.selectedTeacher()?.subject)) &&
+      (!this.rescheduling() || !slot.paidPrice) &&
       (!slot.cohortId || (!this.rescheduling() && !enrolledSeries.has(slot.cohortId)))).sort((a,b) => a.start - b.start);
   });
   readonly slots = computed(() => {
@@ -142,11 +155,11 @@ export class LiveClassesComponent implements OnDestroy {
   /** Choose the requested live-class view and populate saved profile fields when asynchronous state arrives, without overwriting an active profile edit. */
   constructor() {
     const params = this.route.snapshot.queryParamMap;
+    const subject = this.categories.find(category => category === params.get('subject'));
+    if (subject) this.subject.set(subject);
     const view = this.aboutPage ? 'profile' : params.get('view');
     if (this.demoPage) {
       this.tab.set('browse');
-      const subject = this.categories.find(category => category === params.get('subject'));
-      if (subject) this.subject.set(subject);
       const zone = this.timezones.find(option => option === params.get('zone'));
       if (zone) this.timezone.set(zone);
     }
@@ -220,7 +233,7 @@ export class LiveClassesComponent implements OnDestroy {
   }
   signInForSlot(id: string): void {
     const returnUrl = this.router.serializeUrl(this.router.createUrlTree([this.demoPage?'/demo-classes':'/live-classes'],{
-      queryParams:{teacher:this.teacherId(),slot:id,subject:this.demoPage?this.subject():null,
+      queryParams:{teacher:this.teacherId(),slot:id,subject:this.subject() === 'All'?null:this.subject(),show:this.allOfferings?'all':null,
         zone:this.demoPage?this.timezone():null,utm_campaign:this.demoPage?this.campaign:null},
     }));
     void this.router.navigate(['/login'],{queryParams:{returnUrl}});
@@ -233,6 +246,13 @@ export class LiveClassesComponent implements OnDestroy {
   async book(): Promise<void> {
     const slot = this.activeSlot();
     if (!slot || !this.auth.isLoggedIn()) return;
+    if (slot.paidPrice) {
+      await this.action(async () => {
+        const order=await this.live.createLiveCheckout(slot.id,this.goals,this.timezone());
+        await this.router.navigate(['/checkout/orders',order.id]);
+      },'');
+      return;
+    }
     await this.action(async () => {
       if (slot.cohortId) await this.live.enrollCohort(slot.cohortId, this.goals, this.timezone());
       else await this.live.book(slot.id, this.goals, this.rescheduling() || undefined, this.timezone(), slot.demoSubject ? this.campaign : undefined);
@@ -264,40 +284,48 @@ export class LiveClassesComponent implements OnDestroy {
   /** Convert the device-local date input into an epoch instant and publish availability through the service. */
   async addSlot(): Promise<void> {
     await this.action(async () => {
-      const capacity = this.capacity;
-      if (capacity === null || !Number.isInteger(capacity) || capacity < 1 || capacity > 50) {
-        throw new Error('Enter a whole number between 1 and 50 for student seats.');
+      const capacity = this.offeringType === 'paid' ? 1 : this.capacity;
+      const minimum = this.publishingPaidGroup ? 2 : 1;
+      if (capacity === null || !Number.isInteger(capacity) || capacity < minimum || capacity > 50) {
+        throw new Error(this.publishingPaidGroup ? 'Enter between 2 and 50 seats for the group.' : 'Enter a whole number between 1 and 50 for student seats.');
       }
       const start = new Date(this.start).getTime(), meetingUrl = this.sikaiVideo ? '' : this.meetingUrl;
       if (!Number.isFinite(start)) throw new Error('Choose a start date and time.');
+      const subject=this.offeringSubject || this.myTeacher()?.subject;
+      if (!subject) throw new Error('Choose a subject');
       if (this.publishingDemo) {
-        const subject=this.demoSubject || this.myTeacher()?.subject;
-        if (!subject || !this.demoLevel.trim()) throw new Error('Enter a subject and grade or skill level for the demo');
-        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{subject,level:this.demoLevel.trim()});
+        if (!this.demoLevel.trim() || !this.sessionTitle.trim()) throw new Error('Enter a session title and grade or skill level for the demo');
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{demo:{subject,level:this.demoLevel.trim()},sessionTitle:this.sessionTitle.trim()});
+      } else if (this.publishingPaid) {
+        if (!this.paidTitle.trim() || this.paidPrice == null || this.paidPrice <= 0) throw new Error('Enter a session title and a price greater than zero');
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{paid:{title:this.paidTitle.trim(),price:this.paidPrice},sessionSubject:subject});
       } else if (this.series) {
         const count = this.sessionCount;
         if (!this.cohortTitle.trim() || count === null || !Number.isInteger(count) || count < 2 || count > 26) {
           throw new Error('Enter a series name and between 2 and 26 weekly sessions.');
         }
         await this.live.addCohort(this.cohortTitle.trim(), this.timezones[0], count,
-          {start, minutes: this.minutes, meetingUrl, capacity, sikaiVideo: this.sikaiVideo});
+          {start, minutes: this.minutes, meetingUrl, capacity, sikaiVideo: this.sikaiVideo, sessionSubject:subject});
       } else {
-        await this.live.addSlot(start, this.minutes, meetingUrl, capacity, this.sikaiVideo);
+        if (!this.sessionTitle.trim()) throw new Error('Enter a session title');
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{sessionTitle:this.sessionTitle.trim(),sessionSubject:subject});
       }
       this.start = '';
       this.meetingUrl = '';
+      this.sessionTitle = '';
+      this.offeringSubject = '';
       this.sikaiVideo = false;
-      this.capacity = 1;
-    }, this.publishingDemo ? 'Free demo published.' : this.series ? 'Weekly series published. Students can enroll once for all upcoming sessions.' : 'Availability published. Students can now book this time.');
+      this.capacity = this.publishingPaidGroup ? 4 : 1;
+    }, this.publishingDemo ? 'Free demo published.' : this.publishingPaid ? 'Paid session published.' : this.series ? 'Weekly series published. Students can enroll once for all upcoming sessions.' : 'Availability published. Students can now book this time.');
   }
-  setPublishingDemo(demo: boolean): void {
-    this.publishingDemo=demo;
+  setOfferingType(type: typeof this.offeringType): void {
+    this.offeringType=type;
     this.series=false;
-    this.minutes=demo?15:45;
-    if (demo && !this.demoSubject) this.demoSubject=this.myTeacher()?.subject ?? '';
+    this.minutes=this.publishingDemo?15:45;
+    this.capacity=this.publishingPaidGroup?4:1;
   }
   canConvertToDemo(slot: LiveSlot): boolean {
-    return !slot.demoSubject && slot.start > this.now() && [900_000,1_800_000].includes(slot.end-slot.start) &&
+    return !slot.demoSubject && !slot.paidPrice && slot.start > this.now() && [900_000,1_800_000].includes(slot.end-slot.start) &&
       !this.bookings().some(row => row.booking.slotId === slot.id);
   }
 
