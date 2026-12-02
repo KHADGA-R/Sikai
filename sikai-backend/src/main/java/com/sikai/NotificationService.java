@@ -20,6 +20,11 @@ public class NotificationService {
     }
     private static String clip(String value,int limit) { return value.substring(0,Math.min(limit,value.length())); }
 
+    public void refundConfirmed(String buyer,String requestId,String orderNumber,String amount) {
+        send(buyer,"refund_confirmed","Refund confirmed",amount+" was refunded for order "+orderNumber+".",
+            "/orders/refunds","refund:"+requestId,null);
+    }
+
     /** Enrollment callers already serialize writes by buyer; retries emit no duplicate events. */
     public void enrolled(long courseId,AuthService.User student) {
         var course=db.one("SELECT title,owner_id FROM course WHERE id=?",courseId);

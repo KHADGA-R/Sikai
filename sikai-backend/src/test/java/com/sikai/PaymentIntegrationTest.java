@@ -204,6 +204,45 @@ class PaymentIntegrationTest {
         assertThat(result.path("orderNumber").asText()).isEqualTo(number);
         assertThat(result.path("supportRequests").path(0).path("message").asText()).isEqualTo(support.get("message"));
         assertThat(call("GET","/api/admin/orders",admin,null,200).path("requests").path(0).path("orderNumber").asText()).isEqualTo(number);
+        String refund="/api/admin/orders/refunds/"+sent.path("id").asText();
+        assertThat(call("POST",refund+"/review",admin,Map.of("approved",true),200).path("status").asText()).isEqualTo("needs_attention");
+        call("POST",refund+"/reconcile",admin,null,409);
+    }
+
+    @Test void approvedEsewaRefundRequiresMatchingProviderConfirmationAndNotifiesOnce() throws Exception {
+        String buyer=register("student");
+        String admin=call("POST","/api/auth/login",null,
+            Map.of("email","orders-admin@test.example","password","LocalOrderTest123!"),200).path("token").asText();
+        String order=order(buyer,course());
+        var payment=start(buyer,order,"esewa",200);
+        String paymentId=payment.path("id").asText();
+        paid.set(new BigDecimal("1000"));
+        state.set("COMPLETE");
+        assertThat(verify(buyer,paymentId,Map.of(),200).path("status").asText()).isEqualTo("completed");
+        String orderPath="/api/checkout/orders/"+order;
+        String requestId=call("POST",orderPath+"/support-requests",buyer,
+            Map.of("kind","refund","message","Please review this purchase."),200).path("id").asText();
+        String refund="/api/admin/orders/refunds/"+requestId;
+        call("POST",refund+"/review",buyer,Map.of("approved",true),403);
+        call("POST",refund+"/reconcile",admin,null,409);
+        assertThat(call("POST",refund+"/review",admin,Map.of("approved",true),200).path("status").asText()).isEqualTo("processing");
+        call("POST",refund+"/review",admin,Map.of("approved",false),409);
+        assertThat(call("POST",refund+"/reconcile",admin,null,200).path("status").asText()).isEqualTo("processing");
+        state.set("PARTIAL_REFUND");
+        assertThat(call("POST",refund+"/reconcile",admin,null,200).path("status").asText()).isEqualTo("needs_attention");
+        state.set("FULL_REFUND");
+        paid.set(new BigDecimal("999"));
+        call("POST",refund+"/reconcile",admin,null,502);
+        assertThat(call("GET",orderPath+"/receipt",buyer,null,200).at("/supportRequests/0/status").asText()).isEqualTo("needs_attention");
+        paid.set(new BigDecimal("1000"));
+        for (int retry=0; retry<2; retry++) {
+            assertThat(call("POST",refund+"/reconcile",admin,null,200).path("status").asText()).isEqualTo("refunded");
+        }
+        var receipt=call("GET",orderPath+"/receipt",buyer,null,200);
+        assertThat(receipt.at("/supportRequests/0/refundReference").asText()).isEqualTo("ref-"+paymentId);
+        assertThat(receipt.at("/payment/status").asText()).isEqualTo("completed");
+        assertThat(call("GET","/api/me/notifications",buyer,null,200).path("items").findValuesAsText("type"))
+            .filteredOn("refund_confirmed"::equals).hasSize(1);
     }
 
     @Test void khaltiUsesPaisaAndVerifiesBeforeIdempotentEnrollment() throws Exception {

@@ -81,7 +81,9 @@ public class CheckoutOrders {
             """,id);
         order.put("payment",attempts.isEmpty()?null:attempts.get(0));
         order.put("supportRequests",db.list("""
-            SELECT kind,message,created_at AS "createdAt" FROM order_support_request WHERE order_id=? ORDER BY created_at DESC,id
+            SELECT id,kind,message,status,created_at AS "createdAt",reviewed_at AS "reviewedAt",
+                   refunded_at AS "refundedAt",refund_reference AS "refundReference"
+            FROM order_support_request WHERE order_id=? ORDER BY created_at DESC,id
             """,id));
     }
     @Transactional

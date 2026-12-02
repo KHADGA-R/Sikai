@@ -18,7 +18,7 @@ interface Order {
   subtotal: number; discountAmount: number; couponCode: string | null;
   amount: number; currency: string; payment: OrderPayment | null;
   items: { courseId: number; title: string; amount: number; enrolled: boolean }[];
-  supportRequests: { kind: SupportKind }[];
+  supportRequests: { kind: SupportKind; status: string; refundReference?: string | null; refundedAt?: number | null }[];
 }
 
 @Component({
@@ -90,7 +90,8 @@ export class OrdersComponent {
     return order.status !== 'completed' && (order.payment?.status === 'creating' || order.payment?.status === 'pending');
   }
 
-  statusLabel(order: Order): string {
+  statusLabel(order: Order, showRefund = false): string {
+    if (showRefund && this.supportRequest(order,'refund')?.status === 'refunded') return 'Refunded';
     if (order.status === 'completed') return this.paid(order) ? 'Paid' : 'Enrollment confirmed';
     if (this.inProgress(order)) return 'Payment in progress';
     return order.payment?.status === 'failed' ? 'Payment ended' : 'Checkout started';
@@ -117,8 +118,13 @@ export class OrdersComponent {
     return order.status === 'pending' ? 'cancellation' : null;
   }
 
-  requestSent(order: Order, kind: SupportKind): boolean {
-    return order.supportRequests?.some(request => request.kind === kind) ?? false;
+  supportRequest(order: Order, kind: SupportKind) {
+    return order.supportRequests?.find(request => request.kind === kind);
+  }
+
+  refundStatus(status: string): string {
+    return ({requested:'Refund requested',processing:'Refund processing',declined:'Refund declined',
+      needs_attention:'Refund needs review',refunded:'Refunded'} as Record<string,string>)[status] ?? 'Refund requested';
   }
 
   openSupport(order: Order): void {
@@ -136,7 +142,7 @@ export class OrdersComponent {
     try {
       await this.api.request('POST',`/checkout/orders/${encodeURIComponent(order.id)}/support-requests`,{kind,message});
       this.supportOrder.set('');
-      const updated = {...order,supportRequests:[...(order.supportRequests ?? []),{kind}]};
+      const updated = {...order,supportRequests:[...(order.supportRequests ?? []),{kind,status:'requested'}]};
       this.receipt.update(current => current?.id === order.id ? updated : current);
       this.orders.update(rows => rows.map(row => row.id === order.id ? updated : row));
     } catch (error) { this.showError(error); }

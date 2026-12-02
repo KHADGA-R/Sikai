@@ -74,10 +74,8 @@ public class PaymentGateway {
         if(provider.equals("paypal")) return paypal.verify(id,reference,amount);
         if(provider.equals("esewa")) {
             if(data!=null && !data.isBlank()) verifyEsewaData(data,id,amount);
-            String query="product_code="+encode(esewaCode)+"&total_amount="+encode(amount.toPlainString())+"&transaction_uuid="+encode(id);
-            var result=send(HttpRequest.newBuilder(URI.create(esewaStatus+"?"+query)).GET().build(),false);
+            var result=esewaTransaction(id,amount);
             String state=required(result,"status");
-            Db.require(esewaCode.equals(result.path("product_code").asText()) && id.equals(result.path("transaction_uuid").asText()) && money(result,"total_amount").compareTo(amount)==0,BAD_GATEWAY,"eSewa payment details did not match the order");
             if(!state.equals("COMPLETE")) return new Verification(Set.of("CANCELED","NOT_FOUND").contains(state)?"failed":"pending",null);
             return new Verification("completed",required(result,"ref_id"));
         }
@@ -87,6 +85,21 @@ public class PaymentGateway {
         if(!state.equals("Completed")) return new Verification(Set.of("Expired","User canceled").contains(state)?"failed":"pending",null);
         Db.require(!result.path("refunded").asBoolean(false) && money(result,"total_amount").compareTo(amount.movePointRight(2))==0,BAD_GATEWAY,"Khalti payment amount did not match the order");
         return new Verification("completed",required(result,"transaction_id"));
+    }
+
+    public Verification esewaRefundStatus(String paymentId,BigDecimal charged) {
+        Db.require(available("esewa"),SERVICE_UNAVAILABLE,"eSewa is not configured");
+        var result=esewaTransaction(paymentId,charged);
+        String status=required(result,"status");
+        return new Verification(status,"FULL_REFUND".equals(status)?required(result,"ref_id"):null);
+    }
+
+    private JsonNode esewaTransaction(String id,BigDecimal amount) {
+        String query="product_code="+encode(esewaCode)+"&total_amount="+encode(amount.toPlainString())+"&transaction_uuid="+encode(id);
+        var result=send(HttpRequest.newBuilder(URI.create(esewaStatus+"?"+query)).GET().build(),false);
+        Db.require(esewaCode.equals(result.path("product_code").asText()) && id.equals(result.path("transaction_uuid").asText())
+            && money(result,"total_amount").compareTo(amount)==0,BAD_GATEWAY,"eSewa payment details did not match the order");
+        return result;
     }
 
     /** Initiate exactly once and save the provider session URL instead of reposting its UUID. */

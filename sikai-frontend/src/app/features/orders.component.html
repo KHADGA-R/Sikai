@@ -59,7 +59,7 @@
       @for(order of orders(); track order.id) {
         <article class="panel order-record">
           <div class="order-header">
-            <div><h2>{{ language.translate(statusLabel(order)) }}</h2><small>{{order.createdAt | date:'medium':undefined:language.locale()}}</small></div>
+            <div><h2>{{ language.translate(statusLabel(order,!refundsOnly)) }}</h2><small>{{order.createdAt | date:'medium':undefined:language.locale()}}</small></div>
             @if(order.payment && (paid(order) || inProgress(order))) {
               <strong>{{order.payment.currency}}&nbsp;{{order.payment.amount | currency:order.payment.currency:''}}</strong>
             } @else { <strong>{{order.currency}}&nbsp;{{order.amount | currency:order.currency:''}}</strong> }
@@ -100,8 +100,14 @@
 <ng-template #support let-order>
   @if(requestKind(order); as kind) {
     <div class="order-support receipt-hide">
-      @if(requestSent(order,kind)) {
-        <p role="status">{{ language.translate(kind === 'refund' ? 'Refund request sent.' : 'Cancellation request sent.') }}</p>
+      @if(supportRequest(order,kind); as request) {
+        <p role="status">{{ language.translate(kind === 'refund' ? refundStatus(request.status) : 'Cancellation request sent.') }}</p>
+        @if(request.status === 'refunded' && order.payment; as payment) {
+          <p>{{payment.currency}}&nbsp;{{payment.amount | currency:payment.currency:''}} · {{providerLabel(payment.provider)}}
+            @if(request.refundedAt){ · {{request.refundedAt | date:'mediumDate':undefined:language.locale()}} }
+          </p>
+          @if(request.refundReference) { <p>{{ language.translate('Provider confirmation reference') }} {{request.refundReference}}</p> }
+        }
       } @else if(supportOrder() === order.id) {
         <form (ngSubmit)="sendSupportRequest(order)">
           <h3>{{ language.translate(kind === 'refund' ? 'Request a refund' : 'Request cancellation') }}</h3>

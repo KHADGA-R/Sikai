@@ -13,10 +13,24 @@ import static org.springframework.http.HttpStatus.*;
 public class OrderSupportController {
     private final Db db;
     private final CheckoutOrders orders;
+    private final RefundWorkflow refunds;
 
-    public OrderSupportController(Db db,CheckoutOrders orders) {
+    public OrderSupportController(Db db,CheckoutOrders orders,RefundWorkflow refunds) {
         this.db=db;
         this.orders=orders;
+        this.refunds=refunds;
+    }
+
+    record Review(@NotNull Boolean approved) {}
+
+    @PostMapping("/admin/orders/refunds/{id}/review")
+    public Object review(@PathVariable String id,@Valid @RequestBody Review input,@AuthenticationPrincipal AuthService.User admin) {
+        return refunds.review(id,input.approved(),admin);
+    }
+
+    @PostMapping("/admin/orders/refunds/{id}/reconcile")
+    public Object reconcile(@PathVariable String id) {
+        return refunds.reconcile(id);
     }
 
     record Request(@NotNull @Pattern(regexp="refund|cancellation") String kind,
@@ -51,7 +65,7 @@ public class OrderSupportController {
         }
         Db.require(page>=0 && page<=10000,BAD_REQUEST,"Invalid page");
         var rows=db.list("""
-            SELECT r.id,r.kind,r.created_at AS "createdAt",o.order_number FROM order_support_request r
+            SELECT r.id,r.kind,r.status,r.created_at AS "createdAt",o.order_number FROM order_support_request r
             JOIN checkout_order o ON o.id=r.order_id ORDER BY r.created_at DESC,r.id LIMIT 26 OFFSET ?
             """,page*25);
         for (var row : rows) row.put("orderNumber",CheckoutOrders.formatNumber(((Number)row.remove("order_number")).longValue()));
