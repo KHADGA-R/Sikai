@@ -57,6 +57,13 @@ public class LiveController {
         live.rescheduleSession(id,input.start,user); return Map.of("success",true);
     }
 
+    @PatchMapping("/slots/{id}/demo")
+    public Object convertToDemo(@PathVariable String id,@Valid @RequestBody LiveService.DemoDetails input,
+                                @AuthenticationPrincipal AuthService.User user) {
+        live.convertToDemo(id,input,user);
+        return Map.of("success",true);
+    }
+
     @PutMapping("/bookings/{id}/attendance")
     public Object attendance(@PathVariable String id,@Valid @RequestBody Attendance input,@AuthenticationPrincipal AuthService.User user) {
         live.markAttendance(id,input.status,user); return Map.of("success",true);

@@ -13,6 +13,8 @@ export class LiveClassesComponent implements OnDestroy {
   readonly language = inject(LanguageService);
   readonly live = inject(LiveClassesService); readonly auth = inject(AuthService); private readonly router = inject(Router); private readonly route = inject(ActivatedRoute);
   readonly aboutPage = this.route.snapshot.data['view'] === 'profile';
+  readonly demoPage = this.route.snapshot.data['demoOnly'] === true;
+  private readonly campaign = this.route.snapshot.queryParamMap.get('utm_campaign')?.slice(0,100);
   get fromMyCourses(): boolean { return this.route.snapshot.queryParamMap.get('from') === 'my-courses'; }
   readonly categories = CATEGORY_NAMES;
   readonly tab = signal(this.auth.isInstructor() ? 'bookings' : 'browse'); readonly query = signal(''); readonly subject = signal('All'); readonly teacherId = signal(''); readonly date = signal('');
@@ -22,6 +24,9 @@ export class LiveClassesComponent implements OnDestroy {
   readonly busy = signal(false); readonly error = signal(''); readonly notice = signal(''); readonly selectedSlot = signal(''); readonly rescheduling = signal('');
   goals = ''; start = ''; minutes = 45; capacity: number | null = 1; meetingUrl = ''; bio = ''; languages = ''; teachingSubject = 'Culture & Heritage';
   sikaiVideo = false;
+  publishingDemo = false;
+  demoSubject = '';
+  demoLevel = '';
   series = false; cohortTitle = ''; sessionCount: number | null = 6;
   readonly editingSession = signal('');
   sessionStart = '';
@@ -31,7 +36,20 @@ export class LiveClassesComponent implements OnDestroy {
   readonly photoBusy = signal(false);
   messageDrafts: Record<string,string> = {};
   readonly myTeacher = computed(() => this.live.state().teachers.find(t => t.ownerId === this.auth.user()?.id));
-  readonly teachers = computed(() => this.live.state().teachers.filter(t => (this.subject() === 'All' || t.subject === this.subject()) && (t.name + ' ' + t.subject + ' ' + t.languages).toLowerCase().includes(this.query().trim().toLowerCase())));
+  readonly replacingDemo = computed(() => {
+    const source = this.live.state().bookings.find(booking => booking.id === this.rescheduling());
+    return this.live.state().slots.find(slot => slot.id === source?.slotId)?.demoSubject ?? null;
+  });
+  readonly browseDemos = computed(() => !!this.replacingDemo() || (this.demoPage && !this.rescheduling()));
+  readonly openDemos = computed(() => this.live.state().slots.filter(slot => !slot.closed && slot.demoSubject &&
+    slot.start > this.now() && (slot.seatsRemaining ?? 1) > 0 &&
+    (this.replacingDemo() ? slot.demoSubject === this.replacingDemo() : this.subject() === 'All' || slot.demoSubject === this.subject())));
+  readonly teachers = computed(() => this.live.state().teachers.filter(teacher => {
+    const demos = this.browseDemos() ? this.openDemos().filter(slot => slot.teacherId === teacher.id) : [];
+    const matches = this.browseDemos() ? demos.length > 0 : this.subject() === 'All' || teacher.subject === this.subject();
+    const keywords = [teacher.name,teacher.subject,teacher.languages,...demos.map(slot => slot.demoSubject)].join(' ');
+    return matches && keywords.toLowerCase().includes(this.query().trim().toLowerCase());
+  }));
   readonly selectedTeacher = computed(() => this.live.state().teachers.find(t => t.id === this.teacherId()));
   readonly availableSlots = computed(() => {
     const state = this.live.state();
@@ -40,6 +58,7 @@ export class LiveClassesComponent implements OnDestroy {
       .map(booking => state.slots.find(slot => slot.id === booking.slotId)?.cohortId));
     return state.slots.filter(slot => !slot.closed && slot.teacherId === this.teacherId() && slot.start > this.now() &&
       (slot.seatsRemaining ?? 1) > 0 && !mine.has(slot.id) &&
+      (this.browseDemos() ? this.openDemos().includes(slot) : !slot.demoSubject) &&
       (!slot.cohortId || (!this.rescheduling() && !enrolledSeries.has(slot.cohortId)))).sort((a,b) => a.start - b.start);
   });
   readonly slots = computed(() => {
@@ -124,6 +143,13 @@ export class LiveClassesComponent implements OnDestroy {
   constructor() {
     const params = this.route.snapshot.queryParamMap;
     const view = this.aboutPage ? 'profile' : params.get('view');
+    if (this.demoPage) {
+      this.tab.set('browse');
+      const subject = this.categories.find(category => category === params.get('subject'));
+      if (subject) this.subject.set(subject);
+      const zone = this.timezones.find(option => option === params.get('zone'));
+      if (zone) this.timezone.set(zone);
+    }
     if (view === 'bookings') this.tab.set('bookings');
     if ((view === 'teach' || view === 'profile') && this.auth.isInstructor()) this.tab.set(view);
     if (view === 'profile' && !this.aboutPage && this.auth.isInstructor()) {
@@ -185,14 +211,19 @@ export class LiveClassesComponent implements OnDestroy {
   /** Require login before selecting a booking slot and preserve the live-class return destination. */
   chooseSlot(id: string): void {
     if (!this.auth.isLoggedIn()) {
-      const returnUrl = this.router.serializeUrl(this.router.createUrlTree(['/live-classes'], {
-        queryParams: { teacher: this.teacherId(), slot: id }
-      }));
-      void this.router.navigate(['/login'], { queryParams: { returnUrl } });
+      if (!this.browseDemos()) { this.signInForSlot(id); return; }
+      this.selectedSlot.set(id);
       return;
     }
     this.selectedSlot.set(id);
     this.error.set('');
+  }
+  signInForSlot(id: string): void {
+    const returnUrl = this.router.serializeUrl(this.router.createUrlTree([this.demoPage?'/demo-classes':'/live-classes'],{
+      queryParams:{teacher:this.teacherId(),slot:id,subject:this.demoPage?this.subject():null,
+        zone:this.demoPage?this.timezone():null,utm_campaign:this.demoPage?this.campaign:null},
+    }));
+    void this.router.navigate(['/login'],{queryParams:{returnUrl}});
   }
   /** Switch between discovery, bookings and availability while routing profile editing and enforcing role/login requirements. */
   changeTab(tab: string): void { if(tab === 'profile' && this.auth.isInstructor()) { void this.router.navigateByUrl('/instructor/about'); return; } if((tab === 'teach' || tab === 'profile') && !this.auth.isInstructor()) { this.tab.set('browse'); return; } if(tab !== 'browse' && !this.auth.isLoggedIn()) { void this.router.navigate(['/login'],{queryParams:{returnUrl:'/live-classes'}}); return; } this.tab.set(tab); this.error.set(''); }
@@ -204,12 +235,12 @@ export class LiveClassesComponent implements OnDestroy {
     if (!slot || !this.auth.isLoggedIn()) return;
     await this.action(async () => {
       if (slot.cohortId) await this.live.enrollCohort(slot.cohortId, this.goals, this.timezone());
-      else await this.live.book(slot.id, this.goals, this.rescheduling() || undefined, this.timezone());
+      else await this.live.book(slot.id, this.goals, this.rescheduling() || undefined, this.timezone(), slot.demoSubject ? this.campaign : undefined);
       this.selectedSlot.set('');
       this.rescheduling.set('');
       this.goals = '';
       this.tab.set('bookings');
-    }, slot.cohortId ? 'You are enrolled in the series. Your upcoming sessions are in My classes.' : 'Your class is confirmed. Add it to your calendar or send your teacher a note.');
+    }, slot.demoSubject ? 'Your free demo is confirmed.' : slot.cohortId ? 'You are enrolled in the series. Your upcoming sessions are in My classes.' : 'Your class is confirmed. Add it to your calendar or send your teacher a note.');
   }
   /** Keep the original booking active while preparing a replacement slot selection. */
   reschedule(booking: Booking): void { this.rescheduling.set(booking.id); this.goals = booking.goals; const slot = this.live.state().slots.find(s => s.id === booking.slotId); this.tab.set('browse'); this.chooseTeacher(slot?.teacherId ?? ''); this.notice.set('Choose a new teacher or time. Your existing booking stays confirmed until you confirm the replacement.'); }
@@ -239,7 +270,11 @@ export class LiveClassesComponent implements OnDestroy {
       }
       const start = new Date(this.start).getTime(), meetingUrl = this.sikaiVideo ? '' : this.meetingUrl;
       if (!Number.isFinite(start)) throw new Error('Choose a start date and time.');
-      if (this.series) {
+      if (this.publishingDemo) {
+        const subject=this.demoSubject || this.myTeacher()?.subject;
+        if (!subject || !this.demoLevel.trim()) throw new Error('Enter a subject and grade or skill level for the demo');
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{subject,level:this.demoLevel.trim()});
+      } else if (this.series) {
         const count = this.sessionCount;
         if (!this.cohortTitle.trim() || count === null || !Number.isInteger(count) || count < 2 || count > 26) {
           throw new Error('Enter a series name and between 2 and 26 weekly sessions.');
@@ -253,7 +288,22 @@ export class LiveClassesComponent implements OnDestroy {
       this.meetingUrl = '';
       this.sikaiVideo = false;
       this.capacity = 1;
-    }, this.series ? 'Weekly series published. Students can enroll once for all upcoming sessions.' : 'Availability published. Students can now book this time.');
+    }, this.publishingDemo ? 'Free demo published.' : this.series ? 'Weekly series published. Students can enroll once for all upcoming sessions.' : 'Availability published. Students can now book this time.');
+  }
+  setPublishingDemo(demo: boolean): void {
+    this.publishingDemo=demo;
+    this.series=false;
+    this.minutes=demo?15:45;
+    if (demo && !this.demoSubject) this.demoSubject=this.myTeacher()?.subject ?? '';
+  }
+  canConvertToDemo(slot: LiveSlot): boolean {
+    return !slot.demoSubject && slot.start > this.now() && [900_000,1_800_000].includes(slot.end-slot.start) &&
+      !this.bookings().some(row => row.booking.slotId === slot.id);
+  }
+
+  async convertToDemo(slot: LiveSlot, subject: string, level: string): Promise<void> {
+    if (!this.canConvertToDemo(slot) || !subject || !level.trim()) return;
+    await this.action(() => this.live.convertToDemo(slot.id,subject,level.trim()),'Free demo published.');
   }
   seriesSessions(id: string): LiveSlot[] { return this.availableSlots().filter(slot => slot.cohortId === id); }
   roster(slotId: string): Booking[] {

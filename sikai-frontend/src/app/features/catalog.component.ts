@@ -43,7 +43,7 @@ registerLocaleData(localeNe);
     <div class="sikai-hero-copy">
       <h1>{{ language.translate('Rooted in Nepal.') }}<br><em>{{ language.translate('Open to the') }} <span class="hero-underline">{{ language.translate('World.') }}</span></em></h1>
       <p>{{ language.translate('A world of culture, creativity, and possibility. Explore new skills, learn from passionate teachers, and carry your learning wherever life takes you.') }}</p>
-      <div class="hero-buttons"><a class="button primary" href="#courses" (click)="openDiscovery($event)">{{ language.translate('Explore Courses') }} <span aria-hidden="true">&rarr;</span></a><a class="button hero-outline" routerLink="/instructor">{{ language.translate('Become an Instructor') }}</a></div>
+      <div class="hero-buttons"><a class="button primary" href="#courses" (click)="openDiscovery($event)">{{ language.translate('Explore Courses') }} <span aria-hidden="true">&rarr;</span></a><a class="button hero-outline" routerLink="/demo-classes">{{ language.translate('Book a free demo') }}</a><a class="button hero-outline" routerLink="/instructor">{{ language.translate('Become an Instructor') }}</a></div>
       <div class="hero-highlights"><span><app-theme-icon name="play" />{{ language.translate('Live & On-demand') }}</span><span><app-theme-icon name="people" />{{ language.translate('Expert Instructors') }}</span><span><app-theme-icon name="star" />{{ language.translate('Learner Community') }}</span></div>
     </div>
     <div class="landing-hero-art">

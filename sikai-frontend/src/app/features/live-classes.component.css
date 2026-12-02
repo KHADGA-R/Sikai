@@ -43,3 +43,7 @@
 .series-dates { padding-inline-start: 20px; }
 .series-enrollment { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .series-enrollment label { flex: 1; min-width: min(100%, 220px); margin: 0; }
+.published-slots .availability-row { flex-wrap: wrap; }
+.demo-convert { flex: 1 1 100%; order: 1; }
+.demo-convert summary { cursor: pointer; font-weight: 650; }
+.demo-convert form { margin-top: 10px; max-width: 360px; }

@@ -60,9 +60,14 @@ export class LiveClassesService implements OnDestroy {
   /** Save the authenticated instructor profile; the backend determines its owner and public name. */
   saveTeacher(input: Pick<Teacher, 'subject' | 'bio' | 'languages' | 'photoUrl'>): Promise<void> { return this.change('PUT', '/teacher', input); }
   /** Publish availability using an epoch-millisecond start time and an allowed duration in minutes. */
-  addSlot(start: number, minutes: number, meetingUrl: string, capacity = 1, sikaiVideo = false): Promise<void> { return this.change('POST', '/slots', { start, minutes, meetingUrl, capacity, sikaiVideo }); }
+  addSlot(start: number, minutes: number, meetingUrl: string, capacity = 1, sikaiVideo = false, demo?: {subject: string; level: string}): Promise<void> {
+    return this.change('POST', '/slots', {start,minutes,meetingUrl,capacity,sikaiVideo,demoSubject:demo?.subject,demoLevel:demo?.level});
+  }
   addCohort(title: string, timezone: string, sessions: number, first: { start: number; minutes: number; meetingUrl: string; capacity: number; sikaiVideo: boolean }): Promise<void> {
     return this.change('POST', '/cohorts', {title, timezone, sessions, first});
+  }
+  convertToDemo(id: string, subject: string, level: string): Promise<void> {
+    return this.change('PATCH',`/slots/${id}/demo`,{subject,level});
   }
   enrollCohort(id: string, goals: string, timezone: string): Promise<void> {
     return this.change('POST', `/cohorts/${id}/enroll`, {goals, timezone});
@@ -88,7 +93,7 @@ export class LiveClassesService implements OnDestroy {
   }
 
   openBoardAfterMeetingClick(event: MouseEvent, slot: LiveSlot, now: number): void {
-    if (slot.cohortId) void this.joinSlot(slot.id).catch(() => undefined);
+    if (slot.cohortId || slot.demoSubject) void this.joinSlot(slot.id).catch(() => undefined);
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (isCurrentLiveSlot(slot, now)) void this.router.navigate(['/live-classes', slot.id, 'whiteboard']);
   }
@@ -103,8 +108,8 @@ export class LiveClassesService implements OnDestroy {
     }
   }
   /** Create or atomically reschedule a booking and display email delivery independently from booking success. */
-  async book(slotId: string, goals: string, replacing?: string, timezone = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<void> {
-    const result = await this.api.request<{ email: EmailResult }>('POST', '/live-classes/bookings', { slotId, goals, replacing, timezone });
+  async book(slotId: string, goals: string, replacing?: string, timezone = Intl.DateTimeFormat().resolvedOptions().timeZone, demoCampaign?: string): Promise<void> {
+    const result = await this.api.request<{ email: EmailResult }>('POST', '/live-classes/bookings', {slotId,goals,replacing,timezone,demoCampaign});
     this.email(result.email); await this.refresh();
   }
   /** Translate the optional SMTP result into a notice without treating disabled email as a failed booking. */
