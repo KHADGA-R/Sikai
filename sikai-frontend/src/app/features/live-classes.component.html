@@ -9,6 +9,21 @@
       }
     }
   </ng-template>
+  <ng-template #scheduleEditor let-slot>
+    @if(!slot.closed && slot.start > now()){
+      @if(editingSession() === slot.id){
+        <form class="schedule-editor" (ngSubmit)="saveSessionTime(slot.id)">
+          <label>{{ language.translate("New date and time ({zone})", {zone:timezones[0]}) }}
+            <input type="datetime-local" name="sessionStart" [(ngModel)]="sessionStart" required />
+          </label>
+          <button class="button primary" type="submit" [disabled]="busy() || !sessionStart">{{ language.translate("Save session time") }}</button>
+          <button class="button outline" type="button" [disabled]="busy()" (click)="editingSession.set('')">{{ language.translate("Cancel") }}</button>
+        </form>
+      } @else {
+        <button class="button outline" type="button" [disabled]="busy()" (click)="editSession(slot)">{{ language.translate("Edit schedule") }}</button>
+      }
+    }
+  </ng-template>
   @if(aboutPage){
     <div class="section-heading"><div><span class="eyebrow purple">{{ language.translate("YOUR TEACHING PROFILE") }}</span><h1>{{ language.translate("About me") }}</h1><p>{{ language.translate("One profile for your courses and live classes.") }}</p></div></div>
   }@else{
@@ -142,7 +157,9 @@
             <button class="button primary" type="submit" [disabled]="busy()">{{language.translate('Publish free demo')}}</button>
           </form>
         </details>
-      }@if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>{{ language.translate("Meeting link") }}<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">{{ language.translate("Update link") }}</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">{{ language.translate("Remove unbooked time") }}</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>}</div>}@empty{<p>{{ language.translate("You have no upcoming availability. Add a time above.") }}</p>}</section>
+      }
+      <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
+      @if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>{{ language.translate("Meeting link") }}<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">{{ language.translate("Update link") }}</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">{{ language.translate("Remove unbooked time") }}</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>}</div>}@empty{<p>{{ language.translate("You have no upcoming availability. Add a time above.") }}</p>}</section>
   }
   @if(tab() === 'teach' && auth.isInstructor() && myCohorts().length){
     <section class="panel published-slots">
@@ -161,20 +178,11 @@
               <h3>{{when(slot.start)}}</h3>
               <div class="booking-actions">
                 <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" />
-                @if(slot.start > now() && editingSession() !== slot.id){
-                  <button class="button outline" [disabled]="busy()" (click)="editSession(slot)">{{ language.translate("Reschedule session") }}</button>
-                }
                 @if(showWhiteboard(slot)){
                   <a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>
                 }
               </div>
-              @if(editingSession() === slot.id){
-                <label>New date and time ({{timezones[0]}})<input type="datetime-local" [(ngModel)]="sessionStart" /></label>
-                <div class="booking-actions">
-                  <button class="button primary" [disabled]="busy()" (click)="saveSessionTime(slot.id)">{{ language.translate("Save session time") }}</button>
-                  <button class="button outline" [disabled]="busy()" (click)="editingSession.set('')">{{ language.translate("Cancel") }}</button>
-                </div>
-              }
+              <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
               @if(!slot.sikaiVideo && slot.end > now()){
                 <details><summary>{{ language.translate("Meeting link") }}</summary>
                   <label>{{ language.translate("Session meeting link") }}<input #seriesLink type="url" [value]="slot.meetingUrl" /></label>

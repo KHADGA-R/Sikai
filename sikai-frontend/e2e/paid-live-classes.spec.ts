@@ -60,7 +60,17 @@ test('a teacher publishes a paid group session at a per-student price', async ({
   await page.getByRole('button',{name:'Publish paid session',exact:true}).click();
   await expect(page.getByText('Paid session published.',{exact:true})).toBeVisible();
   await expect(page.locator('.availability-row').filter({hasText:'Group music practice'})).toContainText('Paid group session');
+  const row=page.locator('.availability-row').filter({hasText:'Group music practice'});
+  await row.getByRole('button',{name:'Edit schedule'}).click();
+  const newStart=await page.evaluate(() => {
+    const date=new Date(Date.now()+7_200_000);
+    return new Date(date.getTime()-date.getTimezoneOffset()*60_000).toISOString().slice(0,16);
+  });
+  await row.getByLabel(/New date and time/).fill(newStart);
+  await row.getByRole('button',{name:'Save session time'}).click();
+  await expect(page.getByText('Session schedule updated.',{exact:true})).toBeVisible();
+  const expectedStart=await page.evaluate(value => new Date(value).getTime(),newStart);
   const slots=await request.get('/api/live-classes/slots');
   expect((await slots.json()).find((slot:{paidTitle?:string}) => slot.paidTitle==='Group music practice'))
-    .toMatchObject({paidPrice:12.5,capacity:3,seatsRemaining:3,subject:'SEE Preparation'});
+    .toMatchObject({paidPrice:12.5,capacity:3,seatsRemaining:3,subject:'SEE Preparation',start:expectedStart,end:expectedStart+45*60_000});
 });

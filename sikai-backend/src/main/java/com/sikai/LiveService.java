@@ -403,10 +403,12 @@ public class LiveService {
         lock(); slotOwner(id,user);
         var slot=db.one("SELECT * FROM live_slot WHERE id=?",id);
         long now=System.currentTimeMillis(), before=((Number)slot.get("start_at")).longValue();
-        Db.require(slot.get("cohort_id")!=null && !Boolean.TRUE.equals(slot.get("closed")) && before>now,
-            CONFLICT,"Only upcoming series sessions can be rescheduled");
+        Db.require(!Boolean.TRUE.equals(slot.get("closed")) && before>now,
+            CONFLICT,"Only upcoming sessions can be rescheduled");
         Db.require(start>now && start<now+Duration.ofDays(366).toMillis(),BAD_REQUEST,"Choose a future date within one year");
         if (start==before) return;
+        Db.require(!db.exists("SELECT id FROM checkout_order WHERE live_slot_id=? AND status='pending' AND seat_hold_until>?",
+            id,now),CONFLICT,"A student is checking out. Try changing the schedule after checkout finishes.");
         long end=start+((Number)slot.get("end_at")).longValue()-before;
         Db.require(!db.exists("SELECT id FROM live_slot WHERE teacher_id=? AND id<>? AND closed=FALSE AND start_at<? AND end_at>?",
             slot.get("teacher_id"),id,end,start) && !busy(user.id(),start,end,"",id),CONFLICT,"This time overlaps another class for the teacher");

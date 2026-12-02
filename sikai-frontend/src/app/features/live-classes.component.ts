@@ -348,7 +348,7 @@ export class LiveClassesComponent implements OnDestroy {
       if (!Number.isFinite(start)) throw new Error('Choose a new date and time.');
       await this.live.rescheduleSession(id,start);
       this.editingSession.set('');
-    }, 'Session rescheduled. Enrolled students have been notified.');
+    }, 'Session schedule updated.');
   }
   async markAttendance(booking: Booking, status: string): Promise<void> {
     await this.action(() => this.live.markAttendance(booking.id,status),'Attendance saved.');

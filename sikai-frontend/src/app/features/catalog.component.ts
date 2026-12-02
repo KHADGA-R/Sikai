@@ -8,7 +8,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { map, timer } from 'rxjs';
 import { CourseCardComponent } from './course-card.component';
 import { LearnHubStore } from '../core/store.service';
 import { ApiService } from '../core/api.service';
@@ -29,7 +29,7 @@ registerLocaleData(localeNe);
   .live-discovery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
   .live-discovery-card { display:flex; flex-direction:column; gap:9px; padding:15px; min-width:0; border-color:#dce5df; }
   .live-subject { display:inline-flex; align-items:center; gap:7px; align-self:start; padding:5px 8px; border-radius:7px;
-    color:#18283a; background:var(--live-subject-bg,#e7f1eb); font-weight:700; font-size:.84rem; }
+    color:#18283a; background:color-mix(in srgb,var(--live-subject-bg,#e7f1eb) 85%,var(--live-subject-ink,#224d40)); font-weight:700; font-size:.84rem; }
   .live-subject app-theme-icon { color:color-mix(in srgb,var(--live-subject-ink,#224d40) 65%,#18283a); }
   .live-subject app-theme-icon { width:19px; height:19px; }
   .live-discovery-card h4 { overflow-wrap:anywhere; font-size:1.06rem; line-height:1.35; }
@@ -38,7 +38,13 @@ registerLocaleData(localeNe);
   .live-discovery-card time { display: grid; gap: 2px; color: var(--ink); font-size: .875rem; font-weight: 800; }
   .live-discovery-card time strong { font-size: 1rem; }
   .live-discovery-card a { align-self:start; margin-top:auto; }
-  .live-card-detail { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.875rem; }
+  .live-discovery-card .live-book-button { background:#e4f4ef; border-color:#82b8ac; color:#00483e; }
+  .live-discovery-card .live-book-button:hover { background:#d0ebe3; }
+  .live-card-detail,.live-card-schedule { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
+  .live-card-detail { font-size:.875rem; }
+  .live-starting-soon,.live-low-seats { border-radius:7px; padding:3px 7px; font-size:.84rem; font-weight:700; }
+  .live-starting-soon { background:#e4f4ef; color:#00483e; }
+  .live-low-seats { background:#fff0d8; color:#713c10; }
   .live-price { font-weight:700; }
   @media(max-width:900px){ .live-discovery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media(max-width:540px){ .live-discovery-grid { grid-template-columns:1fr; } }
@@ -122,18 +128,23 @@ registerLocaleData(localeNe);
               <p>{{ language.translate('With {teacher}', {teacher:session.teacherName}) }}</p>
               <div class="live-card-detail">
                 <span>{{ language.translate(session.capacity > 1 ? 'Group class' : 'One-to-one session') }}</span>
-                @if(session.capacity > 1){<span>{{ language.translate('{count} seats left', {count:session.seatsRemaining}) }}</span>}
+                @if(session.capacity > 1){
+                  <span [class.live-low-seats]="session.seatsRemaining > 0 && session.seatsRemaining <= 3">{{ language.translate('{count} seats left', {count:session.seatsRemaining}) }}</span>
+                }
                 @if(session.series){<span>{{ language.translate('Weekly series') }}</span>}
               </div>
-              <time [attr.datetime]="session.start | date:'yyyy-MM-ddTHH:mm:ssZZZZZ'">
-                <strong>{{ session.start | date:'EEE, MMM d · h:mm a z':undefined:language.current() }}</strong>
-              </time>
+              <div class="live-card-schedule">
+                <time [attr.datetime]="session.start | date:'yyyy-MM-ddTHH:mm:ssZZZZZ'">
+                  <strong>{{ session.start | date:'EEE, MMM d · h:mm a z':undefined:language.current() }}</strong>
+                </time>
+                @if(liveCountdown(session.start); as countdown){<span class="live-starting-soon">{{ countdown }}</span>}
+              </div>
               <p>{{ language.translate('{count} minutes', {count:(session.end-session.start)/60000}) }}</p>
               <p class="live-price">
                 @if(session.price){ USD&nbsp;{{session.price | currency:'USD':''}} @if(session.capacity > 1){ {{language.translate('per student')}} } }
                 @else { {{language.translate(session.demo ? 'Free demo' : 'Free')}} }
               </p>
-              <a class="button outline" [routerLink]="session.demo ? '/demo-classes' : '/live-classes'"
+              <a class="button outline" [class.live-book-button]="!session.demo && !session.series" [routerLink]="session.demo ? '/demo-classes' : '/live-classes'"
                 [queryParams]="{teacher:session.teacherId,slot:session.slotId,subject:session.subject}"
                 [attr.aria-label]="language.translate(session.demo ? 'Book free demo: {title}' : session.series ? 'View series dates: {title}' : 'Book class: {title}',{title})">
                 {{language.translate(session.demo ? 'Book free demo' : session.series ? 'View series dates' : 'Book class')}}
@@ -176,6 +187,7 @@ registerLocaleData(localeNe);
 </section>` })
 export class CatalogComponent {
   readonly language = inject(LanguageService);
+  private readonly liveClock = toSignal(timer(60_000, 60_000).pipe(map(() => Date.now())), {initialValue: Date.now()});
 
   readonly store = inject(LearnHubStore);
   readonly gradeGroups = GRADE_GROUPS;
@@ -285,6 +297,16 @@ export class CatalogComponent {
   liveTitle(session: LiveClassDiscovery): string {
     return session.title || this.language.translate(session.demo ? '{subject} demo with {teacher}' : '{subject} lesson with {teacher}',
       {subject:this.language.translate(session.subject),teacher:session.teacherName});
+  }
+
+  liveCountdown(start: number): string | null {
+    const remaining = start - this.liveClock();
+    if (remaining <= 0 || remaining > 24 * 60 * 60_000) return null;
+    const minutes = Math.ceil(remaining / 60_000);
+    const hours = Math.floor(minutes / 60);
+    return hours
+      ? this.language.translate('Starts in {hours}h {minutes}m', {hours, minutes: minutes % 60})
+      : this.language.translate('Starts in {minutes}m', {minutes});
   }
 
   liveSubjectStyle(subject: string): {icon: string; background: string; ink: string} {

@@ -305,6 +305,13 @@ class PlatformIntegrationTest {
         assertThat(request("GET","/api/live-classes/bookings",student,null,200).toString()).contains("private","Welcome");
         request("DELETE","/api/live-classes/slots/"+slot,teacher,null,409);
         String next=request("POST","/api/live-classes/slots",teacher,Map.of("start",start+3600000,"minutes",45,"meetingUrl",""),201).get("id").asText();
+        String schedule="/api/live-classes/slots/"+slot+"/time";
+        long movedStart=start+7200000;
+        request("PATCH",schedule,stranger,Map.of("start",movedStart),403);
+        request("PATCH",schedule,teacher,Map.of("start",start+3600000),409);
+        request("PATCH",schedule,teacher,Map.of("start",movedStart),200);
+        assertThat(request("GET","/api/live-classes/bookings",student,null,200).toString())
+            .contains(booking,Long.toString(movedStart));
         String replacement=request("POST","/api/live-classes/bookings",student,Map.of("slotId",next,"goals","More practice","timezone","UTC","replacing",booking),201).get("id").asText();
         request("POST","/api/live-classes/bookings/"+replacement+"/cancel",teacher,null,200);
         request("POST","/api/live-classes/bookings/"+replacement+"/messages",teacher,Map.of("text","Too late"),409);
