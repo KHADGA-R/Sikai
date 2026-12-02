@@ -21,6 +21,7 @@ import { LanguageService } from '../core/language.service';
         }
         <a routerLink="/account" (click)="open.set(false)">{{ language.translate('Account Settings') }}</a>
         <a routerLink="/orders" (click)="open.set(false)">{{ language.translate('Orders & Payments') }}</a>
+        <a routerLink="/orders/refunds" (click)="open.set(false)">{{ language.translate('Request a refund') }}</a>
         <button type="button" (click)="open.set(false); signOut.emit()">{{ language.translate('Log out') }}</button>
       </div>
     </div>

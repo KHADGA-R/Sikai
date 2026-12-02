@@ -40,10 +40,21 @@ test('student adds courses, retains the cart, removes items and enrolls in all f
   const enrollments = await request.get('/api/me/enrollments', {headers: {Authorization: 'Bearer ' + buyer.token}});
   expect((await enrollments.json()).map((c: {id: number}) => c.id).sort()).toEqual([first.id, second.id].sort());
   await page.goto('/orders');
+  const orderNumber = await page.locator('.order-number').textContent();
+  expect(orderNumber).toMatch(/^SK-\d{4}-\d{4}$/);
   await page.getByRole('link', {name: 'View receipt'}).click();
   await expect(page.getByRole('heading', {name: 'Order receipt'})).toBeVisible();
   await expect(page.getByText('No payment required.', {exact: true})).toBeVisible();
+  await expect(page.locator('.order-number')).toHaveText(orderNumber!);
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.getByRole('button', {name:'Copy order number'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Order number copied.'})).toHaveCount(1);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(orderNumber);
   await expect(page.getByRole('link', {name: /Continue learning/})).toHaveCount(2);
+  await page.emulateMedia({media:'print'});
+  await expect(page.getByRole('button', {name:'Print / Save as PDF'})).toBeHidden();
+  await expect(page.locator('.order-number')).toBeVisible();
+  await page.emulateMedia({media:'screen'});
   await page.goto('/cart'); await expect(page.getByRole('heading', {name: 'Your cart is waiting for a little curiosity'})).toBeVisible();
 });
 

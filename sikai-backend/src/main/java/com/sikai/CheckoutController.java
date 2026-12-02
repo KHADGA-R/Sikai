@@ -36,8 +36,9 @@ public class CheckoutController {
     @GetMapping("/orders/{id}/quote")
     public Object quoteOrder(@PathVariable String id,@RequestParam(required=false) String billingCountry,@AuthenticationPrincipal AuthService.User user) { return payments.quoteOrder(id,user,billingCountry); }
     @GetMapping("/orders")
-    public Object history(@RequestParam(defaultValue="0") int page,@AuthenticationPrincipal AuthService.User user) {
-        return orders.history(page,user);
+    public Object history(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="false") boolean paidOnly,
+                          @AuthenticationPrincipal AuthService.User user) {
+        return orders.history(page,paidOnly,user);
     }
     @GetMapping("/orders/{id}/receipt")
     public Object receipt(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) {

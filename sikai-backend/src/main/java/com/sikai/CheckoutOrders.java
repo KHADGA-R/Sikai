@@ -14,19 +14,24 @@ public class CheckoutOrders {
     private final CatalogService catalog;
     private final NotificationService notifications;
     private final CouponService coupons;
-    private static final String SELECT="SELECT id,course_id AS \"courseId\",course_title AS \"courseTitle\",subtotal,discount_amount AS \"discountAmount\",coupon_code AS \"couponCode\",amount,currency,status,created_at AS \"createdAt\",completed_at AS \"completedAt\" FROM checkout_order";
+    private static final String SELECT="SELECT id,order_number,course_id AS \"courseId\",course_title AS \"courseTitle\",subtotal,discount_amount AS \"discountAmount\",coupon_code AS \"couponCode\",amount,currency,status,created_at AS \"createdAt\",completed_at AS \"completedAt\" FROM checkout_order";
     public CheckoutOrders(Db db,CatalogService catalog,NotificationService notifications,CouponService coupons) { this.db=db; this.catalog=catalog; this.notifications=notifications; this.coupons=coupons; }
 
     public List<Map<String,Object>> items(String orderId) {
         return db.list("SELECT course_id AS \"courseId\",course_title AS title,amount FROM checkout_order_item WHERE order_id=? ORDER BY course_id",orderId);
     }
     public Map<String,Object> owned(String id,AuthService.User user) {
-        var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id()); order.put("items",items(id)); return order;
+        var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id()); order.put("items",items(id)); return publicNumber(order);
     }
 
-    public Object history(int page,AuthService.User user) {
+    public Object history(int page,boolean paidOnly,AuthService.User user) {
         Db.require(page>=0 && page<=10000,BAD_REQUEST,"Invalid page");
-        var rows=db.list(SELECT+" WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET ?",user.id(),page*20);
+        String paidFilter=paidOnly ? """
+             AND status='completed' AND EXISTS (
+                SELECT 1 FROM checkout_payment p WHERE p.order_id=checkout_order.id AND p.status='completed'
+             )
+            """ : "";
+        var rows=db.list(SELECT+" WHERE user_id=?"+paidFilter+" ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET ?",user.id(),page*20);
         rows.stream().limit(20).forEach(row -> addHistoryDetails(row,user));
         return Map.of("orders",rows.stream().limit(20).toList(),"hasMore",rows.size()>20);
     }
@@ -37,7 +42,30 @@ public class CheckoutOrders {
         return order;
     }
 
+    static String formatNumber(long number) {
+        String digits=String.format(Locale.ROOT,"%08d",number);
+        int split=digits.length()-4;
+        return "SK-"+digits.substring(0,split)+"-"+digits.substring(split);
+    }
+
+    private Map<String,Object> publicNumber(Map<String,Object> order) {
+        order.put("orderNumber",formatNumber(((Number)order.remove("order_number")).longValue()));
+        return order;
+    }
+
+    Map<String,Object> supportOrder(long number) {
+        var buyer=db.one("""
+            SELECT u.id,u.name,u.email,u.role FROM checkout_order o JOIN app_user u ON u.id=o.user_id WHERE o.order_number=?
+            """,number);
+        var order=db.one(SELECT+" WHERE order_number=?",number);
+        addHistoryDetails(order,new AuthService.User((String)buyer.get("id"),(String)buyer.get("name"),
+            (String)buyer.get("email"),(String)buyer.get("role")));
+        order.put("buyerEmail",buyer.get("email"));
+        return order;
+    }
+
     private void addHistoryDetails(Map<String,Object> order,AuthService.User user) {
+        publicNumber(order);
         String id=order.get("id").toString();
         order.put("items",db.list("""
             SELECT i.course_id AS "courseId",i.course_title AS title,i.amount,
@@ -52,6 +80,9 @@ public class CheckoutOrders {
                      created_at DESC,id DESC LIMIT 1
             """,id);
         order.put("payment",attempts.isEmpty()?null:attempts.get(0));
+        order.put("supportRequests",db.list("""
+            SELECT kind,message,created_at AS "createdAt" FROM order_support_request WHERE order_id=? ORDER BY created_at DESC,id
+            """,id));
     }
     @Transactional
     public Map<String,Object> create(List<Long> requested,AuthService.User user) {

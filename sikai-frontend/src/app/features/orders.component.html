@@ -1,38 +1,53 @@
 <section class="container section page-min orders-page">
-  <a class="back receipt-hide" [routerLink]="receiptId ? '/orders' : '/my-learning'">
-    {{ language.translate(receiptId ? 'Orders & Payments' : 'Back to My Learning') }}
+  <a class="back receipt-hide" [routerLink]="receiptId || refundsOnly ? '/orders' : '/my-learning'">
+    {{ language.translate(receiptId || refundsOnly ? 'Orders & Payments' : 'Back to My Learning') }}
   </a>
-  <h1>{{ language.translate(receiptId ? 'Order receipt' : 'Orders & Payments') }}</h1>
-  @if (error()) { <p class="error-note" role="alert">{{ language.translate(error()) }}</p> }
-  @if (notice()) { <p class="success-note" role="status">{{ language.translate(notice()) }}</p> }
+  @if (!receiptId) { <h1>{{ language.translate(refundsOnly ? 'Request a refund' : 'Orders & Payments') }}</h1> }
+  @if (refundsOnly) { <p>{{ language.translate('Choose the paid order you need help with.') }}</p> }
+  @if (error()) { <p class="error-note receipt-hide" role="alert">{{ language.translate(error()) }}</p> }
+  @if (notice()) { <p class="success-note receipt-hide" role="status">{{ language.translate(notice()) }}</p> }
   @if (loading()) { <p role="status">{{ language.translate('Loading orders…') }}</p> }
   @if (receiptId) {
     @if (receipt(); as order) {
       <article class="panel payment-receipt">
-        <h2>Sikai</h2>
-        <p><strong>{{ language.translate(statusLabel(order)) }}</strong></p>
-        <dl>
-          <div><dt>{{ language.translate('Order number') }}</dt><dd>{{order.id}}</dd></div>
+        <header class="receipt-header">
+          <div><app-brand-logo /><h1>{{ language.translate('Order receipt') }}</h1></div>
+          <span class="receipt-status">✓ {{ language.translate(statusLabel(order)) }}</span>
+        </header>
+        <dl class="receipt-details">
+          <div><dt>{{ language.translate('Order number') }}</dt><dd><ng-container [ngTemplateOutlet]="orderNumber" [ngTemplateOutletContext]="{$implicit:order}" /></dd></div>
           <div><dt>{{ language.translate('Completed on') }}</dt><dd>{{order.completedAt | date:'medium':undefined:language.locale()}}</dd></div>
-          @for (item of order.items; track item.courseId) {
-            <div><dt>{{item.title}}</dt><dd>{{item.amount | currency:'USD':'code'}}</dd></div>
-          }
-          <div><dt>{{ language.translate('Catalog subtotal') }}</dt><dd>{{order.subtotal | currency:'USD':'code'}}</dd></div>
-          @if (order.discountAmount > 0) {
-            <div><dt>{{ language.translate('Discount') }} @if(order.couponCode){ ({{order.couponCode}}) }</dt>
-              <dd>−{{order.discountAmount | currency:'USD':'code'}}</dd></div>
-          }
           @if (paid(order) && order.payment; as payment) {
             <div><dt>{{ language.translate('Payment method') }}</dt><dd>{{providerLabel(payment.provider)}}</dd></div>
             @if(payment.paymentReference) {
               <div><dt>{{ language.translate('Payment reference') }}</dt><dd>{{payment.paymentReference}}</dd></div>
             }
-            <div class="receipt-total"><dt>{{ language.translate('Amount charged') }}</dt>
-              <dd>{{payment.amount | currency:payment.currency:'code'}}</dd></div>
-          } @else { <div class="receipt-total"><dt>{{ language.translate('Amount charged') }}</dt><dd>{{ language.translate('No payment required.') }}</dd></div> }
+          }
         </dl>
+        <table class="receipt-items">
+          <thead><tr><th scope="col">{{ language.translate('Course') }}</th><th scope="col">{{ language.translate('Catalog price') }}</th></tr></thead>
+          <tbody>
+            @for(item of order.items; track item.courseId) {
+              <tr><td>{{item.title}}</td><td>USD&nbsp;{{item.amount | currency:'USD':''}}</td></tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">{{ language.translate('Catalog subtotal') }}</th><td>USD&nbsp;{{order.subtotal | currency:'USD':''}}</td></tr>
+            @if(order.discountAmount > 0) {
+              <tr><th scope="row">{{ language.translate('Discount') }} @if(order.couponCode){ · {{order.couponCode}} }</th>
+                <td>−USD&nbsp;{{order.discountAmount | currency:'USD':''}}</td></tr>
+              <tr><th scope="row">{{ language.translate('Catalog total after discount') }}</th><td>USD&nbsp;{{order.amount | currency:'USD':''}}</td></tr>
+            }
+          </tfoot>
+        </table>
+        <div class="receipt-total">
+          <span>{{ language.translate('Amount charged') }}</span>
+          @if (paid(order) && order.payment; as payment) {
+            <strong>{{payment.currency}}&nbsp;{{payment.amount | currency:payment.currency:''}}</strong>
+          } @else { <strong>{{ language.translate('No payment required.') }}</strong> }
+        </div>
         <div class="order-actions receipt-hide">
-          <button class="button primary" type="button" (click)="print()">{{ language.translate('Print receipt') }}</button>
+          <button class="button primary" type="button" (click)="print()">{{ language.translate('Print / Save as PDF') }}</button>
           @for(item of order.items; track item.courseId) {
             @if(item.enrolled){<a class="button outline" [routerLink]="['/learn',item.courseId]">{{ language.translate('Continue learning') }} · {{item.title}}</a>}
           }
@@ -46,9 +61,10 @@
           <div class="order-header">
             <div><h2>{{ language.translate(statusLabel(order)) }}</h2><small>{{order.createdAt | date:'medium':undefined:language.locale()}}</small></div>
             @if(order.payment && (paid(order) || inProgress(order))) {
-              <strong>{{order.payment.amount | currency:order.payment.currency:'code'}}</strong>
-            } @else { <strong>{{order.amount | currency:order.currency:'code'}}</strong> }
+              <strong>{{order.payment.currency}}&nbsp;{{order.payment.amount | currency:order.payment.currency:''}}</strong>
+            } @else { <strong>{{order.currency}}&nbsp;{{order.amount | currency:order.currency:''}}</strong> }
           </div>
+          <p class="history-number">{{ language.translate('Order number') }} <ng-container [ngTemplateOutlet]="orderNumber" [ngTemplateOutletContext]="{$implicit:order}" /></p>
           <ul>
             @for (item of order.items; track item.courseId) {
               <li>{{item.title}} · {{ language.translate(item.enrolled ? 'Enrolled' : 'Enrollment pending') }}
@@ -66,9 +82,44 @@
               <a class="button primary" [routerLink]="['/checkout/orders',order.id]">{{ language.translate('Review checkout') }}</a>
             }
           </div>
+          <ng-container [ngTemplateOutlet]="support" [ngTemplateOutletContext]="{$implicit:order}" />
         </article>
-      } @empty { @if(!loading() && !error()){<p>{{ language.translate('No orders yet.') }}</p>} }
+      } @empty { @if(!loading() && !error()){<p>{{ language.translate(refundsOnly ? 'No paid orders yet.' : 'No orders yet.') }}</p>} }
     </div>
     @if(hasMore()){<button class="button outline" type="button" [disabled]="loading() || !!busy()" (click)="load(true)">{{ language.translate('Load more orders') }}</button>}
   }
 </section>
+
+<ng-template #orderNumber let-order>
+  <code class="order-number">{{order.orderNumber}}</code>
+  <button type="button" class="order-copy receipt-hide" (click)="copyNumber(order)"
+    [attr.aria-label]="language.translate('Copy order number')">{{ language.translate(copied() === order.id ? 'Copied' : 'Copy') }}</button>
+  @if(copied() === order.id){<span class="sr-only receipt-hide" role="status">{{ language.translate('Order number copied.') }}</span>}
+</ng-template>
+
+<ng-template #support let-order>
+  @if(requestKind(order); as kind) {
+    <div class="order-support receipt-hide">
+      @if(requestSent(order,kind)) {
+        <p role="status">{{ language.translate(kind === 'refund' ? 'Refund request sent.' : 'Cancellation request sent.') }}</p>
+      } @else if(supportOrder() === order.id) {
+        <form (ngSubmit)="sendSupportRequest(order)">
+          <h3>{{ language.translate(kind === 'refund' ? 'Request a refund' : 'Request cancellation') }}</h3>
+          <p>{{ language.translate('Order number') }} <code>{{order.orderNumber}}</code></p>
+          <p>{{ language.translate('Sikai support will review your request.') }}</p>
+          <label>{{ language.translate('Tell us what happened') }}
+            <textarea name="message" [(ngModel)]="supportMessage" maxlength="1200" rows="3" required></textarea>
+          </label>
+          <div class="order-actions">
+            <button class="button primary" type="submit" [disabled]="!!busy() || !supportMessage.trim()">{{ language.translate('Send request') }}</button>
+            <button class="button outline" type="button" [disabled]="!!busy()" (click)="supportOrder.set('')">{{ language.translate('Close') }}</button>
+          </div>
+        </form>
+      } @else {
+        <button class="button outline" type="button" [disabled]="!!busy()" (click)="openSupport(order)">
+          {{ language.translate(kind === 'refund' ? 'Request a refund' : 'Request cancellation') }}
+        </button>
+      }
+    </div>
+  }
+</ng-template>

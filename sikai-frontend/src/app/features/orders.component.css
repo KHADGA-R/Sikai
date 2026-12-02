@@ -3,12 +3,34 @@
 .order-header { justify-content:space-between; }
 .order-header h2 { font-size:1.1rem; margin:0; }
 .order-record li a { text-decoration:underline; margin-inline-start:8px; }
-.payment-receipt { max-width:760px; }
-.payment-receipt dl { margin:16px 0; }
-.payment-receipt dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; border-bottom:1px solid var(--line); padding:8px 0; }
-.payment-receipt dd { margin:0; overflow-wrap:anywhere; min-width:0; }
-.receipt-total { font-weight:750; }
+.payment-receipt { max-width:760px; margin-inline:auto; padding:clamp(16px,4vw,36px); }
+.receipt-header { display:flex; align-items:start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.receipt-header app-brand-logo { display:block; width:112px; }
+.receipt-header h1 { margin:10px 0 0; font-size:clamp(1.4rem,4vw,2rem); }
+.receipt-status { font-weight:700; background:#e7f5ec; color:#1c5039; padding:6px 12px; border-radius:999px; }
+.receipt-details { margin:22px 0; padding:14px; background:#f8f7fb; border-radius:10px; display:grid; gap:10px; }
+.receipt-details div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:6px 12px; }
+.payment-receipt dd { margin:0; overflow-wrap:anywhere; font-weight:600; text-align:end; }
+.order-number { user-select:all; overflow-wrap:anywhere; font-weight:750; white-space:nowrap; }
+.order-copy { margin-inline-start:8px; min-height:32px; padding:4px 9px; color:var(--ink); background:white; border:1px solid #dbd7e5; border-radius:6px; font-size:.8rem; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.receipt-items { width:100%; border-collapse:collapse; text-align:start; }
+.receipt-items th,.receipt-items td { padding:10px 3px; border-bottom:1px solid #e6e2ec; text-align:start; }
+.receipt-items th:last-child,.receipt-items td:last-child { text-align:end; }
+.receipt-items td:last-child { white-space:nowrap; }
+.receipt-total { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  margin:18px 0; padding:14px 16px; background:#e7f5ec; color:#123f2e; border-radius:10px; font-weight:700; }
+.receipt-total strong { font-size:clamp(1.15rem,4vw,1.6rem); }
+.order-support { margin-top:14px; }
+.order-support h3,.order-support p { margin:0; }
+.order-support form { max-width:540px; }
+@media(max-width:480px) {
+  .receipt-details div { grid-template-columns:1fr; }
+  .payment-receipt dd { text-align:start; }
+}
 @media print {
-  .receipt-hide { display:none; }
-  .payment-receipt { border:0; padding:0; }
+  .receipt-hide { display:none !important; }
+  .payment-receipt { max-width:none; border:0; padding:0; }
+  .receipt-total { background:transparent; border:1px solid #aaa; color:#111; }
+  .receipt-items tr, .receipt-total { break-inside:avoid; }
 }

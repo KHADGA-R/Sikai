@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.*;
 
 /** Exercise actual HTTP provider adapters against a local fake provider, with real SQL and auth. */
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:sikai-payments;MODE=PostgreSQL;DB_CLOSE_DELAY=-1","sikai.payments.usd-npr-rate=100","sikai.payments.esewa.product-code=TEST","sikai.payments.esewa.secret-key=test-secret","sikai.payments.khalti.secret-key=test-key","sikai.admin-email=","sikai.admin-password=","logging.level.root=WARN","debug=false"})
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:sikai-payments;MODE=PostgreSQL;DB_CLOSE_DELAY=-1","sikai.payments.usd-npr-rate=100","sikai.payments.esewa.product-code=TEST","sikai.payments.esewa.secret-key=test-secret","sikai.payments.khalti.secret-key=test-key","sikai.admin-email=orders-admin@test.example","sikai.admin-password=LocalOrderTest123!","logging.level.root=WARN","debug=false"})
 @AutoConfigureMockMvc
 class PaymentIntegrationTest {
     static final ObjectMapper JSON=new ObjectMapper();
@@ -180,6 +180,7 @@ class PaymentIntegrationTest {
         assertThat(locked.path("billingCountry").asText()).isEqualTo("NP");
         call("GET", path + "/receipt", buyer, null, 409);
         call("GET", path + "/receipt", other, null, 404);
+        assertThat(call("GET","/api/checkout/orders?paidOnly=true",buyer,null,200).path("orders")).isEmpty();
 
         verify(buyer, payment.path("id").asText(), Map.of(), 200);
         var receipt = call("GET", path + "/receipt", buyer, null, 200);
@@ -187,6 +188,22 @@ class PaymentIntegrationTest {
         assertThat(receipt.path("payment").path("currency").asText()).isEqualTo("NPR");
         assertThat(receipt.path("payment").path("paymentReference").asText()).isNotBlank();
         assertThat(receipt.path("items").get(0).path("enrolled").asBoolean()).isTrue();
+        String number=receipt.path("orderNumber").asText();
+        assertThat(number).matches("SK-[0-9]{4}-[0-9]{4}");
+        assertThat(call("GET","/api/checkout/orders?paidOnly=true",buyer,null,200).at("/orders/0/orderNumber").asText()).isEqualTo(number);
+        assertThat(call("GET",path,buyer,null,200).path("orderNumber").asText()).isEqualTo(number);
+        var support=Map.of("kind","refund","message","I need help with this purchase.");
+        call("POST",path+"/support-requests",other,support,404);
+        var sent=call("POST",path+"/support-requests",buyer,support,200);
+        assertThat(call("POST",path+"/support-requests",buyer,support,200)).isEqualTo(sent);
+        String lookup="/api/admin/orders?number="+number.toLowerCase(Locale.ROOT);
+        call("GET",lookup,buyer,null,403);
+        String admin=call("POST","/api/auth/login",null,
+            Map.of("email","orders-admin@test.example","password","LocalOrderTest123!"),200).path("token").asText();
+        var result=call("GET",lookup,admin,null,200);
+        assertThat(result.path("orderNumber").asText()).isEqualTo(number);
+        assertThat(result.path("supportRequests").path(0).path("message").asText()).isEqualTo(support.get("message"));
+        assertThat(call("GET","/api/admin/orders",admin,null,200).path("requests").path(0).path("orderNumber").asText()).isEqualTo(number);
     }
 
     @Test void khaltiUsesPaisaAndVerifiesBeforeIdempotentEnrollment() throws Exception {

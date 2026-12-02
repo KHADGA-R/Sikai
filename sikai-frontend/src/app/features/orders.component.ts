@@ -1,31 +1,38 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { LanguageService } from '../core/language.service';
 import { RedirectPayment, redirectToPayment } from '../core/payment-redirect';
+import { BrandLogoComponent } from '../shared/brand-logo.component';
+
+type SupportKind = 'refund' | 'cancellation';
 
 interface OrderPayment {
   id: string; provider: string; status: string; amount: number; currency: string;
   billingCountry: string | null; paymentReference: string | null;
 }
 interface Order {
-  id: string; createdAt: number; completedAt: number | null; status: string;
+  id: string; orderNumber: string; createdAt: number; completedAt: number | null; status: string;
   subtotal: number; discountAmount: number; couponCode: string | null;
   amount: number; currency: string; payment: OrderPayment | null;
   items: { courseId: number; title: string; amount: number; enrolled: boolean }[];
+  supportRequests: { kind: SupportKind }[];
 }
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, DatePipe],
+  imports: [RouterLink, CurrencyPipe, DatePipe, FormsModule, NgTemplateOutlet, BrandLogoComponent],
   templateUrl: './orders.component.html',
   styleUrl: './orders.component.css',
 })
 export class OrdersComponent {
   readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
-  readonly receiptId = inject(ActivatedRoute).snapshot.paramMap.get('orderId');
+  private readonly route = inject(ActivatedRoute).snapshot;
+  readonly receiptId = this.route.paramMap.get('orderId');
+  readonly refundsOnly = this.route.data['refundsOnly'] === true;
   readonly receipt = signal<Order | null>(null);
   readonly orders = signal<Order[]>([]);
   readonly loading = signal(false);
@@ -33,6 +40,9 @@ export class OrdersComponent {
   readonly error = signal('');
   readonly notice = signal('');
   readonly hasMore = signal(false);
+  readonly copied = signal('');
+  readonly supportOrder = signal('');
+  supportMessage = '';
   private page = 0;
 
   constructor() { void this.load(); }
@@ -46,7 +56,8 @@ export class OrdersComponent {
         this.receipt.set(await this.api.request<Order>('GET', `/checkout/orders/${encodeURIComponent(this.receiptId)}/receipt`));
       } else {
         const page = more ? this.page + 1 : 0;
-        const result = await this.api.request<{orders: Order[]; hasMore: boolean}>('GET', `/checkout/orders?page=${page}`);
+        const filter = this.refundsOnly ? '&paidOnly=true' : '';
+        const result = await this.api.request<{orders: Order[]; hasMore: boolean}>('GET', `/checkout/orders?page=${page}${filter}`);
         this.orders.set(more ? [...new Map([...this.orders(), ...result.orders].map(order => [order.id,order])).values()] : result.orders);
         this.page = page;
         this.hasMore.set(result.hasMore);
@@ -89,6 +100,47 @@ export class OrdersComponent {
 
   providerLabel(provider: string): string {
     return ({esewa:'eSewa',khalti:'Khalti',paypal:'PayPal'} as Record<string,string>)[provider] ?? provider;
+  }
+
+  async copyNumber(order: Order): Promise<void> {
+    this.error.set('');
+    try {
+      await navigator.clipboard.writeText(order.orderNumber);
+      this.copied.set(order.id);
+    } catch {
+      this.error.set('Clipboard unavailable. Select and copy the order number.');
+    }
+  }
+
+  requestKind(order: Order): SupportKind | null {
+    if (this.refundsOnly) return this.paid(order) ? 'refund' : null;
+    return order.status === 'pending' ? 'cancellation' : null;
+  }
+
+  requestSent(order: Order, kind: SupportKind): boolean {
+    return order.supportRequests?.some(request => request.kind === kind) ?? false;
+  }
+
+  openSupport(order: Order): void {
+    this.supportMessage = '';
+    this.supportOrder.set(order.id);
+  }
+
+  async sendSupportRequest(order: Order): Promise<void> {
+    const kind = this.requestKind(order);
+    const message = this.supportMessage.trim();
+    if (!kind || !message || this.busy()) return;
+    this.busy.set(order.id);
+    this.error.set('');
+    this.notice.set('');
+    try {
+      await this.api.request('POST',`/checkout/orders/${encodeURIComponent(order.id)}/support-requests`,{kind,message});
+      this.supportOrder.set('');
+      const updated = {...order,supportRequests:[...(order.supportRequests ?? []),{kind}]};
+      this.receipt.update(current => current?.id === order.id ? updated : current);
+      this.orders.update(rows => rows.map(row => row.id === order.id ? updated : row));
+    } catch (error) { this.showError(error); }
+    finally { this.busy.set(''); }
   }
 
   print(): void { window.print(); }
