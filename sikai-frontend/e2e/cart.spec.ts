@@ -39,6 +39,11 @@ test('student adds courses, retains the cart, removes items and enrolls in all f
   await expect(page.locator('.purchased-courses a')).toHaveCount(2);
   const enrollments = await request.get('/api/me/enrollments', {headers: {Authorization: 'Bearer ' + buyer.token}});
   expect((await enrollments.json()).map((c: {id: number}) => c.id).sort()).toEqual([first.id, second.id].sort());
+  await page.goto('/orders');
+  await page.getByRole('link', {name: 'View receipt'}).click();
+  await expect(page.getByRole('heading', {name: 'Order receipt'})).toBeVisible();
+  await expect(page.getByText('No payment required.', {exact: true})).toBeVisible();
+  await expect(page.getByRole('link', {name: /Continue learning/})).toHaveCount(2);
   await page.goto('/cart'); await expect(page.getByRole('heading', {name: 'Your cart is waiting for a little curiosity'})).toBeVisible();
 });
 
@@ -49,12 +54,15 @@ test('mixed free and paid courses share one total and leave PayPal disabled', as
   for (const c of [first, second]) {
     const response = await request.put(`/api/me/cart/${c.id}`, {headers: {Authorization: 'Bearer ' + buyer.token}}); expect(response.ok()).toBeTruthy();
   }
-  await page.addInitScript(token => sessionStorage.setItem('sikai.api-token', token), buyer.token);
+  await page.addInitScript(token => {
+    sessionStorage.setItem('sikai.api-token', token);
+    localStorage.setItem('sikai.billing-country', 'US');
+  }, buyer.token);
   await page.goto('/cart'); await expect(page.locator('.cart-total')).toContainText('$12.50');
   await page.getByRole('button', {name: 'Checkout all courses'}).click();
   await expect(page.locator('.order-items .order-course')).toHaveCount(2);
-  await expect(page.locator('.order-total')).toContainText('12.50');
-  await expect(page.getByRole('radio', {name: /PayPal Available soon/})).toBeDisabled();
+  await expect(page.locator('app-checkout-summary')).toContainText('12.50');
+  await expect(page.getByRole('radio', {name: /PayPal/})).toBeDisabled();
   await page.getByRole('checkbox').check();
   await expect(page.getByRole('button', {name: 'Pay with your payment provider'})).toBeDisabled();
   const enrollments = await request.get('/api/me/enrollments', {headers: {Authorization: 'Bearer ' + buyer.token}});

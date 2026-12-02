@@ -12,6 +12,7 @@ interface Submission {
   submittedAt: number;
   score: number | null;
   feedback: string | null;
+  mistakeTag: string | null;
   fileName: string | null;
 }
 interface Roster {
@@ -24,25 +25,27 @@ interface Roster {
   imports: [DatePipe, FormsModule, RouterLink],
   template: `
     <section class="container section review-page">
-      @if (!allGraded()) {
+      @if (fromQueue) {
+        <a routerLink="/instructor/review-queue" [queryParams]="queueFilters">{{ language.translate('Back to review queue') }}</a>
+      } @else if (!allGraded()) {
         <a [routerLink]="['/courses', courseId, 'assignments']" [queryParams]="returnFilters">{{ language.translate("Back to assignments") }}</a>
       }
       @if (roster(); as data) {
         <h1>{{ data.assignment.title }}</h1>
-        <h2>Submissions ({{ data.submissions.length }})</h2>
+        @if (!fromQueue) { <h2>Submissions ({{ data.submissions.length }})</h2> }
         <p>{{ data.assignment.maxPoints == null ? 'Ungraded assignment' : 'Maximum score · ' + data.assignment.maxPoints + ' points' }}</p>
-        @if (allGraded()) {
+        @if (!fromQueue && allGraded()) {
           <div class="review-progress">
             <strong>{{ language.translate("All submissions graded") }}</strong>
             <a class="button primary" [routerLink]="['/courses', courseId, 'assignments']" [queryParams]="returnFilters">{{ language.translate("Back to assignments") }}</a>
           </div>
-        } @else if (ungraded().length) {
+        } @else if (!fromQueue && ungraded().length) {
           <div class="review-progress">
             <strong>{{ ungraded().length }} {{ ungraded().length === 1 ? 'submission to grade' : 'submissions to grade' }}</strong>
             <button type="button" class="button outline" (click)="focusNextUngraded()">{{ language.translate("Next ungraded") }}</button>
           </div>
         }
-        @for (item of data.submissions; track item.studentId) {
+        @for (item of displayedSubmissions(); track item.studentId) {
           <article class="panel submission">
             <div class="summary">
               <div><h3 [id]="'student-review-' + item.studentId" tabindex="-1">{{ item.studentName }}</h3><p>Submitted {{ item.submittedAt | date:'medium':undefined:language.locale() }}</p></div>
@@ -63,18 +66,20 @@ interface Roster {
                   @if (item.score != null) { <strong>{{ item.score }} / {{ data.assignment.maxPoints }}</strong> }
                 </div>
                 @if (item.feedback) { <p class="review-feedback">{{ item.feedback }}</p> }
+                @if (item.mistakeTag) { <p>{{ language.translate('Mistake tag') }} · {{item.mistakeTag}}</p> }
                 <button type="button" class="button outline" [disabled]="busy() || !!editing()" (click)="editing.set(item.studentId)">
                   {{ item.score != null ? language.translate("Edit grade") : language.translate("Edit feedback") }}
                 </button>
               </div>
             } @else {
-            <form #reviewForm="ngForm" (ngSubmit)="review(item, reviewForm.value.score ?? null, reviewForm.value.feedback)">
+            <form #reviewForm="ngForm" (ngSubmit)="review(item, reviewForm.value.score ?? null, reviewForm.value.feedback, reviewForm.value.mistakeTag)">
               @if (data.assignment.maxPoints !== null) {
                 <label>Score out of {{ data.assignment.maxPoints }}
                   <input type="number" min="0" [max]="data.assignment.maxPoints" step="1" name="score" [ngModel]="item.score" required />
                 </label>
               }
               <label>{{ language.translate("Teacher feedback") }} <textarea name="feedback" [ngModel]="item.feedback ?? ''" rows="3" maxlength="4000"></textarea></label>
+              <label>{{ language.translate('Mistake tag (optional)') }} <input type="text" name="mistakeTag" [ngModel]="item.mistakeTag ?? ''" maxlength="120" /></label>
               <button type="submit" class="button primary" [disabled]="busy() || reviewForm.invalid">
                 {{ data.assignment.maxPoints == null ? language.translate("Save feedback") : item.score != null ? 'Save grade changes' : language.translate("Return grade") }}
               </button>
@@ -86,7 +91,10 @@ interface Roster {
             @if (saved() === item.studentId) {
               <div class="review-result saved-status">
                 <span role="status">{{ language.translate("Review saved.") }}</span>
-                @if (ungraded().length) {
+                @if (fromQueue) {
+                  <a class="button outline" routerLink="/instructor/review-queue"
+                     [queryParams]="{course:queueFilters.course,week:queueFilters.week,status:'pending',next:1}">{{ language.translate('Review next submission') }}</a>
+                } @else if (ungraded().length) {
                   <button type="button" class="button outline" (click)="focusNextUngraded()">{{ language.translate("Next ungraded") }}</button>
                 }
               </div>
@@ -122,12 +130,27 @@ export class AssignmentReviewComponent {
   private readonly route = inject(ActivatedRoute);
   readonly courseId = this.route.snapshot.paramMap.get('id');
   readonly assignmentId = this.route.snapshot.paramMap.get('assignmentId');
+  readonly reviewStudent = this.route.snapshot.queryParamMap.get('reviewStudent');
+  readonly fromQueue = !!this.reviewStudent;
+  readonly queueFilters = {
+    course: this.route.snapshot.queryParamMap.get('queueCourse'),
+    week: this.route.snapshot.queryParamMap.get('queueWeek'),
+    status: this.route.snapshot.queryParamMap.get('queueStatus'),
+    page: this.route.snapshot.queryParamMap.get('queuePage'),
+  };
   readonly returnFilters = {
     kind: this.route.snapshot.queryParamMap.get('kind'),
     lesson: this.route.snapshot.queryParamMap.get('lesson'),
+    reviewStudent: this.reviewStudent,
+    queueCourse: this.queueFilters.course,
+    queueWeek: this.queueFilters.week,
+    queueStatus: this.queueFilters.status,
+    queuePage: this.queueFilters.page,
   };
   private readonly path = '/courses/' + this.courseId + '/assignments/' + encodeURIComponent(this.assignmentId ?? '') + '/submissions';
   readonly roster = signal<Roster | null>(null);
+  readonly displayedSubmissions = computed(() => this.roster()?.submissions.filter(item =>
+    !this.reviewStudent || item.studentId === this.reviewStudent) ?? []);
   readonly error = signal('');
   readonly saved = signal('');
   readonly editing = signal('');
@@ -162,15 +185,15 @@ export class AssignmentReviewComponent {
     finally { this.busy.set(false); }
   }
 
-  async review(item: Submission, score: number | null, feedback: string): Promise<void> {
+  async review(item: Submission, score: number | null, feedback: string, mistakeTag: string): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.saved.set('');
     try {
-      await this.api.request('PUT', this.studentPath(item) + '/review', { score, feedback });
+      await this.api.request('PUT', this.studentPath(item) + '/review', { score, feedback, mistakeTag });
       this.roster.update(data => data && { ...data, submissions: data.submissions.map(row =>
-        row.studentId === item.studentId ? { ...row, score, feedback: feedback.trim() } : row) });
+        row.studentId === item.studentId ? { ...row, score, feedback: feedback.trim(), mistakeTag: mistakeTag.trim() || null } : row) });
       if (this.editing() === item.studentId) this.editing.set('');
       this.saved.set(item.studentId);
     } catch (error) { this.showError(error); }

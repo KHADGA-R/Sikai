@@ -1,5 +1,5 @@
 import { LanguageService } from '../core/language.service';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -12,8 +12,11 @@ import { CourseArtworkComponent } from './course-artwork.component';
 import { CouponEntryComponent } from '../shared/coupon-entry.component';
 import { CheckoutSummaryComponent } from '../shared/checkout-summary.component';
 import { CheckoutPaymentStatusComponent } from '../shared/checkout-payment-status.component';
+import { BillingCountryComponent } from '../shared/billing-country.component';
+import { BillingCountryService } from '../core/billing-country';
 
 interface OrderQuote {
+  billingCountry?: string | null;
   orderId: string; status: string; amount: number; currency: string; originalAmount: number;
   subtotal?: number; discountAmount?: number; couponCode?: string | null;
   items: {courseId: number; title: string; amount: number}[];
@@ -22,9 +25,11 @@ interface OrderQuote {
 }
 interface OrderPayment extends RedirectPayment { id: string; orderId: string; provider: string; amount: number; currency: string; }
 
-@Component({ standalone: true, imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
+@Component({ standalone: true, imports: [RouterLink, CurrencyPipe, CourseArtworkComponent, CouponEntryComponent, CheckoutSummaryComponent, CheckoutPaymentStatusComponent, BillingCountryComponent], templateUrl: './order-checkout.component.html', styleUrls: ['./checkout.component.css', './order-checkout.component.css'] })
 export class OrderCheckoutComponent {
   readonly language = inject(LanguageService);
+  readonly billing = inject(BillingCountryService);
+  readonly billingCountry = computed(() => this.attempt() ? this.quote()?.billingCountry ?? this.billing.current() : this.billing.current());
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly store = inject(LearnHubStore);
@@ -46,7 +51,7 @@ export class OrderCheckoutComponent {
     effect(onCleanup => {
       const id = this.id(); let active = true; onCleanup(() => active = false);
       this.quote.set(null); this.loading.set(true); this.error.set(''); this.accepted.set(false); this.message.set('');
-      this.api.request<OrderQuote>('GET', `/checkout/orders/${encodeURIComponent(id)}/quote`).then(async quote => {
+      untracked(() => this.loadQuote(id)).then(async quote => {
         if (!active) return;
         const callbackAttempt = this.route.snapshot.paramMap.get('attempt');
         this.quote.set(quote); this.provider.set(quote.activeProvider ?? quote.providers.find(p => p.available)?.id ?? '');
@@ -59,6 +64,17 @@ export class OrderCheckoutComponent {
         .finally(() => { if (active) this.loading.set(false); });
     });
   }
+  private loadQuote(id = this.id()): Promise<OrderQuote> {
+    return this.api.request('GET', `/checkout/orders/${encodeURIComponent(id)}/quote?billingCountry=${this.billing.current()}`);
+  }
+
+  async changeBillingCountry(country: string): Promise<void> {
+    if (this.busy() || this.attempt() || country === this.billing.current()) return;
+    const previous = this.billing.current();
+    this.billing.set(country);
+    await this.reloadQuote();
+    if (this.error()) this.billing.set(previous);
+  }
   async confirm(): Promise<void> {
     if (!this.quote() || !this.accepted() || this.busy() || this.couponBusy() || this.complete() || this.attempt() || (!this.free() && !this.selected()?.available)) return;
     this.busy.set(true); this.error.set('');
@@ -67,13 +83,13 @@ export class OrderCheckoutComponent {
         await this.api.request('POST', `/checkout/orders/${this.id()}/complete`);
         this.quote.update(q => q && {...q, status: 'completed'}); await this.refreshLearning();
       } else {
-        const payment = await this.api.request<OrderPayment>('POST', `/checkout/orders/${this.id()}/payments`, {provider: this.provider(), expectedAmount: this.total(), expectedCurrency: this.currency()});
+        const payment = await this.api.request<OrderPayment>('POST', `/checkout/orders/${this.id()}/payments`, {provider: this.provider(), expectedAmount: this.total(), expectedCurrency: this.currency(), billingCountry: this.billingCountry()});
         this.quote.update(q => q && {...q, activeAttempt: payment.id, activeProvider: payment.provider, amount: payment.amount, currency: payment.currency});
         redirectToPayment(payment);
       }
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Unable to complete checkout.');
-      try { this.quote.set(await this.api.request<OrderQuote>('GET', `/checkout/orders/${this.id()}/quote`)); } catch { /* Retain the original checkout error. */ }
+      try { this.quote.set(await this.loadQuote()); } catch { /* Retain the original checkout error. */ }
     } finally { this.busy.set(false); }
   }
   async verify(data: string | null = null): Promise<void> {
@@ -86,7 +102,7 @@ export class OrderCheckoutComponent {
       if (payment.status === 'completed') {
         this.quote.update(q => q && {...q, status: 'completed'}); await this.refreshLearning();
       } else if (payment.status === 'failed') {
-        this.quote.set(await this.api.request<OrderQuote>('GET', `/checkout/orders/${this.id()}/quote`)); this.accepted.set(false);
+        this.quote.set(await this.loadQuote()); this.accepted.set(false);
         this.message.set('Payment was cancelled or expired. Review your total before trying again.');
       } else this.message.set('Payment is not confirmed yet. Check its status before starting another payment.');
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'Unable to check payment.'); }
@@ -101,7 +117,7 @@ export class OrderCheckoutComponent {
       if (payment.status === 'completed') {
         this.quote.update(q => q && {...q, status: 'completed'}); await this.refreshLearning();
       } else if (payment.status === 'failed') {
-        this.quote.set(await this.api.request<OrderQuote>('GET', `/checkout/orders/${this.id()}/quote`)); this.accepted.set(false);
+        this.quote.set(await this.loadQuote()); this.accepted.set(false);
         this.message.set('The previous payment session expired or was cancelled. Review your total to start a fresh payment.');
       } else redirectToPayment(payment);
     }
@@ -112,7 +128,7 @@ export class OrderCheckoutComponent {
   async reloadQuote(): Promise<void> {
     this.busy.set(true); this.accepted.set(false); this.error.set('');
     try {
-      const quote = await this.api.request<OrderQuote>('GET', `/checkout/orders/${encodeURIComponent(this.id())}/quote`);
+      const quote = await this.loadQuote();
       this.quote.set(quote);
       if (!quote.providers.some(p => p.id === this.provider() && p.available)) this.provider.set(quote.providers.find(p => p.available)?.id ?? '');
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'Unable to refresh the discounted total.'); }

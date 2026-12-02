@@ -227,6 +227,7 @@ export class MyAssignmentsComponent {
   readonly courses = computed(() => Array.from(new Map(this.assignments().map(item => [item.courseId, item.courseTitle])),
     ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)));
   readonly inCourse = computed(() => this.assignments().filter(item =>
+    (!this.query().get('assignment') || item.id === this.query().get('assignment')) &&
     (!this.course() || String(item.courseId) === this.course()) &&
     (!this.lesson() || String(item.lessonId) === this.lesson())));
   readonly counts = computed(() => {

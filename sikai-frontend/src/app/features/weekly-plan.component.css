@@ -1,0 +1,32 @@
+.plan-page { max-width: 960px; }
+.plan-header, .week-header, .plan-row, .plan-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.plan-header, .plan-row { justify-content: space-between; }
+.plan-header { margin-bottom: 18px; }
+.plan-header h1, .plan-header p, .week-editor h2 { margin: 0; }
+.weeks { display: grid; gap: 12px; }
+.week, .week-editor { padding: clamp(14px, 3vw, 24px); }
+.week-editor { margin-bottom: 18px; }
+.week-toggle {
+  flex: 1; text-align: left; font-weight: 750; font-size: 1rem; border: 0;
+  padding: 6px 0; background: transparent; color: inherit;
+}
+.week-toggle span { margin-right: 6px; }
+.week-status { background: #eff2f7; padding: 4px 8px; border-radius: 7px; font-size: .8rem; }
+.week-body { margin-top: 14px; }
+.week-body h2 { font-size: .95rem; margin: 0 0 6px; }
+.objective { white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-row { padding: 12px 0; border-top: 1px solid #eeebf3; }
+.plan-row small, .linked-item small { display: block; margin-top: 3px; }
+.week-body > .plan-actions { margin-top: 12px; }
+.week-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+fieldset { min-width: 0; border: 1px solid #e5dfed; border-radius: 8px; }
+legend { font-weight: 700; }
+.item-picker { display: grid; gap: 10px; max-height: 18rem; overflow: auto; }
+.week-editor .linked-item { display: flex; align-items: start; font-weight: 500; }
+.linked-item input { width: auto; }
+.insights { margin-top: 16px; display: grid; gap: 12px; }
+.insights h3 { margin: 0 0 8px; font-size: .95rem; }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+th, td { text-align: left; padding: 6px; border-bottom: 1px solid #eeebf3; overflow-wrap: anywhere; }

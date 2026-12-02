@@ -13,6 +13,7 @@ export class LiveClassesComponent implements OnDestroy {
   readonly language = inject(LanguageService);
   readonly live = inject(LiveClassesService); readonly auth = inject(AuthService); private readonly router = inject(Router); private readonly route = inject(ActivatedRoute);
   readonly aboutPage = this.route.snapshot.data['view'] === 'profile';
+  get fromMyCourses(): boolean { return this.route.snapshot.queryParamMap.get('from') === 'my-courses'; }
   readonly categories = CATEGORY_NAMES;
   readonly tab = signal(this.auth.isInstructor() ? 'bookings' : 'browse'); readonly query = signal(''); readonly subject = signal('All'); readonly teacherId = signal(''); readonly date = signal('');
   readonly timezone = signal(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -54,6 +55,9 @@ export class LiveClassesComponent implements OnDestroy {
   readonly activeSlot = computed(() => this.slots().find(slot => slot.id === this.selectedSlot()));
   readonly mySlots = computed(() => this.live.state().slots.filter(s => !s.closed && !s.cohortId && s.teacherId === this.myTeacher()?.id && s.end > this.now()).sort((a,b) => a.start - b.start));
   readonly bookings = computed(() => this.live.state().bookings.filter(b => b.studentId === this.auth.user()?.id || this.live.state().slots.some(s => s.id === b.slotId && s.teacherId === this.myTeacher()?.id)).map(b => ({ booking: b, slot: this.live.state().slots.find(s => s.id === b.slotId) })).filter(row => !!row.slot).sort((a,b) => b.slot!.start - a.slot!.start));
+  readonly focusedSlot = signal(this.route.snapshot.queryParamMap.get('focusSlot'));
+  readonly visibleBookings = computed(() => this.focusedSlot()
+    ? this.bookings().filter(row => row.slot?.id === this.focusedSlot()) : this.bookings());
   readonly myCohorts = computed(() => {
     const groups = new Map<string, { id: string; title: string; sessions: LiveSlot[] }>();
     for (const slot of this.live.state().slots) {

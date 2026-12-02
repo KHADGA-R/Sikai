@@ -45,6 +45,8 @@ test('instructor publishes an uploaded course; student enrolls, opens its file a
   page.on('pageerror', error => errors.push(error.message));
   await register(page, 'instructor', 'Course Teacher');
   await page.goto('/instructor/courses');
+  await expect(page.getByRole('link', { name: /Review queue/ })).toHaveAttribute('href', '/instructor/review-queue');
+  await expect(page.getByRole('link', { name: /Manage live classes/ })).toHaveAttribute('href', '/live-classes?view=teach&from=my-courses');
   await page.getByRole('button', { name: '+ Create course', exact: true }).click();
   await page.getByLabel('Course title', { exact: true }).fill('Integrated Nepali Course');
   await page.getByLabel('Description', { exact: true }).fill('Learn Nepali with a server-backed lesson.');
@@ -57,6 +59,13 @@ test('instructor publishes an uploaded course; student enrolls, opens its file a
   await page.getByRole('button', { name: 'Publish course', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Course published.' })).toBeVisible();
   await page.reload();
+  const desktop = page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button', { name: 'Integrated Nepali Course', exact: false }).click();
+  await expect(page.getByRole('heading', { name: 'Integrated Nepali Course', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Back to course library/ }).click();
+  await expect(page.getByRole('heading', { name: 'Course library' })).toBeFocused();
+  if (desktop) await page.setViewportSize(desktop);
   await page.getByRole('button', { name: 'Integrated Nepali Course', exact: false }).click();
   await expect(page.getByText('greetings.pdf', { exact: false }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Review and publish', exact: true }).click();
@@ -586,6 +595,12 @@ test('lesson quizzes persist retries and unlock the next lesson only after a pas
   const { id: courseId } = await publication.json();
   const curriculum = await page.request.get('/api/courses/' + courseId + '/content', { headers });
   const [first, second] = (await curriculum.json())[0].lessons;
+  const planPath = '/api/courses/' + courseId + '/weekly-plan';
+  const week = await page.request.put(planPath, { headers, data: {
+    startsOn:'2026-01-05', objective:'Recognize greetings and farewells.', published:true, lessonId:first.id, assignmentIds:[],
+  } });
+  expect(week.ok()).toBeTruthy();
+  const insightsPath = planPath + '/' + (await week.json()).id + '/insights';
   const student = await browser.newPage();
   try {
     await register(student, 'student', 'Quiz Student');
@@ -634,6 +649,11 @@ test('lesson quizzes persist retries and unlock the next lesson only after a pas
     await student.getByRole('radio', { name: 'Hello again', exact: true }).check();
     await student.getByRole('button', { name: 'Submit quiz' }).click();
     await expect(student.getByText('1 of 2 correct.')).toBeVisible();
+    const firstResults = await page.request.get(insightsPath,{headers});
+    expect(firstResults.ok()).toBeTruthy();
+    expect((await firstResults.json()).summaries[0].prompts[0]).toEqual({
+      label:'Which phrase is a farewell?',missed:1,attempted:1,
+    });
     await expect(student.getByRole('button', { name: 'Next lesson locked' })).toBeDisabled();
     await student.getByRole('button', { name: 'Retry quiz' }).click();
     await student.getByRole('radio', { name: 'Hello', exact: true }).check();
@@ -641,6 +661,10 @@ test('lesson quizzes persist retries and unlock the next lesson only after a pas
     await student.getByRole('radio', { name: 'See you later', exact: true }).check();
     await student.getByRole('button', { name: 'Submit quiz' }).click();
     await expect(student.getByText('2 of 2 correct.')).toBeVisible();
+    const retryResults = await page.request.get(insightsPath,{headers});
+    expect((await retryResults.json()).summaries[0].prompts).toEqual(quiz.map(q => ({
+      label:q.prompt,missed:0,attempted:1,
+    })).sort((a,b) => a.label.localeCompare(b.label)));
     await quizStage.getByRole('button', { name: 'Next lesson', exact: true }).click();
     await expect(student).toHaveURL(new RegExp('lesson=' + second.id + '$'));
     await student.reload();

@@ -381,6 +381,11 @@ export class AssignmentWhiteboardComponent implements OnDestroy {
     status: this.returnParams.get('status'),
     sort: this.returnParams.get('sort'),
     kind: this.returnParams.get('kind'),
+    reviewStudent: this.returnParams.get('reviewStudent'),
+    queueCourse: this.returnParams.get('queueCourse'),
+    queueWeek: this.returnParams.get('queueWeek'),
+    queueStatus: this.returnParams.get('queueStatus'),
+    queuePage: this.returnParams.get('queuePage'),
   };
   readonly submittedBackQuery = { ...this.backQuery, status: null };
   private readonly path = '/courses/' + this.courseId + '/assignments/' +

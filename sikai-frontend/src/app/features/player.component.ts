@@ -28,6 +28,7 @@ type PlayerTab = (typeof playerTabs)[number];
           </div>
         }
       </header>
+      <p><a class="button outline" [routerLink]="['/courses',c.id,'weekly-plan']">{{ language.translate('Weekly plan') }}</a></p>
       @if(!teacher() && lessons().length && completedCount() === lessons().length) {
         <p><a class="button outline" [routerLink]="['/certificates/earn', c.id]">{{ language.translate("Get your certificate") }}</a></p>
       }

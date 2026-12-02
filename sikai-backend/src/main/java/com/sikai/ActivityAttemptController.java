@@ -40,7 +40,7 @@ public class ActivityAttemptController {
     public record Close(boolean reveal) {}
     public record ShareSummary(boolean shared) {}
     private record Scope(String id, String assignmentId, Map<String,Object> assignment, boolean closed) {}
-    private record CardReview(int cardId, String cardLabel, String placedTarget, String expectedTarget, boolean correct) {}
+    record CardReview(int cardId, String cardLabel, String placedTarget, String expectedTarget, boolean correct) {}
     private record MissedTarget(String label, int count) {}
     private record ClassSummary(int submitted, int allCorrect, List<MissedTarget> mostMissed) {}
     private record RoundResults(List<Map<String,Object>> progress, ClassSummary summary) {}
@@ -359,7 +359,7 @@ public class ActivityAttemptController {
         return new RoundResults(progress, new ClassSummary(finished.size(), allCorrect, top));
     }
 
-    private List<CardReview> review(AssignmentActivityController.Definition definition, List<Placement> placements) {
+    static List<CardReview> review(AssignmentActivityController.Definition definition, List<Placement> placements) {
         var labels = new HashMap<Integer,String>();
         definition.targets().forEach(target -> labels.put(target.id(), target.label()));
         var placed = new HashMap<Integer,Integer>();

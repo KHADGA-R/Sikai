@@ -23,6 +23,36 @@ public class CheckoutOrders {
     public Map<String,Object> owned(String id,AuthService.User user) {
         var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id()); order.put("items",items(id)); return order;
     }
+
+    public Object history(int page,AuthService.User user) {
+        Db.require(page>=0 && page<=10000,BAD_REQUEST,"Invalid page");
+        var rows=db.list(SELECT+" WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET ?",user.id(),page*20);
+        rows.stream().limit(20).forEach(row -> addHistoryDetails(row,user));
+        return Map.of("orders",rows.stream().limit(20).toList(),"hasMore",rows.size()>20);
+    }
+
+    public Map<String,Object> historyDetail(String id,AuthService.User user) {
+        var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id());
+        addHistoryDetails(order,user);
+        return order;
+    }
+
+    private void addHistoryDetails(Map<String,Object> order,AuthService.User user) {
+        String id=order.get("id").toString();
+        order.put("items",db.list("""
+            SELECT i.course_id AS "courseId",i.course_title AS title,i.amount,
+                   EXISTS (SELECT 1 FROM enrollment e WHERE e.user_id=? AND e.course_id=i.course_id) AS enrolled
+            FROM checkout_order_item i WHERE i.order_id=? ORDER BY i.course_id
+            """,user.id(),id));
+        var attempts=db.list("""
+            SELECT id,provider,status,amount,currency,billing_country AS "billingCountry",
+                   CASE WHEN status='completed' THEN transaction_id ELSE NULL END AS "paymentReference"
+            FROM checkout_payment WHERE order_id=?
+            ORDER BY CASE WHEN status='completed' THEN 0 WHEN status IN ('creating','pending') THEN 1 ELSE 2 END,
+                     created_at DESC,id DESC LIMIT 1
+            """,id);
+        order.put("payment",attempts.isEmpty()?null:attempts.get(0));
+    }
     @Transactional
     public Map<String,Object> create(List<Long> requested,AuthService.User user) {
         Db.require(requested!=null && !requested.isEmpty() && requested.size()<=20,BAD_REQUEST,"Choose between 1 and 20 courses");

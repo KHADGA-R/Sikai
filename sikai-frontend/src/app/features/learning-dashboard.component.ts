@@ -20,6 +20,7 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
 @Component({ standalone: true, imports: [RouterLink, DatePipe, CourseArtworkComponent, AchievementShareComponent], template: `
 <section class="container section page-min">
   <div class="section-heading"><h1>{{ language.translate("My Learning") }}</h1>
+    <a class="button outline" routerLink="/orders">{{ language.translate('Orders & Payments') }}</a>
     @if (auth.user()?.role === 'student') { <a class="button outline" routerLink="/my-assignments">{{ language.translate("My Assignments") }}</a> }
   </div>
   <nav class="course-section-nav" aria-label="My Learning sections">

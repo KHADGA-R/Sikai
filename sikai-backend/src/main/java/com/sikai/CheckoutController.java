@@ -21,10 +21,10 @@ public class CheckoutController {
     public CheckoutController(Db db,CatalogService catalog,PaymentService payments,CheckoutOrders orders) { this.db=db; this.catalog=catalog; this.payments=payments; this.orders=orders; }
 
     @GetMapping("/courses/{courseId}")
-    public Object quote(@PathVariable long courseId,@AuthenticationPrincipal AuthService.User user) {
+    public Object quote(@PathVariable long courseId,@RequestParam(required=false) String billingCountry,@AuthenticationPrincipal AuthService.User user) {
         var course=catalog.course(courseId,user);
         Db.require(Boolean.TRUE.equals(course.get("published")),CONFLICT,"Course is not published");
-        return payments.quote(courseId,user,(BigDecimal)course.get("price"));
+        return payments.quote(courseId,user,(BigDecimal)course.get("price"),billingCountry);
     }
     @PostMapping("/orders")
     public Object create(@Valid @RequestBody Input input,@AuthenticationPrincipal AuthService.User user) {
@@ -34,7 +34,17 @@ public class CheckoutController {
     @GetMapping("/orders/{id}")
     public Map<String,Object> order(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) { return orders.owned(id,user); }
     @GetMapping("/orders/{id}/quote")
-    public Object quoteOrder(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) { return payments.quoteOrder(id,user); }
+    public Object quoteOrder(@PathVariable String id,@RequestParam(required=false) String billingCountry,@AuthenticationPrincipal AuthService.User user) { return payments.quoteOrder(id,user,billingCountry); }
+    @GetMapping("/orders")
+    public Object history(@RequestParam(defaultValue="0") int page,@AuthenticationPrincipal AuthService.User user) {
+        return orders.history(page,user);
+    }
+    @GetMapping("/orders/{id}/receipt")
+    public Object receipt(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) {
+        var result=orders.historyDetail(id,user);
+        Db.require("completed".equals(result.get("status")),CONFLICT,"The order is not complete yet");
+        return result;
+    }
     @GetMapping("/pending")
     public Object pending(@AuthenticationPrincipal AuthService.User user) {
         return db.list("SELECT DISTINCT o.id,o.course_title AS title,o.amount,o.currency,(SELECT COUNT(*) FROM checkout_order_item i WHERE i.order_id=o.id) AS \"courseCount\" FROM checkout_order o JOIN checkout_payment p ON p.order_id=o.id WHERE o.user_id=? AND o.status='pending' AND p.status IN ('creating','pending') ORDER BY o.id",user.id());

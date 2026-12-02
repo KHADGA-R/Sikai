@@ -40,6 +40,8 @@ interface AssignmentsPage {
         <nav class="course-section-nav" [attr.aria-label]="language.translate('Course sections')">
           <a routerLink="/instructor/courses" [queryParams]="{course: courseId()}">{{ language.translate("Lessons") }}</a>
           <a [routerLink]="['/courses', courseId(), 'assignments']" aria-current="page">{{ language.translate("Assignments") }}</a>
+          <a [routerLink]="['/courses', courseId(), 'weekly-plan']">{{ language.translate('Weekly plan') }}</a>
+          <a routerLink="/instructor/review-queue" [queryParams]="{course:courseId()}">{{ language.translate('Review queue') }}</a>
         </nav>
         @if (course.canPublish) {
           <a class="button outline new-activity" [routerLink]="['/courses', courseId(), 'assignments', 'new-activity']"

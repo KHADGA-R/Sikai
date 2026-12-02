@@ -1,0 +1,14 @@
+.order-history { display:grid; gap:12px; margin:12px 0; }
+.order-header, .order-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.order-header { justify-content:space-between; }
+.order-header h2 { font-size:1.1rem; margin:0; }
+.order-record li a { text-decoration:underline; margin-inline-start:8px; }
+.payment-receipt { max-width:760px; }
+.payment-receipt dl { margin:16px 0; }
+.payment-receipt dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; border-bottom:1px solid var(--line); padding:8px 0; }
+.payment-receipt dd { margin:0; overflow-wrap:anywhere; min-width:0; }
+.receipt-total { font-weight:750; }
+@media print {
+  .receipt-hide { display:none; }
+  .payment-receipt { border:0; padding:0; }
+}

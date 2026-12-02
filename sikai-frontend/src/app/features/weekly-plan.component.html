@@ -1,0 +1,154 @@
+<section class="container section plan-page">
+  <a class="back" [routerLink]="['/learn',courseId()]">{{ language.translate('Back to course') }}</a>
+  <header class="plan-header">
+    <div><h1>{{ language.translate('Weekly plan') }}</h1>@if (plan(); as data) { <p>{{data.courseTitle}}</p> }</div>
+    @if (plan()?.teacher) {
+      <div class="plan-actions">
+        <a class="button outline" routerLink="/instructor/review-queue" [queryParams]="{course:courseId()}">{{ language.translate('Review queue') }}</a>
+        <button type="button" class="button primary" [disabled]="busy()" (click)="edit()">{{ language.translate('Add week') }}</button>
+      </div>
+    }
+  </header>
+  @if (error()) { <p class="error-note" role="alert">{{ language.translate(error()) }}</p> }
+  @if (notice()) { <p class="success-note" role="status">{{ language.translate(notice()) }}</p> }
+  @if (plan(); as data) {
+    @if (draft; as form) {
+      <form class="panel week-editor" #editor="ngForm">
+        <h2>{{ language.translate(form.id ? 'Edit week' : 'Add week') }}</h2>
+        <label>{{ language.translate('Week starting') }} <input type="date" name="startsOn" [(ngModel)]="form.startsOn" required /></label>
+        <label>{{ language.translate('Learning objective') }}
+          <textarea name="objective" [(ngModel)]="form.objective" rows="3" maxlength="1000" required></textarea>
+        </label>
+        <div class="week-fields">
+          <label>{{ language.translate('Live session') }}
+            <select name="slot" [(ngModel)]="form.slotId">
+              <option [ngValue]="null">{{ language.translate('None') }}</option>
+              @for (slot of data.sessions; track slot.id) {
+                <option [ngValue]="slot.id">{{ slot.startAt | date:'medium':undefined:language.locale() }}</option>
+              }
+            </select>
+          </label>
+          <label>{{ language.translate('Course lesson') }}
+            <select name="lesson" [(ngModel)]="form.lessonId">
+              <option [ngValue]="null">{{ language.translate('None') }}</option>
+              @for (lesson of data.lessons; track lesson.id) { <option [ngValue]="lesson.id">{{lesson.title}}</option> }
+            </select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>{{ language.translate('Activities and assignments') }}</legend>
+          <div class="item-picker">
+            @for (item of data.assignments; track item.id) {
+              <label class="linked-item"><input type="checkbox" [checked]="form.assignmentIds.includes(item.id)"
+                (change)="toggleItem(item.id,$any($event.target).checked)" />
+                <span>{{item.title}} <small>{{ language.translate(item.activity ? 'Activity' : 'Assignment') }}</small></span>
+              </label>
+            } @empty { <p>{{ language.translate('Create activities or assignments to link them here.') }}</p> }
+          </div>
+        </fieldset>
+        <div class="plan-actions">
+          <button class="button primary" type="button" [disabled]="busy() || editor.invalid || !form.objective.trim()" (click)="save(true)">
+            {{ language.translate(form.published ? 'Save changes' : 'Publish week') }}
+          </button>
+          <button class="button outline" type="button" [disabled]="busy() || editor.invalid || !form.objective.trim()" (click)="save(false)">
+            {{ language.translate(form.published ? 'Move to draft' : 'Save draft') }}
+          </button>
+          <button class="button outline" type="button" [disabled]="busy()" (click)="draft = null">{{ language.translate('Cancel') }}</button>
+        </div>
+      </form>
+    }
+    <div class="weeks">
+      @for (week of data.weeks; track week.id) {
+        <article class="panel week">
+          <div class="week-header">
+            <button type="button" class="week-toggle" [attr.aria-expanded]="open() === week.id"
+              [attr.aria-controls]="'week-' + week.id" (click)="open.set(open() === week.id ? '' : week.id)">
+              <span aria-hidden="true">{{ open() === week.id ? '▾' : '▸' }}</span>
+              {{ language.translate('Week starting') }} {{ week.startsOn | date:'mediumDate':undefined:language.locale() }}
+            </button>
+            @if (!data.teacher && isCurrentWeek(week)) { <span class="week-status">{{ language.translate('This week') }}</span> }
+            @if (data.teacher) {
+              <span class="week-status">{{ language.translate(week.published ? 'Published' : 'Draft') }}</span>
+              <button type="button" class="button outline" [disabled]="busy()" (click)="edit(week)">{{ language.translate('Edit week') }}</button>
+            }
+          </div>
+          @if (open() === week.id) {
+            @let next = data.teacher ? '' : nextAction(week);
+            <div class="week-body" [id]="'week-' + week.id">
+              <h2>{{ language.translate('Learning objective') }}</h2>
+              <p class="objective">{{week.objective}}</p>
+              @if (week.slotId) {
+                <div class="plan-row">
+                  <div><strong>{{ language.translate('Live session') }}</strong><small>{{week.sessionStart | date:'medium':undefined:language.locale()}}</small></div>
+                  <a class="button" [class.primary]="next === 'session'" [class.outline]="next !== 'session'" routerLink="/live-classes" [queryParams]="sessionQuery(week,data.teacher)">
+                    {{ language.translate(data.teacher ? 'Manage live session' : week.booked ? 'Open class booking' : 'View live session') }}
+                  </a>
+                </div>
+              }
+              @if (week.lessonId) {
+                <div class="plan-row">
+                  <div><strong>{{week.lessonTitle}}</strong><small>{{ language.translate('Course lesson') }}
+                    @if (week.lessonCompleted) { · {{ language.translate('Completed') }} }
+                  </small></div>
+                  <a class="button" [class.primary]="next === 'lesson'" [class.outline]="next !== 'lesson'" [routerLink]="['/learn',courseId()]" [queryParams]="{lesson:week.lessonId}">{{ language.translate('Open lesson') }}</a>
+                </div>
+              }
+              @for (item of week.items; track item.id) {
+                <div class="plan-row">
+                  <div><strong>{{item.title}}</strong><small>{{ language.translate(item.activity ? 'Activity' : 'Assignment') }}
+                    @if (item.dueAt) { · {{ language.translate('Due') }} {{item.dueAt | date:'medium':undefined:language.locale()}} }
+                    @if (item.submitted) { · {{ language.translate('Submitted') }} }
+                    @if (data.teacher && !item.activityPublished) { · {{ language.translate('Unpublished') }} }
+                  </small></div>
+                  @if (data.teacher || item.submitted || !item.activity && !item.worksheet) {
+                    <a class="button" [class.primary]="next === item.id" [class.outline]="next !== item.id" [routerLink]="['/courses',courseId(),'assignments']" [queryParams]="data.teacher ? {} : {assignment:item.id}">
+                      {{ language.translate(data.teacher ? 'Manage assignments' : 'View assignment') }}
+                    </a>
+                  } @else {
+                    <a class="button" [class.primary]="next === item.id" [class.outline]="next !== item.id" [routerLink]="['/courses',courseId(),'assignments',item.id,item.activity ? 'activity' : 'whiteboard']">
+                      {{ language.translate(item.activity ? 'Open activity' : 'Open in whiteboard') }}
+                    </a>
+                  }
+                </div>
+              }
+              @if (data.teacher) {
+                <div class="plan-actions">
+                  <a class="button outline" routerLink="/instructor/review-queue" [queryParams]="{course:courseId(),week:week.id}">
+                    {{ language.translate('Review this week') }}
+                  </a>
+                  <button class="button outline" type="button" [attr.aria-expanded]="insightWeek() === week.id" (click)="showInsights(week)">
+                    {{ language.translate('Commonly missed questions') }}
+                  </button>
+                </div>
+                @if (insightWeek() === week.id) {
+                  @if (insightLoading()) { <p role="status">{{ language.translate('Loading results…') }}</p> }
+                  @if (insights(); as report) {
+                    <div class="insights">
+                      @for (summary of report.summaries; track $index) {
+                        <section>
+                          <h3>{{summary.title}} @if (summary.round) { · {{ language.translate('Round') }} {{summary.round}} }</h3>
+                          <table>
+                            <thead><tr><th scope="col">{{ language.translate('Question or card') }}</th><th scope="col">{{ language.translate('Missed') }}</th><th scope="col">{{ language.translate('Attempted') }}</th></tr></thead>
+                            <tbody>@for (prompt of summary.prompts; track $index) {
+                              <tr><td>{{prompt.label}}</td><td>{{prompt.missed}}</td><td>{{prompt.attempted}}</td></tr>
+                            }</tbody>
+                          </table>
+                        </section>
+                      }
+                      @if (report.tags.length) {
+                        <section><h3>{{ language.translate('Mistake tags') }}</h3><ul>
+                          @for (tag of report.tags; track tag.label) { <li>{{tag.label}} ({{tag.count}})</li> }
+                        </ul></section>
+                      }
+                      @if (!report.summaries.length && !report.tags.length) { <p>{{ language.translate('No results for this week yet.') }}</p> }
+                    </div>
+                  }
+                }
+              }
+            </div>
+          } @else { <p class="objective">{{week.objective}}</p> }
+        </article>
+      } @empty { <p>{{ language.translate(data.teacher ? 'Add your first week to get started.' : 'No weeks have been published yet.') }}</p> }
+    </div>
+  } @else if (!error()) { <p role="status">{{ language.translate('Loading the weekly plan…') }}</p> }
+</section>

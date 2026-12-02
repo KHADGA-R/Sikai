@@ -54,7 +54,8 @@ public class AssignmentSubmissionController {
     }
 
     public record Draft(@Positive long revision) {}
-    public record Review(@Min(0) Integer score, @NotNull @Size(max=4000) String feedback) {}
+    public record Review(@Min(0) Integer score, @NotNull @Size(max=4000) String feedback,
+                         @Size(max=120) String mistakeTag) {}
 
     @PostMapping(path=SUBMISSIONS, consumes=MediaType.APPLICATION_JSON_VALUE)
     @Transactional
@@ -90,7 +91,7 @@ public class AssignmentSubmissionController {
         var assignment = assignment(courseId, id);
         var submissions = db.list("""
             SELECT u.id AS "studentId",u.name AS "studentName",s.submitted_at AS "submittedAt",
-                   s.score,s.feedback,f.file_name AS "fileName"
+                   s.score,s.feedback,s.mistake_tag AS "mistakeTag",f.file_name AS "fileName"
             FROM assignment_submission s JOIN app_user u ON u.id=s.student_id LEFT JOIN course_asset f ON f.id=s.asset_id
             WHERE s.assignment_id=? ORDER BY s.submitted_at DESC,u.name
             """, id);
@@ -138,8 +139,12 @@ public class AssignmentSubmissionController {
         Integer max = (Integer) assignment.get("maxPoints");
         Db.require(max == null ? review.score() == null : review.score() != null && review.score() <= max,
             BAD_REQUEST, "Enter a score within the assignment's point range");
-        Db.require(db.update("UPDATE assignment_submission SET feedback=?,score=? WHERE assignment_id=? AND student_id=?",
-            review.feedback().trim(), review.score(), id, studentId) == 1, NOT_FOUND, "Submission not found");
+        String tag = review.mistakeTag();
+        Db.require(db.update("""
+            UPDATE assignment_submission SET feedback=?,score=?,mistake_tag=CASE WHEN ?=TRUE THEN ? ELSE mistake_tag END
+            WHERE assignment_id=? AND student_id=?
+            """,review.feedback().trim(),review.score(),tag!=null,tag==null || tag.isBlank() ? null : tag.trim(),id,studentId)==1,
+            NOT_FOUND, "Submission not found");
         return Map.of("saved", true);
     }
 

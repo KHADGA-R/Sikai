@@ -1,0 +1,74 @@
+<section class="container section page-min orders-page">
+  <a class="back receipt-hide" [routerLink]="receiptId ? '/orders' : '/my-learning'">
+    {{ language.translate(receiptId ? 'Orders & Payments' : 'Back to My Learning') }}
+  </a>
+  <h1>{{ language.translate(receiptId ? 'Order receipt' : 'Orders & Payments') }}</h1>
+  @if (error()) { <p class="error-note" role="alert">{{ language.translate(error()) }}</p> }
+  @if (notice()) { <p class="success-note" role="status">{{ language.translate(notice()) }}</p> }
+  @if (loading()) { <p role="status">{{ language.translate('Loading orders…') }}</p> }
+  @if (receiptId) {
+    @if (receipt(); as order) {
+      <article class="panel payment-receipt">
+        <h2>Sikai</h2>
+        <p><strong>{{ language.translate(statusLabel(order)) }}</strong></p>
+        <dl>
+          <div><dt>{{ language.translate('Order number') }}</dt><dd>{{order.id}}</dd></div>
+          <div><dt>{{ language.translate('Completed on') }}</dt><dd>{{order.completedAt | date:'medium':undefined:language.locale()}}</dd></div>
+          @for (item of order.items; track item.courseId) {
+            <div><dt>{{item.title}}</dt><dd>{{item.amount | currency:'USD':'code'}}</dd></div>
+          }
+          <div><dt>{{ language.translate('Catalog subtotal') }}</dt><dd>{{order.subtotal | currency:'USD':'code'}}</dd></div>
+          @if (order.discountAmount > 0) {
+            <div><dt>{{ language.translate('Discount') }} @if(order.couponCode){ ({{order.couponCode}}) }</dt>
+              <dd>−{{order.discountAmount | currency:'USD':'code'}}</dd></div>
+          }
+          @if (paid(order) && order.payment; as payment) {
+            <div><dt>{{ language.translate('Payment method') }}</dt><dd>{{providerLabel(payment.provider)}}</dd></div>
+            @if(payment.paymentReference) {
+              <div><dt>{{ language.translate('Payment reference') }}</dt><dd>{{payment.paymentReference}}</dd></div>
+            }
+            <div class="receipt-total"><dt>{{ language.translate('Amount charged') }}</dt>
+              <dd>{{payment.amount | currency:payment.currency:'code'}}</dd></div>
+          } @else { <div class="receipt-total"><dt>{{ language.translate('Amount charged') }}</dt><dd>{{ language.translate('No payment required.') }}</dd></div> }
+        </dl>
+        <div class="order-actions receipt-hide">
+          <button class="button primary" type="button" (click)="print()">{{ language.translate('Print receipt') }}</button>
+          @for(item of order.items; track item.courseId) {
+            @if(item.enrolled){<a class="button outline" [routerLink]="['/learn',item.courseId]">{{ language.translate('Continue learning') }} · {{item.title}}</a>}
+          }
+        </div>
+      </article>
+    }
+  } @else {
+    <div class="order-history">
+      @for(order of orders(); track order.id) {
+        <article class="panel order-record">
+          <div class="order-header">
+            <div><h2>{{ language.translate(statusLabel(order)) }}</h2><small>{{order.createdAt | date:'medium':undefined:language.locale()}}</small></div>
+            @if(order.payment && (paid(order) || inProgress(order))) {
+              <strong>{{order.payment.amount | currency:order.payment.currency:'code'}}</strong>
+            } @else { <strong>{{order.amount | currency:order.currency:'code'}}</strong> }
+          </div>
+          <ul>
+            @for (item of order.items; track item.courseId) {
+              <li>{{item.title}} · {{ language.translate(item.enrolled ? 'Enrolled' : 'Enrollment pending') }}
+                @if(item.enrolled){<a [routerLink]="['/learn',item.courseId]">{{ language.translate('Continue learning') }}</a>}
+              </li>
+            }
+          </ul>
+          <div class="order-actions">
+            @if (order.status === 'completed') {
+              <a class="button outline" [routerLink]="['/orders',order.id,'receipt']">{{ language.translate('View receipt') }}</a>
+            } @else if (inProgress(order)) {
+              <button class="button outline" type="button" [disabled]="!!busy()" (click)="recover(order,false)">{{ language.translate('Check payment status') }}</button>
+              <button class="button primary" type="button" [disabled]="!!busy()" (click)="recover(order,true)">{{ language.translate('Resume payment') }}</button>
+            } @else {
+              <a class="button primary" [routerLink]="['/checkout/orders',order.id]">{{ language.translate('Review checkout') }}</a>
+            }
+          </div>
+        </article>
+      } @empty { @if(!loading() && !error()){<p>{{ language.translate('No orders yet.') }}</p>} }
+    </div>
+    @if(hasMore()){<button class="button outline" type="button" [disabled]="loading() || !!busy()" (click)="load(true)">{{ language.translate('Load more orders') }}</button>}
+  }
+</section>

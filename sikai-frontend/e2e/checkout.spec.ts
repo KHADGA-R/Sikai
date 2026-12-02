@@ -5,24 +5,40 @@ async function checkoutFixture(page: Page, free = false, enabled = true) {
   let verified = false;
   let checks = 0;
   const course = { id: 99, title: 'Conversational Nepali', description: 'Learn Nepali at your own pace.', instructor: 'Sikai Teacher', category: 'Languages', subcategory: 'Nepali', price: free ? 0 : 10, isFree: free, level: 'BEGINNER', rating: 0, durationHours: 2, lessons: 4, emoji: 'N', accent: 'teal', published: true };
-  await page.addInitScript(() => sessionStorage.setItem('sikai.api-token', 'checkout-test'));
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sikai.api-token', 'checkout-test');
+    if (!localStorage.getItem('sikai.billing-country')) localStorage.setItem('sikai.billing-country', 'NP');
+  });
   await page.route('**/api/**', async route => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
     let body: unknown = [];
     if (path === '/api/auth/me') body = { id: 'buyer', name: 'Checkout Learner', email: 'buyer@example.com', role: 'student' };
     else if (path === '/api/courses') body = [course];
     else if (path === '/api/courses/99') body = course;
-    else if (path === '/api/checkout/courses/99') body = { courseId: 99, amount: free ? 0 : 1000, currency: 'NPR', originalAmount: course.price, originalCurrency: 'USD', exchangeRate: 100, activeAttempt: null, paymentAvailable: enabled, configurationMessage: 'Online payments are unavailable until configured.', providers: [{ id: 'esewa', label: 'eSewa', available: enabled, amount: free ? 0 : 1000, currency: 'NPR' }, { id: 'khalti', label: 'Khalti', available: enabled, amount: free ? 0 : 1000, currency: 'NPR' }, { id: 'paypal', label: 'PayPal', available: enabled, amount: course.price, currency: 'USD' }] };
+    else if (path === '/api/checkout/courses/99') {
+      const billingCountry = url.searchParams.get('billingCountry');
+      const nepal = billingCountry === 'NP';
+      const amount = nepal ? course.price * 100 : course.price;
+      const currency = nepal ? 'NPR' : 'USD';
+      const methods = nepal ? [['esewa', 'eSewa'], ['khalti', 'Khalti']] : [['paypal', 'PayPal']];
+      body = {
+        courseId: 99, billingCountry, amount, currency, originalAmount: course.price, originalCurrency: 'USD',
+        exchangeRate: 100, activeAttempt: null, paymentAvailable: enabled,
+        configurationMessage: 'Online payments are unavailable until configured.',
+        providers: methods.map(([id, label]) => ({id, label, available: enabled, amount, currency}))
+      };
+    }
     else if (path === '/api/checkout/orders') body = { id: 'order-1' };
     else if (path === '/api/checkout/orders/order-1/complete') { enrolled = true; body = { status: 'completed' }; }
     else if (path === '/api/checkout/orders/order-1/payments') {
       const request = route.request().postDataJSON();
       if (request.provider === 'paypal') {
-        expect(request).toEqual({ provider: 'paypal', expectedAmount: 10, expectedCurrency: 'USD' });
+        expect(request).toEqual({ provider: 'paypal', expectedAmount: 10, expectedCurrency: 'USD', billingCountry: 'US' });
         await route.fulfill({ json: { id: 'paypal-attempt', courseId: 99, provider: 'paypal', status: 'pending', redirect: { method: 'GET', url: 'https://www.sandbox.paypal.com/checkoutnow?token=TEST', fields: {} } } });
         return;
       }
-      expect(request).toEqual({ provider: 'esewa', expectedAmount: 1000, expectedCurrency: 'NPR' });
+      expect(request).toEqual({ provider: 'esewa', expectedAmount: 1000, expectedCurrency: 'NPR', billingCountry: 'NP' });
       body = { id: 'attempt-1', status: 'pending', provider: 'esewa', redirect: { method: 'GET', url: 'https://rc-epay.esewa.com.np/epay?bookingId=test-session', fields: {} } };
     } else if (path === '/api/checkout/payments/attempt-1/verify') {
       checks++; if (checks > 1) { verified = true; enrolled = true; }
@@ -81,10 +97,11 @@ test('PayPal selection reviews USD instead of NPR and opens sandbox approval', a
   await checkoutFixture(page);
   await page.goto('/checkout/99');
   await page.getByRole('checkbox').check();
-  await page.getByRole('radio', { name: /PayPal/ }).check();
+  await page.getByLabel('Billing country').selectOption('US');
+  await expect(page.getByRole('radio', { name: /PayPal/ })).toBeChecked();
   await expect(page.getByRole('checkbox')).not.toBeChecked();
-  await expect(page.locator('.order-total')).toContainText('USD');
-  await expect(page.locator('.order-total')).toContainText('10.00');
+  await expect(page.locator('.charge-total')).toContainText('USD');
+  await expect(page.locator('.charge-total')).toContainText('10.00');
   await page.getByRole('checkbox').check();
   await page.route('https://www.sandbox.paypal.com/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>PayPal approval</h1>' }));
   await page.getByRole('button', { name: 'Pay with PayPal' }).click();

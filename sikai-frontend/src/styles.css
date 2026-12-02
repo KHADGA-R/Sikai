@@ -70,3 +70,15 @@ footer{background:var(--sikai-teal)}
   border-bottom-color: #0754a8;
   color: var(--ink);
 }
+
+@media print {
+  body:has(.payment-receipt) .site-header,
+  body:has(.payment-receipt) app-site-footer {
+    display: none !important;
+  }
+  body:has(.payment-receipt) .orders-page {
+    width: 100%;
+    min-height: auto;
+    padding: 0;
+  }
+}

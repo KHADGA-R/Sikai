@@ -12,12 +12,20 @@ import static org.springframework.http.HttpStatus.*;
 /** Persist immutable provider-currency attempts and serialize settlement by buyer. */
 @Service
 public class PaymentService {
+    // Keep these markets in sync with the checkout billing-country selector.
+    private static final Set<String> COUNTRY_CODES=Set.of(
+        "AE", "AT", "AU", "BD", "BE", "BH", "CA", "CH", "CY", "CZ", "DE", "DK", "ES", "FI", "FR", "GB",
+        "GR", "HK", "HR", "IE", "IL", "IN", "IT", "JO", "JP", "KR", "KW", "LK", "MT", "MV", "MY", "NL",
+        "NO", "NP", "NZ", "OM", "PL", "PT", "QA", "RO", "SA", "SE", "SG", "SK", "TH", "TW", "US", "ZA"
+    );
     public record Reservation(Map<String,Object> payment, boolean fresh) {}
     private final Db db;
     private final PaymentGateway gateway;
     private final ObjectMapper mapper;
     private final BigDecimal rate;
     private final CheckoutOrders orders;
+    @Value("${PAYPAL_CHECKOUT_COUNTRIES:US,CA,GB,AU}")
+    private String paypalCountries="US,CA,GB,AU";
 
     public PaymentService(Db db,PaymentGateway gateway,ObjectMapper mapper,CheckoutOrders orders,@Value("${sikai.payments.usd-npr-rate:0}") BigDecimal rate) {
         this.db=db; this.gateway=gateway; this.mapper=mapper; this.orders=orders; this.rate=rate;
@@ -25,29 +33,43 @@ public class PaymentService {
     }
 
     public Map<String,Object> quote(long courseId,AuthService.User user,BigDecimal usd) {
+        return quote(courseId,user,usd,null);
+    }
+    public Map<String,Object> quote(long courseId,AuthService.User user,BigDecimal usd,String country) {
         var active=db.list("SELECT p.*,o.amount AS original_amount FROM checkout_payment p JOIN checkout_order o ON o.id=p.order_id WHERE o.user_id=? AND o.basket_key=? AND p.status IN ('creating','pending') ORDER BY p.created_at DESC",user.id(),"courses:"+courseId);
-        return quoteData(courseId,user,usd,active);
+        return quoteData(courseId,user,usd,active,country);
     }
     public Map<String,Object> quoteOrder(String orderId,AuthService.User user) {
+        return quoteOrder(orderId,user,null);
+    }
+    public Map<String,Object> quoteOrder(String orderId,AuthService.User user,String country) {
         var order=orders.owned(orderId,user);
         var active=db.list("SELECT p.*,o.amount AS original_amount FROM checkout_payment p JOIN checkout_order o ON o.id=p.order_id WHERE o.user_id=? AND o.id=? AND p.status IN ('creating','pending') ORDER BY p.created_at DESC",user.id(),orderId);
-        var result=quoteData(((Number)order.get("courseId")).longValue(),user,(BigDecimal)order.get("amount"),active);
+        var result=quoteData(((Number)order.get("courseId")).longValue(),user,(BigDecimal)order.get("amount"),active,country);
         result.put("orderId",orderId); result.put("items",order.get("items")); result.put("status",order.get("status"));
         result.put("subtotal",order.get("subtotal")); result.put("discountAmount",order.get("discountAmount")); result.put("couponCode",order.get("couponCode"));
         return result;
     }
-    private Map<String,Object> quoteData(long courseId,AuthService.User user,BigDecimal usd,List<Map<String,Object>> active) {
-        BigDecimal amount=usd.signum()==0?BigDecimal.ZERO:rate.signum()>0?convert(usd):usd;
+    private Map<String,Object> quoteData(long courseId,AuthService.User user,BigDecimal usd,List<Map<String,Object>> active,String requested) {
+        String country=billingCountry(requested);
+        if (!active.isEmpty() && active.get(0).get("billing_country") instanceof String saved) country=saved;
+        boolean inNpr=rate.signum()>0 && (country==null || country.equals("NP"));
+        BigDecimal amount=inNpr?convert(usd):usd;
         var result=new LinkedHashMap<String,Object>();
         result.put("courseId",courseId); result.put("amount",active.isEmpty()?amount:active.get(0).get("amount"));
-        result.put("currency",active.isEmpty()?(rate.signum()>0?"NPR":"USD"):active.get(0).get("currency")); result.put("originalAmount",active.isEmpty()?usd:active.get(0).get("original_amount")); result.put("originalCurrency","USD");
+        result.put("currency",active.isEmpty()?(inNpr?"NPR":"USD"):active.get(0).get("currency")); result.put("originalAmount",active.isEmpty()?usd:active.get(0).get("original_amount")); result.put("originalCurrency","USD");
+        result.put("billingCountry",country);
         result.put("exchangeRate",rate); result.put("enrolled",db.exists("SELECT user_id FROM enrollment WHERE user_id=? AND course_id=?",user.id(),courseId));
-        var providers=List.of(option("esewa","eSewa",usd,active),option("khalti","Khalti",usd,active),option("paypal","PayPal",usd,active));
+        final String market=country;
+        var providers=List.of(option("esewa","eSewa",usd,active),option("khalti","Khalti",usd,active),option("paypal","PayPal",usd,active))
+            .stream().filter(p -> offers(market,p.get("id").toString()) ||
+                (!active.isEmpty() && p.get("id").equals(active.get(0).get("provider")))).toList();
         result.put("providers",providers);
         result.put("paymentAvailable",providers.stream().anyMatch(p->Boolean.TRUE.equals(p.get("available"))));
         result.put("activeAttempt",active.isEmpty()?null:active.get(0).get("id"));
         result.put("activeProvider",active.isEmpty()?null:active.get(0).get("provider"));
-        result.put("configurationMessage","Online payments are unavailable until the store configures a payment provider.");
+        result.put("configurationMessage",country==null?"Online payments are unavailable until the store configures a payment provider."
+            :"No online payment methods are available for your billing country.");
         return result;
     }
     private Map<String,Object> option(String key,String label,BigDecimal usd,List<Map<String,Object>> active) {
@@ -59,15 +81,31 @@ public class PaymentService {
     }
     private BigDecimal convert(BigDecimal usd) { return usd.multiply(rate).setScale(2,RoundingMode.HALF_UP); }
 
+    private String billingCountry(String code) {
+        if (code==null) return null;
+        String country=code.trim().toUpperCase(Locale.ROOT);
+        Db.require(COUNTRY_CODES.contains(country),BAD_REQUEST,"Choose a valid billing country");
+        return country;
+    }
+
+    private boolean offers(String country,String provider) {
+        if (country==null) return true;
+        if (!provider.equals("paypal")) return country.equals("NP");
+        return Arrays.stream(paypalCountries.split(",")).map(String::trim).anyMatch(country::equalsIgnoreCase);
+    }
+
     /** Commit the reservation before calling a provider, preventing duplicate starts after timeouts. */
     @Transactional
-    public Reservation reserve(String orderId,String provider,BigDecimal expectedAmount,String expectedCurrency,AuthService.User user) {
+    public Reservation reserve(String orderId,String provider,BigDecimal expectedAmount,String expectedCurrency,String requestedCountry,AuthService.User user) {
+        String country=billingCountry(requestedCountry);
         lock(user);
         var order=db.one("SELECT * FROM checkout_order WHERE id=? AND user_id=?",orderId,user.id());
         Db.require("pending".equals(order.get("status")),CONFLICT,"This order is already completed");
         var existing=db.list("SELECT * FROM checkout_payment WHERE order_id=? AND status IN ('creating','pending','completed') ORDER BY created_at DESC",orderId);
         if(!existing.isEmpty()) {
             var payment=existing.get(0);
+            Db.require(country==null || payment.get("billing_country")==null || country.equals(payment.get("billing_country")),
+                CONFLICT,"Billing country is locked while payment is in progress");
             Db.require(expectedCurrency.equals(payment.get("currency")),CONFLICT,"Payment currency changed. Refresh checkout to review the total");
             Db.require(((BigDecimal)payment.get("amount")).compareTo(expectedAmount)==0,CONFLICT,"A payment with a different total is already in progress. Refresh checkout to review it");
             Db.require(provider.equals(payment.get("provider")),CONFLICT,"A payment is already in progress with "+payment.get("provider")+". Check its status before changing provider");
@@ -75,6 +113,7 @@ public class PaymentService {
             Db.require(!"creating".equals(payment.get("status")),CONFLICT,"Payment initiation is unresolved. Check payment status or contact support before trying another payment");
             return new Reservation(payment,false);
         }
+        Db.require(offers(country,provider),BAD_REQUEST,"This payment method is unavailable for the selected billing country");
         Db.require((provider.equals("paypal") || rate.signum()>0) && gateway.available(provider),SERVICE_UNAVAILABLE,"This payment provider or its currency pricing is not configured");
         orders.validate(orderId,user);
         String currency=provider.equals("paypal")?"USD":"NPR";
@@ -85,7 +124,7 @@ public class PaymentService {
         Db.require(!provider.equals("khalti") || amount.compareTo(new BigDecimal("10"))>=0,BAD_REQUEST,"Khalti requires at least NPR 10");
         orders.reserveDiscount(orderId,user);
         String id=Db.id();
-        db.update("INSERT INTO checkout_payment(id,order_id,course_id,provider,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'creating',?)",id,orderId,order.get("course_id"),provider,amount,currency,System.currentTimeMillis());
+        db.update("INSERT INTO checkout_payment(id,order_id,course_id,provider,amount,currency,status,created_at,billing_country) VALUES (?,?,?,?,?,?,'creating',?,?)",id,orderId,order.get("course_id"),provider,amount,currency,System.currentTimeMillis(),country);
         return new Reservation(db.one("SELECT * FROM checkout_payment WHERE id=?",id),true);
     }
 

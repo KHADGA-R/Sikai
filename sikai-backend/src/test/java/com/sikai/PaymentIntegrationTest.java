@@ -157,6 +157,38 @@ class PaymentIntegrationTest {
     JsonNode start(String buyer,String order,String provider,int status) throws Exception { return call("POST","/api/checkout/orders/"+order+"/payments",buyer,Map.of("provider",provider,"expectedAmount",1000,"expectedCurrency","NPR"),status); }
     JsonNode verify(String buyer,String id,Object body,int status) throws Exception { return call("POST","/api/checkout/payments/"+id+"/verify",buyer,body,status); }
 
+    @Test void countryControlsPaymentMethodsAndReceiptShowsTheVerifiedCharge() throws Exception {
+        String buyer = register("student"), other = register("student");
+        String path = "/api/checkout/orders/" + order(buyer, course());
+        var nepal = call("GET", path + "/quote?billingCountry=NP", buyer, null, 200);
+        assertThat(nepal.path("providers").findValuesAsText("id")).containsExactlyInAnyOrder("esewa", "khalti");
+        var us = call("GET", path + "/quote?billingCountry=US", buyer, null, 200);
+        assertThat(us.path("providers").findValuesAsText("id")).containsExactly("paypal");
+        var unavailable = call("GET", path + "/quote?billingCountry=IN", buyer, null, 200);
+        assertThat(unavailable.path("providers")).isEmpty();
+        for (String country : List.of("BR", "CU", "IR", "KP")) {
+            call("GET", path + "/quote?billingCountry=" + country, buyer, null, 400);
+        }
+        call("POST", path + "/payments", buyer,
+            Map.of("provider", "paypal", "expectedAmount", 10, "expectedCurrency", "USD", "billingCountry", "IR"), 400);
+
+        call("POST", path + "/payments", buyer,
+            Map.of("provider", "khalti", "expectedAmount", 1000, "expectedCurrency", "NPR", "billingCountry", "US"), 400);
+        var payment = call("POST", path + "/payments", buyer,
+            Map.of("provider", "khalti", "expectedAmount", 1000, "expectedCurrency", "NPR", "billingCountry", "NP"), 200);
+        var locked = call("GET", path + "/quote?billingCountry=US", buyer, null, 200);
+        assertThat(locked.path("billingCountry").asText()).isEqualTo("NP");
+        call("GET", path + "/receipt", buyer, null, 409);
+        call("GET", path + "/receipt", other, null, 404);
+
+        verify(buyer, payment.path("id").asText(), Map.of(), 200);
+        var receipt = call("GET", path + "/receipt", buyer, null, 200);
+        assertThat(receipt.path("payment").path("amount").decimalValue()).isEqualByComparingTo("1000");
+        assertThat(receipt.path("payment").path("currency").asText()).isEqualTo("NPR");
+        assertThat(receipt.path("payment").path("paymentReference").asText()).isNotBlank();
+        assertThat(receipt.path("items").get(0).path("enrolled").asBoolean()).isTrue();
+    }
+
     @Test void khaltiUsesPaisaAndVerifiesBeforeIdempotentEnrollment() throws Exception {
         String buyer=register("student"),other=register("student"); long course=course(); String order=order(buyer,course);
         var quote=call("GET","/api/checkout/courses/"+course,buyer,null,200);

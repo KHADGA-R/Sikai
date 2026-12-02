@@ -1,6 +1,6 @@
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { COURSE_CATEGORIES, subcategoriesFor } from '../core/categories';
-import { Component, HostListener, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth.service';
 import { LanguageService } from '../core/language.service';
@@ -14,6 +14,11 @@ export class InstructorComponent implements OnInit, OnDestroy {
   private readonly content = inject(InstructorContentService);
   private readonly auth = inject(AuthService);
   readonly courses = signal<InstructorCourse[]>([]);
+  readonly courseSearch = signal('');
+  readonly visibleCourses = computed(() => {
+    const query = this.courseSearch().trim().toLocaleLowerCase();
+    return this.courses().filter(course => !query || course.title.toLocaleLowerCase().includes(query));
+  });
   readonly busy = signal(false); readonly error = signal(''); readonly message = signal('');
   readonly status = signal('');
   coursePreview = false;
@@ -43,6 +48,20 @@ export class InstructorComponent implements OnInit, OnDestroy {
   beforeUnload(event: BeforeUnloadEvent): void { if(this.dirty || this.busy()) event.preventDefault(); }
   /** Allow route navigation only when no operation is running and unsaved changes have been handled. */
   canLeave(): boolean { return !this.busy() && this.canSwitch(); }
+  closeEditor(): void {
+    if (this.busy() || !this.canSwitch()) return;
+    this.closePreview();
+    this.clearCover();
+    this.draft = null;
+    this.dirty = false;
+    this.error.set('');
+    this.message.set('');
+    this.focusWorkspaceHeading('instructor-library');
+  }
+
+  focusWorkspaceHeading(id: string): void {
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  }
   /** Confirm intentional draft loss before changing courses or leaving the workspace. */
   private canSwitch(): boolean {
     if (this.dirty && !window.confirm('Discard unsaved changes?')) return false;

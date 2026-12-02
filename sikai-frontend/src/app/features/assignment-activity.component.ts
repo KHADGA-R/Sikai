@@ -164,6 +164,8 @@ export class AssignmentActivityComponent {
   readonly backFilters = {
     course: this.query.get('course'), lesson: this.query.get('lesson'), kind: this.query.get('kind'),
     status: this.query.get('status'), sort: this.query.get('sort'),
+    reviewStudent: this.query.get('reviewStudent'), queueCourse: this.query.get('queueCourse'),
+    queueWeek: this.query.get('queueWeek'), queueStatus: this.query.get('queueStatus'), queuePage: this.query.get('queuePage'),
   };
   readonly published = signal<PublishedActivity | null>(null);
   readonly preview = signal<Activity | null>(null);
