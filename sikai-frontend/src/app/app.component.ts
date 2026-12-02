@@ -1,5 +1,6 @@
 import { LanguageService } from './core/language.service';
 import { NotificationBellComponent } from './shared/notification-bell.component';
+import { ProfileMenuComponent } from './shared/profile-menu.component';
 import { BrandLogoComponent } from './shared/brand-logo.component';
 import { HeaderLayoutDirective } from './shared/header-layout.directive';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -36,7 +37,7 @@ const nepaliHeader = {
   'Language': 'भाषा',
 };
 
-@Component({ selector: 'app-root', standalone: true, imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandLogoComponent, HeaderLayoutDirective, NotificationBellComponent, SiteFooterComponent], styles: [`
+@Component({ selector: 'app-root', standalone: true, imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandLogoComponent, HeaderLayoutDirective, NotificationBellComponent, ProfileMenuComponent, SiteFooterComponent], styles: [`
   .language-picker { position: relative; flex: 0 0 auto; color: var(--ink); }
   .language-trigger { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; padding: 0 11px; border: 1px solid #d8e2dc; border-radius: 12px; background: #fffefa; color: inherit; font: inherit; font-size: .75rem; font-weight: 750; cursor: pointer; }
   .language-trigger:hover, .language-trigger[aria-expanded="true"] { border-color: #a9c3b9; background: #eef5f0; }
@@ -121,7 +122,7 @@ const nepaliHeader = {
             <a routerLink="/instructor" routerLinkActive="active">{{ label('For Instructors') }}</a>
           }
         }
-      </nav><div class="auth-actions">@if (auth.user(); as user) {<app-notification-bell /><div class="avatar" [title]="user.name">{{ user.name.slice(0, 2).toUpperCase() }}</div><span class="user-name">{{ user.name }}</span><button class="button outline" (click)="logout()">{{ label('Log out') }}</button>} @else {<a class="auth-link" routerLink="/login">{{ label('Log in') }}</a>}
+      </nav><div class="auth-actions">@if (auth.user(); as user) {<app-notification-bell /><app-profile-menu [user]="user" (signOut)="logout()" />} @else {<a class="auth-link" routerLink="/login">{{ label('Log in') }}</a>}
         @if (!auth.user()) {<a class="button primary" routerLink="/register">{{ label('Sign up') }}</a>}
         <div #languagePicker class="language-picker"
           (document:click)="closeLanguageOutside(languagePicker, $event.target)"

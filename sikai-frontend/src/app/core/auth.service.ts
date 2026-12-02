@@ -57,6 +57,12 @@ export class AuthService {
   /** Clear the previous restoration error and retry identity lookup without creating a new account. */
   async retrySession(): Promise<void> { this.sessionError.set(''); await this.restore(); }
 
+  async updateName(name: string): Promise<void> {
+    const token = this.api.token();
+    const user = await this.api.request<User>('PUT', '/auth/me', {name});
+    if (token === this.api.token()) this.currentUser.set(user);
+  }
+
   /** Install the server-issued token and public user projection after successful registration or login. */
   private signIn(session: Session): void {
     this.api.setToken(session.token);

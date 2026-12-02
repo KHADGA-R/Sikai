@@ -44,8 +44,9 @@ public class AuthService {
      * Verify credentials against the normalized email and return the same failure for missing users or
      * wrong passwords.
      */
+    @Transactional
     public Map<String,Object> login(String email,String password) {
-        var rows=db.list("SELECT * FROM app_user WHERE email=?",email.trim().toLowerCase(Locale.ROOT));
+        var rows=db.list("SELECT * FROM app_user WHERE email=? FOR UPDATE",email.trim().toLowerCase(Locale.ROOT));
         Db.require(!rows.isEmpty() && encoder.matches(password,(String)rows.get(0).get("password_hash")),UNAUTHORIZED,"Email or password is incorrect");
         return session(user(rows.get(0)));
     }
@@ -71,6 +72,33 @@ public class AuthService {
 
     /** Delete the supplied token digest while leaving other sessions for the same account active. */
     public void logout(String token) { db.update("DELETE FROM auth_token WHERE token_hash=?",digest(token)); }
+
+    public User updateName(User user,String name) {
+        String displayName=name.trim();
+        Db.require(displayName.length()>=2,BAD_REQUEST,"Enter a display name with at least two characters");
+        db.update("UPDATE app_user SET name=? WHERE id=?",displayName,user.id());
+        return new User(user.id(),displayName,user.email(),user.role());
+    }
+
+    public boolean courseUpdates(User user) {
+        return Boolean.TRUE.equals(db.one("SELECT course_update_notifications FROM app_user WHERE id=?",user.id())
+            .get("course_update_notifications"));
+    }
+
+    public void setCourseUpdates(User user,boolean enabled) {
+        db.update("UPDATE app_user SET course_update_notifications=? WHERE id=?",enabled,user.id());
+    }
+
+    @Transactional
+    public void changePassword(User user,String token,String current,String replacement) {
+        checkPassword(replacement);
+        var row=db.one("SELECT password_hash FROM app_user WHERE id=? FOR UPDATE",user.id());
+        String hash=(String)row.get("password_hash");
+        Db.require(current.getBytes(StandardCharsets.UTF_8).length<=72 && encoder.matches(current,hash),
+            BAD_REQUEST,"Current password is incorrect");
+        db.update("UPDATE app_user SET password_hash=? WHERE id=?",encoder.encode(replacement),user.id());
+        db.update("DELETE FROM auth_token WHERE user_id=? AND token_hash<>?",user.id(),digest(token));
+    }
 
     /** Project a database user row into the public identity record, omitting password material. */
     private User user(Map<String,Object> row) { return new User((String)row.get("id"),(String)row.get("name"),(String)row.get("email"),(String)row.get("role")); }

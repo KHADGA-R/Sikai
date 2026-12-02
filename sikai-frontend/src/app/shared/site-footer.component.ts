@@ -90,7 +90,7 @@ import { BrandLogoComponent } from './brand-logo.component';
     .footer-base-content { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding-block: 18px; }
     .footer-base-content .footer-brand { padding: 3px 9px; }
     .footer-base-content app-brand-logo { width: 106px; }
-    .footer-base-content p { flex: 1; margin: 0; font-size: 1rem; line-height: 1.5; }
+    .footer-base-content p { flex: 1; margin: 0; color: #fff1c8; font-size: var(--tagline-text-size); font-weight: 650; line-height: 1.5; }
     .footer-base-content small { color: #e0eee8; font-size: .875rem; }
     @media (max-width: 800px) {
       .footer-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; padding-block: 28px; }

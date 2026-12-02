@@ -93,6 +93,21 @@ class NotificationIntegrationTest {
         assertThat(latest.get("target").asText()).isEqualTo("/my-learning");
     }
 
+    @Test void optingOutHidesRoutineCourseUpdatesButKeepsAvailabilityNotices() throws Exception {
+        String teacher=account("instructor"),student=account("student");
+        long course=course(teacher);
+        call("PUT","/api/me/enrollments/"+course,student,null,200);
+        call("PUT","/api/auth/me/preferences",student,Map.of("courseUpdates",false),200);
+        var changed=course();
+        changed.put("title","Updated course");
+        call("PUT","/api/instructor/courses/"+course,teacher,changed,200);
+        assertThat(count(student)).isEqualTo(1);
+        changed.put("published",false);
+        call("PUT","/api/instructor/courses/"+course,teacher,changed,200);
+        assertThat(count(student)).isEqualTo(2);
+        assertThat(inbox(student).at("/items/0/title").asText()).isEqualTo("Course availability changed");
+    }
+
     @Test void liveClassEventsNotifyOnlyParticipantsAndCoalesceMessages() throws Exception {
         String teacher=account("instructor"),student=account("student"),other=account("student");
         call("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Languages","bio","Nepali teacher","languages","Nepali"),200);

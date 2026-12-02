@@ -73,7 +73,7 @@ interface Queue {
     label { display: grid; gap: 5px; font-weight: 650; }
     .queue-row, .queue-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .queue-row { justify-content: space-between; margin-bottom: 8px; padding: 14px; }
-    .queue-row p { margin: 4px 0; }
+    .queue-row p { margin: 4px 0; font-size: var(--content-text-size); line-height: var(--content-line-height); }
   `],
 })
 export class ReviewQueueComponent {

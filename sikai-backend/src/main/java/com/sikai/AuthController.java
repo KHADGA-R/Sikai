@@ -17,6 +17,12 @@ public class AuthController {
     record Register(@NotBlank @Size(min=2,max=80) String name,@NotBlank @Email @Size(max=254) String email,@NotNull @Size(min=8,max=128) String password,@NotNull String role) {}
     /** Login credentials are verified server-side and are never returned in a session response. */
     record Login(@NotBlank @Email String email,@NotNull @Size(max=128) String password) {}
+    record Preferences(@NotNull Boolean courseUpdates) {}
+    record Profile(@NotBlank @Size(min=2,max=80) String name) {}
+    record PasswordChange(@NotBlank @Size(max=128) String currentPassword,
+                          @NotNull @Size(min=8,max=128) String newPassword) {
+        @Override public String toString() { return "PasswordChange[credentials redacted]"; }
+    }
     private final AuthService auth;
 
     /** Connect HTTP authentication endpoints to the server-side identity service. */
@@ -31,6 +37,25 @@ public class AuthController {
 
     /** Return the authenticated principal projection without password hashes or token digests. */
     @GetMapping("/me") public AuthService.User me(@AuthenticationPrincipal AuthService.User user) { return user; }
+
+    @PutMapping("/me") public AuthService.User profile(@AuthenticationPrincipal AuthService.User user,
+            @Valid @RequestBody Profile input) { return auth.updateName(user,input.name()); }
+
+    @GetMapping("/me/preferences") public Preferences preferences(@AuthenticationPrincipal AuthService.User user) {
+        return new Preferences(auth.courseUpdates(user));
+    }
+
+    @PutMapping("/me/preferences") public Preferences preferences(@AuthenticationPrincipal AuthService.User user,
+            @Valid @RequestBody Preferences input) {
+        auth.setCourseUpdates(user,input.courseUpdates());
+        return input;
+    }
+
+    @PutMapping("/me/password") public Map<String,Boolean> password(@AuthenticationPrincipal AuthService.User user,
+            @RequestHeader("Authorization") String header,@Valid @RequestBody PasswordChange input) {
+        auth.changePassword(user,header.substring(7),input.currentPassword(),input.newPassword());
+        return Map.of("success",true);
+    }
 
     /** Revoke only the bearer token supplied with this authenticated request. */
     @PostMapping("/logout") public Map<String,Boolean> logout(@RequestHeader("Authorization") String header) { auth.logout(header.substring(7)); return Map.of("success",true); }

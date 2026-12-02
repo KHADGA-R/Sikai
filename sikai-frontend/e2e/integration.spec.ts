@@ -551,6 +551,7 @@ test('instructor publishes an uploaded course; student enrolls, opens its file a
     await expect(student).toHaveURL(/\/$/);
     await student.goto(courseUrl);
     await expect(student.getByRole('link', { name: 'Continue learning', exact: false })).toBeVisible();
+    await student.getByRole('button', { name: 'Profile menu', exact: true }).click();
     await student.getByRole('button', { name: 'Log out', exact: true }).click();
     await student.goto('/my-learning');
     await expect(student).toHaveURL(/\/login\?returnUrl=/);

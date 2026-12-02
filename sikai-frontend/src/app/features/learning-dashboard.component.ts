@@ -19,10 +19,7 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
 
 @Component({ standalone: true, imports: [RouterLink, DatePipe, CourseArtworkComponent, AchievementShareComponent], template: `
 <section class="container section page-min">
-  <div class="section-heading"><h1>{{ language.translate("My Learning") }}</h1>
-    <a class="button outline" routerLink="/orders">{{ language.translate('Orders & Payments') }}</a>
-    @if (auth.user()?.role === 'student') { <a class="button outline" routerLink="/my-assignments">{{ language.translate("My Assignments") }}</a> }
-  </div>
+  <div class="section-heading"><h1>{{ language.translate("My Learning") }}</h1></div>
   <nav class="course-section-nav" aria-label="My Learning sections">
     @for (tab of tabs; track tab.id) {
       <a routerLink="/my-learning" [queryParams]="tab.id === 'home' ? {} : {view: tab.id}"
@@ -104,10 +101,10 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
   .next-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:14px; margin:16px 0 24px; }
   .next-actions h2 { font-size:1rem; }
   .next-actions .panel { display:flex; flex-direction:column; align-items:flex-start; }
-  .next-actions p { flex:1; }
+  .next-actions p { flex:1; font-size:var(--content-text-size); line-height:var(--content-line-height); }
   .upcoming-action h2, .upcoming-action p { color:var(--ink); }
   .upcoming-action p { font-weight:600; }
-  .overall-progress{margin-bottom:24px}.overall-progress p{font-size:13px;color:var(--ink)}.achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.achievement{text-align:center;background:#faf8f3}.achievement.earned{background:#fffdf7;border-color:#d5b568}.badge-symbol{font-size:44px;color:var(--ink)}.earned .badge-symbol{color:var(--ink)}.badge-state{display:block;font-size:11px;color:var(--ink);margin:10px 0 18px}.earned .badge-state{color:var(--ink);font-weight:700}.achievement h2{font-size:18px}.achievement p{min-height:42px}.achievement small{color:var(--ink)}.certificate-list{margin-top:24px}.certificate-list a{text-decoration:underline}.certificate-link{margin:8px 0 0}@media(max-width:900px){.achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.achievement-grid{grid-template-columns:1fr}}
+  .overall-progress{margin-bottom:24px}.overall-progress p{font-size:var(--content-text-size);color:var(--ink)}.achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.achievement{text-align:center;background:#faf8f3}.achievement.earned{background:#fffdf7;border-color:#d5b568}.badge-symbol{font-size:44px;color:var(--ink)}.earned .badge-symbol{color:var(--ink)}.badge-state{display:block;font-size:11px;color:var(--ink);margin:10px 0 18px}.earned .badge-state{color:var(--ink);font-weight:700}.achievement h2{font-size:18px}.achievement p{min-height:42px}.achievement small{color:var(--ink)}.certificate-list{margin-top:24px}.certificate-list a{text-decoration:underline}.certificate-link{margin:8px 0 0}@media(max-width:900px){.achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.achievement-grid{grid-template-columns:1fr}}
 `] })
 export class LearningDashboardComponent {
   readonly language = inject(LanguageService);

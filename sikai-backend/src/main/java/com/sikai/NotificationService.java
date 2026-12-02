@@ -51,7 +51,10 @@ public class NotificationService {
         String title=published?"Course updated":"Course availability changed";
         String body=published?course.get("title")+" has updated details or learning materials.":course.get("title")+" is currently unavailable. Check My Learning for your courses.";
         String target=published?"/learn/"+courseId:"/my-learning";
-        for(var row:db.list("SELECT user_id FROM enrollment WHERE course_id=? AND user_id<>?",courseId,course.get("owner_id")))
+        for(var row:db.list("""
+            SELECT e.user_id FROM enrollment e JOIN app_user u ON u.id=e.user_id
+            WHERE e.course_id=? AND e.user_id<>? AND (u.course_update_notifications OR ?=TRUE)
+            """,courseId,course.get("owner_id"),availabilityChanged))
             send(row.get("user_id").toString(),"course_updated",title,body,target,"course-update:"+Db.id(),"course-update:"+courseId);
     }
 

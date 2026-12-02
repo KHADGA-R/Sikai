@@ -38,6 +38,7 @@ export const routes: Routes = [
   { path: 'courses/:id/assignments/:assignmentId/submissions', canActivate: [instructorGuard], loadComponent: () => import('./features/assignment-review.component').then(m => m.AssignmentReviewComponent), title: 'Assignment submissions | Sikai' },
   { path: 'courses/:id', loadComponent: () => import('./features/course-detail.component').then(m => m.CourseDetailComponent), title: 'Course details | Sikai' },
   { path: 'wishlist', canActivate: [authGuard], loadComponent: () => import('./features/wishlist.component').then(m => m.WishlistComponent), title: 'Wishlist | Sikai' },
+  { path: 'account', canActivate: [authGuard], loadComponent: () => import('./features/account-settings.component').then(m => m.AccountSettingsComponent), title: 'Account Settings | Sikai' },
   { path: 'my-learning', canActivate: [authGuard], loadComponent: () => import('./features/learning-dashboard.component').then(m => m.LearningDashboardComponent), title: 'My Learning | Sikai' },
   { path: 'orders', canActivate: [authGuard], loadComponent: () => import('./features/orders.component').then(m => m.OrdersComponent), title: 'Orders & Payments | Sikai' },
   { path: 'orders/:orderId/receipt', canActivate: [authGuard], loadComponent: () => import('./features/orders.component').then(m => m.OrdersComponent), title: 'Order receipt | Sikai' },

@@ -16,7 +16,10 @@
 .week-status { background: #eff2f7; padding: 4px 8px; border-radius: 7px; font-size: .8rem; }
 .week-body { margin-top: 14px; }
 .week-body h2 { font-size: .95rem; margin: 0 0 6px; }
-.objective { white-space: pre-wrap; overflow-wrap: anywhere; }
+.objective {
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: var(--content-text-size); line-height: var(--content-line-height);
+}
 .plan-row { padding: 12px 0; border-top: 1px solid #eeebf3; }
 .plan-row small, .linked-item small { display: block; margin-top: 3px; }
 .week-body > .plan-actions { margin-top: 12px; }
