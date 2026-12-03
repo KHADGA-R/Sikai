@@ -1693,7 +1693,7 @@ test.describe('Sikai Video with a real local media server', () => {
       await expect(teacherRoom.getByLabel('Camera preview')).toBeVisible();
       await teacherRoom.getByRole('button', { name: 'Check microphone', exact: true }).click();
       await expect(teacherRoom.getByText('Microphone level', {exact:true})).toBeVisible();
-      await teacherRoom.getByRole('button', { name: 'Join video', exact: true }).click();
+      await teacherRoom.getByRole('button', { name: 'Join class', exact: true }).click();
       await learner.setViewportSize({width: 390,height: 844});
       await learner.evaluate(() => {
         Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
@@ -1710,7 +1710,7 @@ test.describe('Sikai Video with a real local media server', () => {
       await learnerSocket!.close({code:1012,reason:'Test connection interruption'});
       await expect(learnerRoom.getByText('Connection restored.', {exact:true})).toBeVisible();
       await expect(learnerRoom.getByRole('button', { name: 'Audio only', exact: true })).toHaveAttribute('aria-pressed','true');
-      await classmate.getByRole('button', { name: 'Join video', exact: true }).click();
+      await classmate.getByRole('button', { name: 'Join class', exact: true }).click();
       await expect(learner.getByText('The whiteboard opens when the class starts.')).toBeVisible();
       await expect(learner.locator('.surface')).toHaveCount(0);
       const teacherCameraGrid = teacherRoom.getByLabel('Participant cameras');

@@ -19,18 +19,7 @@
     @if (!whiteboardOpen()) {
       <p class="board-note video-status">{{ now() < room.start ? language.translate("The whiteboard opens when the class starts.") : language.translate("Review is available for your most recently completed class.") }}</p>
     }
-    @if (teacherViewAvailable()) {
-      <div class="teacher-view-controls">
-        @if(room.instructor){
-          @if(!sharingView()){<button class="button outline" type="button" (click)="sharingView.set(true)">{{language.translate('Share my view')}}</button>}
-          @if(sharingView() || room.teacherView){<button class="button outline" type="button" (click)="stopSharingView()">{{language.translate('Stop sharing view')}}</button>}
-        } @else if(room.teacherView) {
-          <button class="button outline" type="button" [attr.aria-pressed]="followingTeacher()"
-            (click)="followingTeacher.set(!followingTeacher())">{{language.translate('Follow teacher')}}</button>
-        }
-      </div>
-      @if(sharedViewError(); as problem){<p class="error-note" role="alert">{{problem}}</p>}
-    }
+    <div class="classroom-toolbar">
     @if (videoOpen() && whiteboardOpen()) {
       <div class="classroom-views" role="group" [attr.aria-label]="language.translate('Classroom view')">
         <button type="button" [attr.aria-pressed]="classroomView() === 'presentation'" (click)="selectView('presentation')">{{ language.translate("Presentation") }}</button>
@@ -43,6 +32,57 @@
         }
       </div>
     }
+    @if (teacherViewAvailable() || participationAvailable()) {
+      <div class="classroom-actions" role="group" [attr.aria-label]="language.translate('Classroom actions')">
+      @if(teacherViewAvailable()){
+        @if(room.instructor){
+          @if(!sharingView()){<button class="button outline classroom-action action-share" type="button" (click)="sharingView.set(true)"><app-theme-icon name="share-screen" />{{language.translate('Share my view')}}</button>}
+          @if(sharingView() || room.teacherView){<button class="button outline classroom-action action-share active" type="button" (click)="stopSharingView()"><app-theme-icon name="stop-sharing" />{{language.translate('Stop sharing view')}}</button>}
+        } @else if(room.teacherView) {
+          <button class="button outline classroom-action action-follow" type="button" [attr.aria-pressed]="followingTeacher()"
+            (click)="followingTeacher.set(!followingTeacher())"><app-theme-icon name="people" />{{language.translate('Follow teacher')}}</button>
+        }
+      }
+      @if(participationAvailable()){
+      @let requests = room.participation ?? [];
+      @if(room.instructor){
+        <details class="participation-queue">
+          <summary class="classroom-action" [class.has-requests]="requests.length > 0">
+            <app-theme-icon name="people" />
+            <span aria-live="polite">{{language.translate('Participation queue ({count})', {count:requests.length})}}</span>
+            <app-theme-icon class="queue-chevron" name="chevron" />
+          </summary>
+          <div class="participation-queue-body">
+          @if(requests.length){
+            <ol>
+              @for(request of requests; track request.id){
+                <li>
+                  <span><strong>{{request.studentName}}</strong> · {{language.translate(request.kind === 'hand' ? 'Hand raised' : 'Needs help')}}</span>
+                  <button class="button outline" type="button" [disabled]="participationBusy()"
+                    [attr.aria-label]="language.translate('Mark {name}’s request handled', {name:request.studentName})"
+                    (click)="handleParticipation(request)">{{language.translate('Mark handled')}}</button>
+                </li>
+              }
+            </ol>
+          } @else {<p>{{language.translate('No student requests yet.')}}</p>}
+          </div>
+        </details>
+      } @else {
+        @let request = requests.at(0);
+          <button class="button outline classroom-action action-hand" type="button" [class.active]="request?.kind === 'hand'" [disabled]="participationBusy()" (click)="requestParticipation('hand', request)">
+            <app-theme-icon name="hand" />{{language.translate(request?.kind === 'hand' ? 'Lower hand' : 'Raise hand')}}
+          </button>
+          <button class="button outline classroom-action action-help" type="button" [class.active]="request?.kind === 'help'" [disabled]="participationBusy()" (click)="requestParticipation('help', request)">
+            <app-theme-icon name="chat" />{{language.translate(request?.kind === 'help' ? 'Cancel help request' : 'Ask for help')}}
+          </button>
+          <span class="participation-status" role="status">{{request ? language.translate(request.kind === 'hand' ? 'Hand raised' : 'Help requested') : ''}}</span>
+      }
+      }
+      </div>
+    }
+    </div>
+    @if(sharedViewError(); as problem){<p class="error-note" role="alert">{{problem}}</p>}
+    @if(participationError(); as problem){<p class="error-note" role="alert">{{problem}}</p>}
     <div #classroomLayout class="board-layout" [class.split-view]="videoOpen() && classroomView() === 'split'"
       [class.video-first]="videoFirst()"
       [class.camera-first]="videoOpen() && classroomView() === 'whiteboard'" [style.--board-width]="boardShare() + '%'">

@@ -24,6 +24,8 @@ interface Mark extends Drawing { id: string; authorId: string; authorName: strin
 interface TextAnswer { id?: string; textRevision: number; point: Point; label: string; color: string; boxWidth: number; equation: boolean; fontSize: number; }
 interface Slide { id: string; title: string; hasImage: boolean; }
 type TeacherView = '' | ClassroomView | 'activities' | 'activity-split';
+type ParticipationKind = 'hand' | 'help';
+interface ParticipationRequest { id: string; kind: ParticipationKind; studentName: string; }
 interface Board {
   revision: number;
   subject: string;
@@ -35,6 +37,7 @@ interface Board {
   sikaiVideo: boolean;
   teacherView?: TeacherView;
   teacherSlideId?: string;
+  participation?: ParticipationRequest[];
   slides: Slide[];
   marks: (Omit<Mark, 'points'> & { points: string })[];
   erasures?: { markId: string; gestureId: string; points: string; radius?: number }[];
@@ -199,6 +202,12 @@ export class WhiteboardComponent {
     return !!room && room.teacherView !== undefined && room.start <= this.now() && this.now() < room.end;
   });
   readonly followingSharedView = computed(() => this.teacherViewAvailable() && this.followingTeacher() && !!this.board()?.teacherView);
+  readonly participationAvailable = computed(() => {
+    const room = this.board();
+    return !!room?.participation && room.start <= this.now() && this.now() < room.end;
+  });
+  readonly participationBusy = signal(false);
+  readonly participationError = signal('');
   private lastFollowedView = '';
   private lastQueuedView = '';
   private viewWrite = Promise.resolve();
@@ -381,6 +390,32 @@ export class WhiteboardComponent {
   stopSharingView(): void {
     this.sharingView.set(false);
     this.publishTeacherView('', this.blank.id);
+  }
+
+  async requestParticipation(kind: ParticipationKind, current?: ParticipationRequest): Promise<void> {
+    if (current?.kind === kind) {
+      await this.handleParticipation(current);
+    } else {
+      await this.changeParticipation('PUT', '', {kind});
+    }
+  }
+
+  async handleParticipation(request: ParticipationRequest): Promise<void> {
+    await this.changeParticipation('DELETE', '/' + encodeURIComponent(request.id));
+  }
+
+  private async changeParticipation(method: 'PUT' | 'DELETE', suffix = '', input?: {kind: ParticipationKind}): Promise<void> {
+    if (this.participationBusy() || !this.participationAvailable()) return;
+    this.participationBusy.set(true);
+    this.participationError.set('');
+    try {
+      await this.api.request(method, this.resource + '/participation' + suffix, input);
+      await this.refresh(true);
+    } catch (error) {
+      this.participationError.set(this.message(error));
+    } finally {
+      this.participationBusy.set(false);
+    }
   }
 
   private publishTeacherView(view: TeacherView, slideId: string): void {

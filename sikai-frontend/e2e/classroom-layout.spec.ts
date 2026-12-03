@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-test('students can follow the teacher across views, browse independently, and resume following', async ({page:student,context}) => {
+test('students can follow the teacher, browse independently, and send participation requests', async ({page:student,context}) => {
   const teacher = await context.newPage();
   const now = Date.now();
   let focus = {view:'', slideId:'blank'};
   let revision = 1;
+  let participation: {id:string; kind:string; studentName:string}[] = [];
   const setup = async (page: Page, instructor: boolean) => {
     await page.setViewportSize({width:1280,height:850});
     await page.addInitScript(() => sessionStorage.setItem('sikai.api-token','teacher-view-test'));
@@ -22,9 +23,21 @@ test('students can follow the teacher across views, browse independently, and re
         revision++;
         return route.fulfill({json:{}});
       }
+      if (path.endsWith('/participation')) {
+        expect(instructor).toBeFalsy();
+        participation = [{id:'learner-request', kind:route.request().postDataJSON().kind, studentName:'Learner'}];
+        revision++;
+        return route.fulfill({json:{}});
+      }
+      if (path.endsWith('/participation/learner-request')) {
+        expect(route.request().method()).toBe('DELETE');
+        participation = [];
+        revision++;
+        return route.fulfill({json:{}});
+      }
       if (path.endsWith('/whiteboard')) body = {
         revision, subject:'Maths', instructor, instructorId:'teacher', meetingUrl:'', sikaiVideo:true,
-        start:now-60000, end:now+3600000, teacherView:focus.view, teacherSlideId:focus.slideId,
+        start:now-60000, end:now+3600000, teacherView:focus.view, teacherSlideId:focus.slideId, participation,
         slides:[{id:'examples',title:'Examples',hasImage:false}], marks:[], notes:[],
       };
       return route.fulfill({json:body});
@@ -38,6 +51,10 @@ test('students can follow the teacher across views, browse independently, and re
   await teacher.getByRole('button',{name:'Share my view',exact:true}).click();
   const follow = student.getByRole('button',{name:'Follow teacher',exact:true});
   await expect(follow).toHaveAttribute('aria-pressed','true');
+  const actions = student.getByRole('group',{name:'Classroom actions'});
+  await expect(actions.getByRole('button',{name:'Follow teacher',exact:true})).toBeVisible();
+  await expect(actions.getByRole('button',{name:'Raise hand',exact:true})).toHaveCSS('background-color','rgb(255, 242, 217)');
+  await expect(actions.getByRole('button',{name:'Ask for help',exact:true})).toHaveCSS('background-color','rgb(234, 241, 255)');
   await expect(student.getByRole('button',{name:'Presentation',exact:true})).toHaveAttribute('aria-pressed','true');
   await student.getByRole('button',{name:'Whiteboard view',exact:true}).click();
   await expect(follow).toHaveAttribute('aria-pressed','false');
@@ -55,6 +72,16 @@ test('students can follow the teacher across views, browse independently, and re
   await expect(student.getByRole('button',{name:'Examples',exact:true})).toHaveAttribute('aria-current','page');
   await teacher.getByRole('button',{name:'Stop sharing view',exact:true}).click();
   await expect(follow).toHaveCount(0);
+  await student.getByRole('button',{name:'Raise hand',exact:true}).click();
+  await expect(student.getByText('Hand raised',{exact:true})).toBeVisible();
+  await teacher.getByText('Participation queue (1)',{exact:true}).click();
+  await expect(teacher.locator('.participation-queue li')).toContainText('Learner · Hand raised');
+  await teacher.getByRole('button',{name:'Mark Learner’s request handled',exact:true}).click();
+  await expect(student.getByRole('button',{name:'Raise hand',exact:true})).toBeVisible();
+  await student.getByRole('button',{name:'Ask for help',exact:true}).click();
+  await expect(teacher.locator('.participation-queue li')).toContainText('Learner · Needs help');
+  await student.getByRole('button',{name:'Cancel help request',exact:true}).click();
+  await expect(teacher.getByText('Participation queue (0)',{exact:true})).toBeVisible();
 });
 
 test('presentation zoom and compact cameras work with either split panel order', async ({page}) => {
@@ -76,9 +103,11 @@ test('presentation zoom and compact cameras work with either split panel order',
   });
   await page.goto('/live-classes/layout-test/whiteboard');
   await page.getByRole('button', {name: 'Presentation', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Join class', exact: true})).toBeVisible();
   await page.locator('.language-trigger').click();
   await page.getByRole('button', {name: 'नेपाली', exact: true}).click();
   await expect(page.getByRole('button', {name: 'क्यामेरा जाँच गर्नुहोस्', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'कक्षामा सहभागी हुनुहोस्', exact: true})).toBeVisible();
   await page.locator('.language-trigger').click();
   await page.getByRole('button', {name: 'English', exact: true}).click();
   // The layout test uses a screen track stub. The separate LiveKit test verifies real media.

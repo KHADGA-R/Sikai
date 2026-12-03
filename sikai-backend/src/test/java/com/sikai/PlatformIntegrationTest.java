@@ -409,6 +409,40 @@ class PlatformIntegrationTest {
         String later=request("POST",slots,teacher,Map.of("start",start+3_600_000,"minutes",30,"meetingUrl","","sikaiVideo",true),201).path("id").asText();
         request("POST",slots+"/"+later+"/video-token",teacher,null,409);
     }
+    @Test void classroomParticipationIsPrivateOrderedAndLimitedToTheLiveSession() throws Exception {
+        String teacher=register("instructor"), first=register("student"), second=register("student"), outsider=register("student");
+        request("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Music","bio","Music class","languages","Nepali"),200);
+        long now=System.currentTimeMillis();
+        String slot=request("POST","/api/live-classes/slots",teacher,Map.of("start",now+3600_000,"minutes",30,"meetingUrl","","capacity",2),201).path("id").asText();
+        var booking=Map.of("slotId",slot,"goals","","timezone","UTC");
+        request("POST","/api/live-classes/bookings",first,booking,201);
+        request("POST","/api/live-classes/bookings",second,booking,201);
+        String board="/api/live-classes/slots/"+slot+"/whiteboard", queue=board+"/participation";
+        request("PUT",queue,first,Map.of("kind","hand"),409);
+        db.update("UPDATE live_slot SET start_at=?,end_at=? WHERE id=?",now-60_000,now+29*60_000,slot);
+        request("PUT",queue,outsider,Map.of("kind","hand"),403);
+        request("PUT",queue,teacher,Map.of("kind","hand"),403);
+        request("PUT",queue,first,Map.of("kind","hand"),200);
+        String hand=request("GET",board,first,null,200).path("participation").get(0).path("id").asText();
+        request("PUT",queue,first,Map.of("kind","hand"),200);
+        assertThat(request("GET",board,second,null,200).path("participation")).isEmpty();
+        request("PUT",queue,second,Map.of("kind","help"),200);
+        var requests=request("GET",board,teacher,null,200).path("participation");
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(0).path("id").asText()).isEqualTo(hand);
+        assertThat(requests.get(1).path("kind").asText()).isEqualTo("help");
+        request("DELETE",queue+"/"+hand,second,null,200);
+        assertThat(request("GET",board,teacher,null,200).path("participation")).hasSize(2);
+        request("PUT",queue,first,Map.of("kind","help"),200);
+        request("DELETE",queue+"/"+hand,teacher,null,200);
+        var changed=request("GET",board,first,null,200).path("participation").get(0);
+        assertThat(changed.path("kind").asText()).isEqualTo("help");
+        request("DELETE",queue+"/"+changed.path("id").asText(),teacher,null,200);
+        assertThat(request("GET",board,first,null,200).path("participation")).isEmpty();
+        request("DELETE",queue+"/"+requests.get(1).path("id").asText(),second,null,200);
+        assertThat(request("GET",board,teacher,null,200).path("participation")).isEmpty();
+    }
+
     @Test void onlyTheLiveClassTeacherCanShareAViewWithTheirStudents() throws Exception {
         String teacher=register("instructor"), student=register("student"), outsider=register("student");
         request("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Music","bio","Music class","languages","Nepali"),200);

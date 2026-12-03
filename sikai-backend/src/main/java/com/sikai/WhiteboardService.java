@@ -58,6 +58,7 @@ public class WhiteboardService {
             Map.entry("meetingUrl", slot.get("meeting_url")), Map.entry("start", slot.get("start_at")),
             Map.entry("end", slot.get("end_at")), Map.entry("sikaiVideo", slot.get("sikai_video")),
             Map.entry("teacherView", slot.get("teacher_view")), Map.entry("teacherSlideId", slot.get("teacher_slide_id")),
+            Map.entry("participation", participation(slotId, slot, user)),
             Map.entry("supportsLearningObjects", true),
             Map.entry("supportsHistogram", true),
             Map.entry("supportsFlowPreviews", true),
@@ -80,13 +81,56 @@ public class WhiteboardService {
         return Map.of("image", db.one("SELECT image_data FROM live_board_slide WHERE slot_id=? AND id=?", slotId, slideId).get("image_data"));
     }
 
+    private List<Map<String,Object>> participation(String slotId, Map<String,Object> slot, AuthService.User user) {
+        if (!live(slot)) return List.of();
+        boolean teacher = user.id().equals(slot.get("owner_id"));
+        return db.list("""
+            SELECT r.id,r.kind,r.requested_at AS "requestedAt",u.name AS "studentName"
+            FROM live_class_request r JOIN app_user u ON u.id=r.student_id
+            WHERE r.slot_id=? AND (?=TRUE OR r.student_id=?)
+              AND EXISTS (SELECT 1 FROM booking b WHERE b.slot_id=r.slot_id AND b.student_id=r.student_id AND b.status='confirmed')
+            ORDER BY r.requested_at,r.id
+            """, slotId, teacher, user.id());
+    }
+
+    @Transactional public void requestParticipation(String slotId, String kind, AuthService.User user) {
+        var slot = liveParticipationSlot(slotId, user);
+        Db.require(!user.id().equals(slot.get("owner_id")), FORBIDDEN, "Only booked students can request participation");
+        var current = db.list("SELECT kind FROM live_class_request WHERE slot_id=? AND student_id=?", slotId, user.id());
+        if (current.isEmpty()) {
+            db.update("INSERT INTO live_class_request(id,slot_id,student_id,kind,requested_at) VALUES (?,?,?,?,?)",
+                Db.id(), slotId, user.id(), kind, System.currentTimeMillis());
+        } else {
+            if (kind.equals(current.get(0).get("kind"))) return;
+            db.update("UPDATE live_class_request SET id=?,kind=? WHERE slot_id=? AND student_id=?", Db.id(), kind, slotId, user.id());
+        }
+        nextRevision(slotId);
+    }
+
+    @Transactional public void removeParticipation(String slotId, String requestId, AuthService.User user) {
+        var slot = liveParticipationSlot(slotId, user);
+        boolean teacher = user.id().equals(slot.get("owner_id"));
+        if (db.update("DELETE FROM live_class_request WHERE slot_id=? AND id=? AND (?=TRUE OR student_id=?)",
+            slotId, requestId, teacher, user.id()) > 0) nextRevision(slotId);
+    }
+
+    private Map<String,Object> liveParticipationSlot(String slotId, AuthService.User user) {
+        db.one("SELECT id FROM live_slot WHERE id=? FOR UPDATE", slotId);
+        var slot = access(slotId, user);
+        Db.require(live(slot), CONFLICT, "Participation is available during the live class");
+        return slot;
+    }
+
+    private boolean live(Map<String,Object> slot) {
+        long now = System.currentTimeMillis();
+        return ((Number)slot.get("start_at")).longValue() <= now && now < ((Number)slot.get("end_at")).longValue();
+    }
+
     @Transactional public void updateTeacherView(String slotId, WhiteboardController.TeacherViewInput input, AuthService.User user) {
         db.one("SELECT id FROM live_slot WHERE id=? FOR UPDATE", slotId);
         var slot = access(slotId, user);
         Db.require(user.id().equals(slot.get("owner_id")), FORBIDDEN, "Only the teacher can share the classroom view");
-        long now = System.currentTimeMillis();
-        Db.require(((Number)slot.get("start_at")).longValue() <= now && now < ((Number)slot.get("end_at")).longValue(),
-            CONFLICT, "Share the classroom view during a live class");
+        Db.require(live(slot), CONFLICT, "Share the classroom view during a live class");
         Db.require(Boolean.TRUE.equals(slot.get("sikai_video")) || !Set.of("presentation","split").contains(input.view()),
             BAD_REQUEST, "This class does not have a Sikai Video presentation");
         String slideId = input.view().isEmpty() ? BLANK : input.slideId();
