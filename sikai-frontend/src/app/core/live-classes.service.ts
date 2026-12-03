@@ -99,7 +99,9 @@ export class LiveClassesService implements OnDestroy {
   }
 
   openBoardAfterMeetingClick(event: MouseEvent, slot: LiveSlot, now: number): void {
-    if (slot.cohortId || slot.demoSubject) void this.joinSlot(slot.id).catch(() => undefined);
+    if (this.state().bookings.some(booking => booking.slotId === slot.id && booking.studentId === this.auth.user()?.id && booking.status === 'confirmed')) {
+      void this.joinSlot(slot.id).then(() => this.refresh()).catch(() => undefined);
+    }
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (isCurrentLiveSlot(slot, now)) void this.router.navigate(['/live-classes', slot.id, 'whiteboard']);
   }

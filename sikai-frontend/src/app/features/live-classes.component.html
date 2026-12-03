@@ -5,7 +5,7 @@
         <a class="button primary" [href]="url" target="_blank" rel="noopener noreferrer"
           (click)="openBoardAfterMeetingClick($event, slot)">{{ language.translate(label) }}</a>
       } @else {
-        <button type="button" class="button primary" [disabled]="busy()" (click)="join(slot)">{{ label }}</button>
+        <button type="button" class="button primary" [disabled]="busy()" (click)="join(slot)">{{ language.translate(label) }}</button>
       }
     }
   </ng-template>
@@ -250,16 +250,21 @@
     <h2 class="bookings-heading">{{ language.translate("My classes") }}</h2>
     @if (!focusedSlot()) {
     @for(cohort of studentCohorts(); track cohort.id){<div class="panel series-calendar"><strong>{{cohort.title}}</strong><button class="button outline" (click)="seriesCalendar(cohort.id)">{{ language.translate("Add series to calendar") }}</button></div>}
-    @if(nextBooking(); as upcoming) {
+    @if(nextBooking(); as next) {
+      @let upcoming = next.slot;
       <section class="panel booking-countdown" aria-labelledby="next-live-class">
         <div>
           <h3 id="next-live-class">{{ upcoming.start > now() ? language.translate("Next live class") : language.translate("Current live class") }}</h3>
-          <p>{{teacherName(upcoming.teacherId)}} &middot; {{when(upcoming.start)}}</p>
+          <p>{{upcoming.paidTitle || upcoming.cohortTitle || upcoming.sessionTitle || teacherName(upcoming.teacherId)}} &middot; {{when(upcoming.start)}}</p>
         </div>
         <div class="booking-actions">
           @if(upcoming.start > now()){<div class="booking-countdown-time" role="timer">{{ language.translate("Starts in") }} <strong>{{countdown(upcoming.start)}}</strong></div>}
-          @else {<span>{{ language.translate("Class in progress") }}</span>}
-          <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: upcoming, label: 'Join live class' }" />
+          @else {<span>{{ language.translate(bookingStatus(upcoming, next.booking, now())) }}</span>}
+          @if(canJoin(upcoming)){
+            <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: upcoming, label: next.booking.joinedAt ? 'Rejoin class' : 'Join live class' }" />
+          } @else {
+            <button type="button" class="button primary" (click)="focusedSlot.set(upcoming.id)">{{ language.translate('View booking') }}</button>
+          }
           @if(showWhiteboard(upcoming)){
             <a class="button outline" [routerLink]="['/live-classes', upcoming.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>
           }
@@ -269,7 +274,7 @@
     } @else {
       <p><button class="button outline" type="button" (click)="focusedSlot.set(null)">{{ language.translate("Show all bookings") }}</button></p>
     }
-    <div class="booking-list">@for(row of visibleBookings(); track row.booking.id){@if(row.slot; as slot){<article class="panel booking-card"><div class="booking-header"><div><span class="subject-label">{{row.booking.status === 'cancelled' ? language.translate("Cancelled") : slot.end <= now() ? language.translate("Past session") : language.translate("Confirmed")}}</span><h2>{{slot.paidTitle || slot.cohortTitle || slot.sessionTitle || teacherName(slot.teacherId)}}</h2>@if(slot.demoSubject){<p><strong>{{language.translate('Free demo')}}</strong> · {{language.translate(slot.demoSubject)}} · {{slot.demoLevel}}</p>}<p>{{when(slot.start)}} &middot; {{ language.translate('{count} minutes', {count:(slot.end-slot.start)/60000}) }}</p><small>{{(slot.capacity ?? 1) > 1 ? language.translate("Group class") : language.translate("One-to-one lesson")}} · {{ language.translate('Student: {name}', {name:row.booking.studentName}) }}</small></div></div>@if(row.booking.goals){<div class="learning-goals"><strong>{{ language.translate("Learning goals") }}</strong><p>{{row.booking.goals}}</p></div>}
+    <div class="booking-list">@for(row of visibleBookings(); track row.booking.id){@if(row.slot; as slot){<article class="panel booking-card"><div class="booking-header"><div><span class="subject-label">{{language.translate(bookingStatus(slot, row.booking, now()))}}</span><h2>{{slot.paidTitle || slot.cohortTitle || slot.sessionTitle || teacherName(slot.teacherId)}}</h2>@if(slot.demoSubject){<p><strong>{{language.translate('Free demo')}}</strong> · {{language.translate(slot.demoSubject)}} · {{slot.demoLevel}}</p>}<p>{{when(slot.start)}} &middot; {{ language.translate('{count} minutes', {count:(slot.end-slot.start)/60000}) }}</p><small>{{(slot.capacity ?? 1) > 1 ? language.translate("Group class") : language.translate("One-to-one lesson")}} · {{ language.translate('Student: {name}', {name:row.booking.studentName}) }}</small></div></div>@if(row.booking.goals){<div class="learning-goals"><strong>{{ language.translate("Learning goals") }}</strong><p>{{row.booking.goals}}</p></div>}
       @if(slot.demoSubject && slot.teacherId === myTeacher()?.id && row.booking.status === 'confirmed' && slot.start <= now()){
         <label>{{ language.translate('Attendance') }}
           <select [disabled]="busy()" [ngModel]="row.booking.attendance ?? ''" (ngModelChange)="markAttendance(row.booking,$event)">
@@ -288,7 +293,7 @@
         </a></p>
       }
       @if(row.booking.status === 'confirmed') {<div class="booking-actions">@if(slot.start > now()){<button class="button outline" (click)="calendar(row.booking,slot)">{{ language.translate("Add to calendar") }}</button>@if(!slot.paidPrice && !slot.cohortId && row.booking.studentId === auth.user()?.id){<button class="button outline" [disabled]="busy()" (click)="reschedule(row.booking)">{{ language.translate("Reschedule") }}</button>}@if (!slot.paidPrice) {<button class="button outline" [disabled]="busy()" (click)="cancel(row.booking)">{{ language.translate("Cancel booking") }}</button>} @else if(row.booking.studentId === auth.user()?.id) {<a class="button outline" routerLink="/orders">{{language.translate('Orders & Payments')}}</a>}}
-        <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: slot.teacherId === myTeacher()?.id ? 'Start live class' : 'Join live class' }" />
+        <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: slot.teacherId === myTeacher()?.id ? 'Start live class' : row.booking.joinedAt ? 'Rejoin class' : 'Join live class' }" />
         @if(!canJoin(slot) && slot.end > now()){<p class="booking-note">{{slot.classroomAvailable ? language.translate("The classroom opens five minutes before class.") : language.translate("Waiting for the instructor to set up the classroom.")}}</p>}
         @if(showWhiteboard(slot)){
           <a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,7 @@ public class WhiteboardService {
             Map.entry("instructor", user.id().equals(slot.get("owner_id"))), Map.entry("instructorId", slot.get("owner_id")),
             Map.entry("meetingUrl", slot.get("meeting_url")), Map.entry("start", slot.get("start_at")),
             Map.entry("end", slot.get("end_at")), Map.entry("sikaiVideo", slot.get("sikai_video")),
+            Map.entry("teacherView", slot.get("teacher_view")), Map.entry("teacherSlideId", slot.get("teacher_slide_id")),
             Map.entry("supportsLearningObjects", true),
             Map.entry("supportsHistogram", true),
             Map.entry("supportsFlowPreviews", true),
@@ -76,6 +78,23 @@ public class WhiteboardService {
     public Object image(String slotId, String slideId, AuthService.User user) {
         access(slotId, user);
         return Map.of("image", db.one("SELECT image_data FROM live_board_slide WHERE slot_id=? AND id=?", slotId, slideId).get("image_data"));
+    }
+
+    @Transactional public void updateTeacherView(String slotId, WhiteboardController.TeacherViewInput input, AuthService.User user) {
+        db.one("SELECT id FROM live_slot WHERE id=? FOR UPDATE", slotId);
+        var slot = access(slotId, user);
+        Db.require(user.id().equals(slot.get("owner_id")), FORBIDDEN, "Only the teacher can share the classroom view");
+        long now = System.currentTimeMillis();
+        Db.require(((Number)slot.get("start_at")).longValue() <= now && now < ((Number)slot.get("end_at")).longValue(),
+            CONFLICT, "Share the classroom view during a live class");
+        Db.require(Boolean.TRUE.equals(slot.get("sikai_video")) || !Set.of("presentation","split").contains(input.view()),
+            BAD_REQUEST, "This class does not have a Sikai Video presentation");
+        String slideId = input.view().isEmpty() ? BLANK : input.slideId();
+        requireSlide(slotId, slideId);
+        db.update("""
+            UPDATE live_slot SET teacher_view=?,teacher_slide_id=?,board_revision=board_revision+1
+            WHERE id=? AND (teacher_view<>? OR teacher_slide_id<>?)
+            """, input.view(), slideId, slotId, input.view(), slideId);
     }
 
     @Transactional public void clearPage(String slotId, String slideId, boolean everyone, AuthService.User user) {
@@ -245,7 +264,7 @@ public class WhiteboardService {
 
     Map<String,Object> access(String slotId, AuthService.User user) {
         var slot = db.one("""
-            SELECT s.board_revision,s.closed,s.meeting_url,s.start_at,s.end_at,s.sikai_video,s.maths_audience,s.maths_show_all,t.owner_id,t.subject FROM live_slot s
+            SELECT s.board_revision,s.closed,s.meeting_url,s.start_at,s.end_at,s.sikai_video,s.maths_audience,s.maths_show_all,s.teacher_view,s.teacher_slide_id,t.owner_id,t.subject FROM live_slot s
             JOIN teacher t ON t.id=s.teacher_id WHERE s.id=?
             """, slotId);
         Db.require(!Boolean.TRUE.equals(slot.get("closed")) && (user.id().equals(slot.get("owner_id"))

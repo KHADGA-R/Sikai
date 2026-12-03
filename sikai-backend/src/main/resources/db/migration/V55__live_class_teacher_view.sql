@@ -1,0 +1,2 @@
+ALTER TABLE live_slot ADD COLUMN teacher_view VARCHAR(16) NOT NULL DEFAULT '';
+ALTER TABLE live_slot ADD COLUMN teacher_slide_id VARCHAR(36) NOT NULL DEFAULT 'blank';

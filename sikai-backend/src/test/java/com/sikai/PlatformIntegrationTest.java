@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.*;
 class PlatformIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
+    @Autowired Db db;
     private JsonNode json(MvcResult result) throws Exception { return mapper.readTree(result.getResponse().getContentAsString()); }
     private JsonNode request(String method,String path,String token,Object body,int status) throws Exception {
         var builder=switch(method) { case "POST"->post(path); case "PUT"->put(path); case "PATCH"->patch(path); case "DELETE"->delete(path); default->get(path); };
@@ -408,6 +409,29 @@ class PlatformIntegrationTest {
         String later=request("POST",slots,teacher,Map.of("start",start+3_600_000,"minutes",30,"meetingUrl","","sikaiVideo",true),201).path("id").asText();
         request("POST",slots+"/"+later+"/video-token",teacher,null,409);
     }
+    @Test void onlyTheLiveClassTeacherCanShareAViewWithTheirStudents() throws Exception {
+        String teacher=register("instructor"), student=register("student"), outsider=register("student");
+        request("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Music","bio","Music class","languages","Nepali"),200);
+        long now=System.currentTimeMillis();
+        String slot=request("POST","/api/live-classes/slots",teacher,Map.of("start",now+3600_000,"minutes",30,"meetingUrl",""),201).path("id").asText();
+        request("POST","/api/live-classes/bookings",student,Map.of("slotId",slot,"goals","","timezone","UTC"),201);
+        String board="/api/live-classes/slots/"+slot+"/whiteboard";
+        String endpoint=board+"/teacher-view";
+        var focus=Map.of("view","activities","slideId","blank");
+        request("PUT",endpoint,student,focus,403);
+        request("PUT",endpoint,teacher,focus,409);
+        db.update("UPDATE live_slot SET start_at=?,end_at=? WHERE id=?",now-60_000,now+29*60_000,slot);
+        request("PUT",endpoint,teacher,Map.of("view","whiteboard","slideId","missing"),404);
+        request("PUT",endpoint,teacher,focus,200);
+        var shared=request("GET",board,student,null,200);
+        assertThat(shared.path("teacherView").asText()).isEqualTo("activities");
+        assertThat(shared.path("teacherSlideId").asText()).isEqualTo("blank");
+        request("GET",board,outsider,null,403);
+        request("PUT",endpoint,teacher,Map.of("view","","slideId","blank"),200);
+        var stopped=request("GET",board+"?revision="+shared.path("revision").asLong(),student,null,200);
+        assertThat(stopped.path("teacherView").asText()).isEmpty();
+    }
+
     @Test void whiteboardSharesSlidesAndKeepsMarksByAuthor() throws Exception {
         String teacher=register("instructor"), first=register("student"), second=register("student"), outsider=register("student");
         request("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Music","bio","Group lessons","languages","Nepali"),200);

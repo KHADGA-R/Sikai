@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { CATEGORY_NAMES } from '../core/categories';
 import { LiveClassesService } from '../core/live-classes.service';
-import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, safeMeetingUrl } from '../core/live-classes';
+import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, nextStudentClass, safeMeetingUrl, studentClassStatus } from '../core/live-classes';
 
 @Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet, CurrencyPipe], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
 export class LiveClassesComponent implements OnDestroy {
@@ -109,13 +109,8 @@ export class LiveClassesComponent implements OnDestroy {
     }
     return [...cohorts].map(([id,title]) => ({id,title}));
   });
-  readonly nextBooking = computed(() => {
-    const studentId = this.auth.user()?.id;
-    const now = this.now();
-    return this.bookings().filter(({ booking, slot }) =>
-      booking.studentId === studentId && booking.status === 'confirmed' && slot && slot.end > now
-    ).at(-1)?.slot;
-  });
+  readonly nextBooking = computed(() => nextStudentClass(this.live.state(), this.auth.user()?.id, this.now()));
+  readonly bookingStatus = studentClassStatus;
 
   canJoin(slot: LiveSlot): boolean {
     const now = this.now();

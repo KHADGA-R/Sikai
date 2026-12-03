@@ -19,6 +19,18 @@
     @if (!whiteboardOpen()) {
       <p class="board-note video-status">{{ now() < room.start ? language.translate("The whiteboard opens when the class starts.") : language.translate("Review is available for your most recently completed class.") }}</p>
     }
+    @if (teacherViewAvailable()) {
+      <div class="teacher-view-controls">
+        @if(room.instructor){
+          @if(!sharingView()){<button class="button outline" type="button" (click)="sharingView.set(true)">{{language.translate('Share my view')}}</button>}
+          @if(sharingView() || room.teacherView){<button class="button outline" type="button" (click)="stopSharingView()">{{language.translate('Stop sharing view')}}</button>}
+        } @else if(room.teacherView) {
+          <button class="button outline" type="button" [attr.aria-pressed]="followingTeacher()"
+            (click)="followingTeacher.set(!followingTeacher())">{{language.translate('Follow teacher')}}</button>
+        }
+      </div>
+      @if(sharedViewError(); as problem){<p class="error-note" role="alert">{{problem}}</p>}
+    }
     @if (videoOpen() && whiteboardOpen()) {
       <div class="classroom-views" role="group" [attr.aria-label]="language.translate('Classroom view')">
         <button type="button" [attr.aria-pressed]="classroomView() === 'presentation'" (click)="selectView('presentation')">{{ language.translate("Presentation") }}</button>
@@ -41,11 +53,11 @@
         <h2>{{ language.translate("Whiteboard") }}</h2>
         <div class="board-panel-actions">
           <div class="activity-views" role="group" [attr.aria-label]="language.translate('Whiteboard and activity view')">
-            <button type="button" [attr.aria-pressed]="!activities.open()" (click)="activities.setOpen(false)">{{ language.translate("Whiteboard") }}</button>
+            <button type="button" [attr.aria-pressed]="!activities.open()" (click)="selectActivityView('whiteboard', activities)">{{ language.translate("Whiteboard") }}</button>
             <button type="button" class="activity-split-view" [attr.aria-pressed]="activities.open() && activityView() === 'split'"
-              (click)="activityView.set('split'); activities.setOpen(true)">{{ language.translate("Split") }}</button>
+              (click)="selectActivityView('split', activities)">{{ language.translate("Split") }}</button>
             <button type="button" [attr.aria-expanded]="activities.open()" [class.activity-selected]="activityView() === 'activity' && activities.open()"
-              (click)="activityView.set('activity'); activities.setOpen(true)">{{ language.translate("Activities") }}</button>
+              (click)="selectActivityView('activity', activities)">{{ language.translate("Activities") }}</button>
           </div>
           <button type="button" class="slides-toggle calculator-toggle" [attr.aria-expanded]="calculatorOpen()"
             (click)="calculatorMode.set('standard'); calculatorOpen.set(!calculatorOpen())">
@@ -378,7 +390,8 @@
           (pointerup)="stopActivityResize($event)" (pointercancel)="stopActivityResize($event)"
           (lostpointercapture)="stopActivityResize($event)"></div>
       }
-      <app-live-class-activities #activities [slotId]="slotId" [teacher]="room.instructor" />
+      <app-live-class-activities #activities [slotId]="slotId" [teacher]="room.instructor" [autoOpen]="!followingSharedView()"
+        (viewDismissed)="pauseFollowing()" />
       </div>
       </section>
       }

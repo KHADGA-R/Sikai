@@ -51,6 +51,8 @@ public class WhiteboardController {
     public record NoteUpdate(@Size(max=12000) String text, @Valid NoteBounds bounds) {}
     public record MathsMenuInput(@NotNull @Pattern(regexp="all|pre-k|elementary|secondary") String audience,
                                  boolean showAll) {}
+    public record TeacherViewInput(@NotNull @Pattern(regexp="(?:presentation|whiteboard|activities|split|activity-split)?") String view,
+                                   @NotBlank @Size(max=36) String slideId) {}
     public record FlowPreview(@NotBlank @Size(max=36) String noteId, @Size(max=12000) String text, @Valid NoteBounds bounds,
                               @Min(0) @Max(19) int selectedBox, @Min(0) @Max(19) Integer linkSource,
                               @Pattern(regexp="terminal|process|decision|inputOutput|predefined|document|manual|delay|preparation") String pickedShape,
@@ -84,6 +86,12 @@ public class WhiteboardController {
     public void updateMathsMenu(@PathVariable String slotId, @Valid @RequestBody MathsMenuInput input,
         @AuthenticationPrincipal AuthService.User user) {
         board.updateMathsMenu(slotId, input, user);
+    }
+
+    @PutMapping("/teacher-view")
+    public void teacherView(@PathVariable String slotId, @Valid @RequestBody TeacherViewInput input,
+        @AuthenticationPrincipal AuthService.User user) {
+        board.updateTeacherView(slotId, input, user);
     }
 
     @PostMapping("/slides")

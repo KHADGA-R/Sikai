@@ -1,5 +1,5 @@
 import { LanguageService } from '../core/language.service';
-import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -23,6 +23,7 @@ interface Drawing { tool: Tool; color: string; points: Point[]; label: string; s
 interface Mark extends Drawing { id: string; authorId: string; authorName: string; textRevision?: number; }
 interface TextAnswer { id?: string; textRevision: number; point: Point; label: string; color: string; boxWidth: number; equation: boolean; fontSize: number; }
 interface Slide { id: string; title: string; hasImage: boolean; }
+type TeacherView = '' | ClassroomView | 'activities' | 'activity-split';
 interface Board {
   revision: number;
   subject: string;
@@ -32,6 +33,8 @@ interface Board {
   start: number;
   end: number;
   sikaiVideo: boolean;
+  teacherView?: TeacherView;
+  teacherSlideId?: string;
   slides: Slide[];
   marks: (Omit<Mark, 'points'> & { points: string })[];
   erasures?: { markId: string; gestureId: string; points: string; radius?: number }[];
@@ -187,6 +190,18 @@ export class WhiteboardComponent {
   });
   readonly slidesOpen = signal(false);
   readonly activityView = signal<'split' | 'activity'>('split');
+  private readonly activityPanel = viewChild(LiveClassActivitiesComponent);
+  readonly followingTeacher = signal(true);
+  readonly sharingView = signal(false);
+  readonly sharedViewError = signal('');
+  readonly teacherViewAvailable = computed(() => {
+    const room = this.board();
+    return !!room && room.teacherView !== undefined && room.start <= this.now() && this.now() < room.end;
+  });
+  readonly followingSharedView = computed(() => this.teacherViewAvailable() && this.followingTeacher() && !!this.board()?.teacherView);
+  private lastFollowedView = '';
+  private lastQueuedView = '';
+  private viewWrite = Promise.resolve();
   readonly activityBoardShare = signal(65);
   readonly calculatorOpen = signal(false);
   readonly calculatorMode = signal<'standard' | 'scientific'>('standard');
@@ -249,6 +264,40 @@ export class WhiteboardComponent {
   constructor() {
     this.restoreSplitPreference();
     void this.refresh(true);
+    effect(() => {
+      if (!this.sharingView() || !this.teacherViewAvailable()) return;
+      const classroom = this.classroomView();
+      const activity = this.activityPanel()?.open();
+      const view = classroom === 'whiteboard' && activity
+        ? this.activityView() === 'activity' ? 'activities' : 'activity-split'
+        : classroom;
+      this.publishTeacherView(view, this.selected().id);
+    });
+    effect(() => {
+      const room = this.board();
+      const activities = this.activityPanel();
+      if (!this.followingSharedView() || room?.instructor || !room?.teacherView || !activities) {
+        this.lastFollowedView = '';
+        return;
+      }
+      if (this.busy()) return;
+      const key = room.teacherView + ':' + room.teacherSlideId;
+      if (key === this.lastFollowedView) return;
+      untracked(() => {
+        if (this.answer() || this.draft() || this.pointer !== undefined) {
+          this.followingTeacher.set(false);
+          return;
+        }
+        this.lastFollowedView = key;
+        const view = room.teacherView;
+        const activity = view === 'activities' || view === 'activity-split';
+        this.requestedView.set(view === 'presentation' || view === 'split' ? view : 'whiteboard');
+        if (activity) this.activityView.set(view === 'activities' ? 'activity' : 'split');
+        activities.setOpen(activity);
+        const slide = room.slides.find(item => item.id === room.teacherSlideId) ?? this.blank;
+        if (this.selected().id !== slide.id) void this.select(slide, false);
+      });
+    });
     const timer = window.setInterval(() => {
       this.now.set(Date.now());
       if (!document.hidden && !this.busy()) void this.refresh();
@@ -308,16 +357,52 @@ export class WhiteboardComponent {
   }
 
   selectView(view: ClassroomView): void {
+    this.pauseFollowing();
     this.selectedViewManually = true;
     this.requestedView.set(view);
     if (view === 'split') this.slidesOpen.set(false);
   }
 
   onShareChanged(sharing: boolean): void {
+    if (!this.board()?.instructor && this.followingSharedView()) return;
     if (!this.selectedViewManually) this.requestedView.set(sharing ? 'presentation' : 'whiteboard');
   }
 
+  pauseFollowing(): void {
+    if (!this.board()?.instructor && this.teacherViewAvailable()) this.followingTeacher.set(false);
+  }
+
+  selectActivityView(view: 'whiteboard' | 'split' | 'activity', activities: LiveClassActivitiesComponent): void {
+    this.pauseFollowing();
+    if (view !== 'whiteboard') this.activityView.set(view);
+    activities.setOpen(view !== 'whiteboard');
+  }
+
+  stopSharingView(): void {
+    this.sharingView.set(false);
+    this.publishTeacherView('', this.blank.id);
+  }
+
+  private publishTeacherView(view: TeacherView, slideId: string): void {
+    const key = view + ':' + slideId;
+    if (key === this.lastQueuedView) return;
+    this.lastQueuedView = key;
+    this.viewWrite = this.viewWrite.then(async () => {
+      if (key !== this.lastQueuedView) return;
+      this.sharedViewError.set('');
+      try {
+        await this.api.request('PUT', this.resource + '/teacher-view', {view, slideId});
+      } catch (error) {
+        if (key !== this.lastQueuedView) return;
+        this.lastQueuedView = '';
+        this.sharingView.set(false);
+        this.sharedViewError.set(this.message(error));
+      }
+    });
+  }
+
   leaveClassroom(): void {
+    void this.live.refresh();
     void this.router.navigate(['/live-classes'], { queryParams: { view: 'bookings' } });
   }
 
@@ -409,8 +494,9 @@ export class WhiteboardComponent {
     }
   }
 
-  async select(slide: Slide): Promise<void> {
+  async select(slide: Slide, manual = true): Promise<void> {
     if (this.answer() && !window.confirm('Discard the open answer before changing slides?')) return;
+    if (manual) this.pauseFollowing();
     this.answer.set(null);
     this.localFlowPreview = null;
     this.flowPreviews.set({});

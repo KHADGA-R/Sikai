@@ -1,5 +1,5 @@
 import { LanguageService } from '../core/language.service';
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
@@ -38,7 +38,7 @@ interface MathTemplate { id: string; title: string; grade: number; instructions:
   template: `
       <aside class="panel activity-panel" [attr.aria-label]="language.translate('Class activities')" [hidden]="!open()">
         <div class="heading"><h2>{{ language.translate("Class activities") }}</h2>
-          <button type="button" (click)="setOpen(false)">{{ language.translate("Back to whiteboard") }}</button>
+          <button type="button" (click)="setOpen(false); viewDismissed.emit()">{{ language.translate("Back to whiteboard") }}</button>
         </div>
         @if (teacher()) {
           <div class="activity-actions" role="group" [attr.aria-label]="language.translate('Activity library')">
@@ -271,6 +271,8 @@ export class LiveClassActivitiesComponent {
   private readonly destroy = inject(DestroyRef);
   readonly slotId = input.required<string>();
   readonly teacher = input.required<boolean>();
+  readonly autoOpen = input(true);
+  readonly viewDismissed = output<void>();
   readonly open = signal(false);
   readonly run = signal<Run | null>(null);
   readonly showRanking = signal(false);
@@ -457,7 +459,7 @@ export class LiveClassActivitiesComponent {
       }
       if (this.lastRunId !== state.runId) {
         this.lastRunId = state.runId;
-        if (!this.teacher() && state.published) this.open.set(true);
+        if (!this.teacher() && state.published && this.autoOpen()) this.open.set(true);
       }
     } catch (error) { this.showError(error); }
     finally { this.pending = false; }

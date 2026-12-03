@@ -23,6 +23,9 @@
 .classroom-views button:hover, .slides-toggle:hover { background: #e9f1ec; }
 .classroom-views button[aria-pressed="true"] { background: #fff; border-color: #c7dbd1; color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px #10352e12; }
 .classroom-views .swap-panels { border-inline-start-color: #c7dbd1; }
+.teacher-view-controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.teacher-view-controls:empty { display:none; }
+.teacher-view-controls button[aria-pressed="true"] { background:#e4f4ef; color:#00483e; border-color:#82b8ac; }
 .whiteboard-panel-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding-bottom: 4px; }
 .whiteboard-panel-heading h2 { margin: 0; font-size: 1rem; }
 .board-panel-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }

@@ -1,4 +1,61 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+test('students can follow the teacher across views, browse independently, and resume following', async ({page:student,context}) => {
+  const teacher = await context.newPage();
+  const now = Date.now();
+  let focus = {view:'', slideId:'blank'};
+  let revision = 1;
+  const setup = async (page: Page, instructor: boolean) => {
+    await page.setViewportSize({width:1280,height:850});
+    await page.addInitScript(() => sessionStorage.setItem('sikai.api-token','teacher-view-test'));
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      let body: unknown = [];
+      if (path === '/api/auth/me') body = {id:instructor?'teacher':'learner', role:instructor?'instructor':'student', name:'Participant'};
+      if (path === '/api/me/progress') body = {};
+      if (path === '/api/me/notifications') body = {items:[], unreadCount:0, total:0, hasMore:false};
+      if (path.endsWith('/activities')) body = {active:false};
+      if (path.endsWith('/teacher-view')) {
+        expect(instructor).toBeTruthy();
+        focus = route.request().postDataJSON();
+        revision++;
+        return route.fulfill({json:{}});
+      }
+      if (path.endsWith('/whiteboard')) body = {
+        revision, subject:'Maths', instructor, instructorId:'teacher', meetingUrl:'', sikaiVideo:true,
+        start:now-60000, end:now+3600000, teacherView:focus.view, teacherSlideId:focus.slideId,
+        slides:[{id:'examples',title:'Examples',hasImage:false}], marks:[], notes:[],
+      };
+      return route.fulfill({json:body});
+    });
+    await page.goto('/live-classes/follow-test/whiteboard');
+  };
+  await setup(student,false);
+  await setup(teacher,true);
+  await expect(student.getByRole('button',{name:'Share my view',exact:true})).toHaveCount(0);
+  await teacher.getByRole('button',{name:'Presentation',exact:true}).click();
+  await teacher.getByRole('button',{name:'Share my view',exact:true}).click();
+  const follow = student.getByRole('button',{name:'Follow teacher',exact:true});
+  await expect(follow).toHaveAttribute('aria-pressed','true');
+  await expect(student.getByRole('button',{name:'Presentation',exact:true})).toHaveAttribute('aria-pressed','true');
+  await student.getByRole('button',{name:'Whiteboard view',exact:true}).click();
+  await expect(follow).toHaveAttribute('aria-pressed','false');
+  await teacher.getByRole('button',{name:'Whiteboard view',exact:true}).click();
+  await teacher.getByRole('button',{name:'Show slides',exact:true}).click();
+  await teacher.getByRole('button',{name:'Examples',exact:true}).click();
+  await teacher.getByRole('button',{name:'Activities',exact:true}).click();
+  await expect.poll(() => focus).toEqual({view:'activities',slideId:'examples'});
+  await expect(student.locator('.activity-panel')).toBeHidden();
+  await follow.click();
+  await expect(student.locator('.activity-panel')).toBeVisible();
+  await student.getByRole('button',{name:'Back to whiteboard',exact:true}).click();
+  await expect(follow).toHaveAttribute('aria-pressed','false');
+  await student.getByRole('button',{name:'Show slides',exact:true}).click();
+  await expect(student.getByRole('button',{name:'Examples',exact:true})).toHaveAttribute('aria-current','page');
+  await teacher.getByRole('button',{name:'Stop sharing view',exact:true}).click();
+  await expect(follow).toHaveCount(0);
+});
 
 test('presentation zoom and compact cameras work with either split panel order', async ({page}) => {
   await page.setViewportSize({ width: 1280, height: 850 });

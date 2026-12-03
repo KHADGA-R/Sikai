@@ -13,7 +13,7 @@ import { OwnedCertificate } from '../core/certificate';
 import { AchievementShareComponent } from '../shared/achievement-share.component';
 import { AuthService } from '../core/auth.service';
 import { LiveClassesService } from '../core/live-classes.service';
-import { LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, safeMeetingUrl } from '../core/live-classes';
+import { LiveSlot, nextStudentClass, safeMeetingUrl, studentClassCanJoin, studentClassStatus } from '../core/live-classes';
 
 import { StudentDiscoveryComponent } from './student-discovery.component';
 
@@ -39,16 +39,19 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
           <a class="button primary" [routerLink]="['/learn', next.course.id]" [queryParams]="{lesson: next.lesson.id}">{{ language.translate("Continue lesson") }}</a></article>
       }
       @if (nextClass(); as booking) {
-        <article class="panel upcoming-action"><h2>{{ language.translate("Next live class") }}</h2><p>{{booking.start | date:'medium':undefined:language.locale()}}</p>
+        <article class="panel upcoming-action">
+          <h2>{{ language.translate(booking.start > now() ? "Next live class" : "Current live class") }}</h2>
+          @if(booking.paidTitle || booking.cohortTitle || booking.sessionTitle){<strong>{{booking.paidTitle || booking.cohortTitle || booking.sessionTitle}}</strong>}
+          <p>{{booking.start | date:'medium':undefined:language.locale()}} · {{language.translate(classStatus())}}</p>
           @if (joinWindow()) {
             @if (meetingUrl(); as url) {
               <a class="button primary" [href]="url" target="_blank" rel="noopener noreferrer"
-                (click)="openBoardAfterMeetingClick($event, booking)">{{ language.translate("Join live class") }}</a>
+                (click)="openBoardAfterMeetingClick($event, booking)">{{ language.translate(classJoinLabel()) }}</a>
             } @else {
-              <button type="button" class="button primary" [disabled]="joining()" (click)="join(booking)">{{ language.translate("Join live class") }}</button>
+              <button type="button" class="button primary" [disabled]="joining()" (click)="join(booking)">{{ language.translate(classJoinLabel()) }}</button>
             }
           } @else {
-            <a class="button outline" routerLink="/live-classes" [queryParams]="{view:'bookings'}">{{ language.translate("View my classes") }}</a>
+            <a class="button primary" routerLink="/live-classes" [queryParams]="{view:'bookings',focusSlot:booking.id}">{{ language.translate("View booking") }}</a>
           }
           @if (joinError()) { <p role="alert">{{joinError()}}</p> }
         </article>
@@ -132,16 +135,16 @@ export class LearningDashboardComponent {
   readonly nextAssignment = computed(() => this.assignments()
     .filter(item => item.dueAt !== null && item.submittedAt == null && item.dueAt >= this.now())
     .sort((a,b) => a.dueAt! - b.dueAt!)[0]);
-  readonly nextClass = computed(() => {
-    const ids = new Set(this.live.state().bookings.filter(booking => booking.studentId === this.auth.user()?.id
-      && booking.status === 'confirmed').map(booking => booking.slotId));
-    return this.live.state().slots.filter(slot => ids.has(slot.id) && !slot.closed && slot.end > this.now())
-      .sort((a,b) => a.start - b.start)[0];
+  readonly nextClassBooking = computed(() => nextStudentClass(this.live.state(), this.auth.user()?.id, this.now()));
+  readonly nextClass = computed(() => this.nextClassBooking()?.slot);
+  readonly classStatus = computed(() => {
+    const next = this.nextClassBooking();
+    return next ? studentClassStatus(next.slot,next.booking,this.now()) : '';
   });
+  readonly classJoinLabel = computed(() => this.nextClassBooking()?.booking.joinedAt ? 'Rejoin class' : 'Join live class');
   readonly joinWindow = computed(() => {
-    const slot = this.nextClass();
-    return !!slot && this.now() >= slot.start - LIVE_CLASS_JOIN_LEAD_MS
-      && (slot.meetingUrl ? safeMeetingUrl(slot.meetingUrl) : !!slot.classroomAvailable);
+    const next = this.nextClassBooking();
+    return !!next && studentClassCanJoin(next.slot,next.booking,this.now());
   });
   readonly meetingUrl = computed(() => {
     const url = this.nextClass()?.meetingUrl ?? '';

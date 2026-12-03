@@ -29,6 +29,28 @@ export interface LiveState { teachers: Teacher[]; slots: LiveSlot[]; bookings: B
 
 export const LIVE_CLASS_JOIN_LEAD_MS = 5 * 60_000;
 
+export function studentClassStatus(slot: LiveSlot, booking: Booking, now: number): string {
+  if (booking.status === 'cancelled' || slot.closed) return 'Cancelled';
+  if (now >= slot.end) return 'Past session';
+  if (now < slot.start - LIVE_CLASS_JOIN_LEAD_MS) return 'Confirmed';
+  if (!(slot.meetingUrl ? safeMeetingUrl(slot.meetingUrl) : slot.classroomAvailable)) return 'Waiting for the instructor to set up the classroom.';
+  return now < slot.start ? 'Classroom open' : 'Class in progress';
+}
+
+export function studentClassCanJoin(slot: LiveSlot, booking: Booking, now: number): boolean {
+  const status = studentClassStatus(slot, booking, now);
+  return status === 'Classroom open' || status === 'Class in progress';
+}
+
+export function nextStudentClass(state: LiveState, studentId: string | undefined, now: number) {
+  return state.bookings.filter(booking => booking.studentId === studentId && booking.status === 'confirmed')
+    .flatMap(booking => {
+      const slot = state.slots.find(item => item.id === booking.slotId);
+      return slot && !slot.closed && slot.end > now ? [{booking, slot}] : [];
+    })
+    .sort((a,b) => a.slot.start - b.slot.start)[0];
+}
+
 export function isCurrentLiveSlot(slot: Pick<LiveSlot, 'start' | 'end' | 'closed'>, now: number): boolean {
   return !slot.closed && slot.start <= now && now < slot.end;
 }
