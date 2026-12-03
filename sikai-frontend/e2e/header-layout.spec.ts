@@ -9,13 +9,19 @@ for (const width of [1440, 900, 390]) {
       const path = new URL(route.request().url()).pathname;
       const body = path === '/api/auth/me'
         ? { id: 'layout-student', name: 'Layout Student', email: 'layout@example.com', role: 'student' }
-        : path === '/api/me/notifications' ? {items: [], unreadCount: 0, total: 0, hasMore: false} : path === '/api/me/progress' ? {} : [];
+        : path === '/api/me/notifications' ? {items: [], unreadCount: 0, total: 0, hasMore: false}
+        : path === '/api/me/course-discovery' ? {recent:[], recommended:[], interests:[], personalized:false}
+        : path === '/api/me/progress' ? {} : [];
       await route.fulfill({ json: body });
     });
 
     for (const path of ['/', '/wishlist', '/my-learning', '/live-classes', '/my-progress', '/completed-courses', '/my-achievements']) {
       await page.goto(path);
       await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+      if (path === '/my-learning') {
+        const font = (selector: string) => page.locator(selector).first().evaluate(link => getComputedStyle(link).fontSize);
+        expect(await font('.site-header nav a')).toBe(await font('.course-section-nav a'));
+      }
       await page.addStyleTag({ content: 'main { min-height: 2000px; }' });
       await page.evaluate(() => window.scrollTo(0, 450));
       await expect.poll(() => page.evaluate(() => {

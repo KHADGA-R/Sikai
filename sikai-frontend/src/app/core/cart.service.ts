@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Router } from '@angular/router';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { Course } from './models';
+import { Course, currentCoursePrice } from './models';
 
 export interface PendingCheckout { id: string; title: string; amount: number; currency: string; courseCount: number; }
 @Injectable({ providedIn: 'root' })
@@ -13,7 +13,7 @@ export class CartService {
   readonly courses = signal<Course[]>([]);
   readonly pendingOrders = signal<PendingCheckout[]>([]);
   readonly count = computed(() => this.courses().length);
-  readonly total = computed(() => this.courses().reduce((sum, c) => sum + Math.round(c.price * 100), 0) / 100);
+  readonly total = computed(() => this.courses().reduce((sum, c) => sum + Math.round(currentCoursePrice(c) * 100), 0) / 100);
   readonly loading = signal(false);
   readonly pending = signal<number[]>([]);
   readonly error = signal('');

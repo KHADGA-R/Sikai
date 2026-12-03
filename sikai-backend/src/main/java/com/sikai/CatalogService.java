@@ -12,6 +12,8 @@ import static org.springframework.http.HttpStatus.*;
 /** Catalog queries expose published records; mutations verify ownership independently of client IDs. */
 @Service
 public class CatalogService {
+    static final String ACTIVE_OFFER = "c.offer_price < c.price AND c.offer_starts_at <= EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)*1000"
+        + " AND c.offer_ends_at > EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)*1000";
     /**
      * Editable catalog fields; identity, ownership, instructor name, lesson count and rating are
      * server-controlled.
@@ -22,7 +24,26 @@ public class CatalogService {
         @NotBlank @Size(max=40) String emoji,@NotNull @Pattern(regexp="violet|teal|pink|blue|green|orange") String accent,boolean published,@Min(1) @Max(12) Integer grade,
         @Size(max=240) String summary,@Size(max=4000) String audience,@Size(max=4000) String prerequisites,
         @Size(max=4000) String outcomes,@Size(max=80) String language) {}
-    public static final String SELECT="SELECT c.id,c.title,c.description,c.summary,c.audience,c.prerequisites,c.outcomes,c.language,c.cover_key AS \"coverAssetId\",u.name AS instructor,c.category,c.subcategory,c.price,(c.price=0) AS \"isFree\",c.level,c.rating,(SELECT COUNT(*) FROM enrollment en WHERE en.course_id=c.id) AS \"enrollmentCount\",(SELECT COUNT(*) FROM enrollment en WHERE en.course_id=c.id AND en.enrolled_at >= CURRENT_TIMESTAMP - INTERVAL '30' DAY) AS \"recentEnrollmentCount\",c.duration_hours AS \"durationHours\",(SELECT COUNT(*) FROM lesson l JOIN topic t ON t.id=l.topic_id WHERE t.course_id=c.id) AS lessons,c.emoji,c.accent,c.published,c.grade,c.owner_id AS \"ownerId\" FROM course c JOIN app_user u ON u.id=c.owner_id";
+    public static final String SELECT="SELECT c.id,c.title,c.description,c.summary,c.audience,c.prerequisites,c.outcomes,c.language,c.cover_key AS \"coverAssetId\",u.name AS instructor,c.category,c.subcategory,c.price,CASE WHEN "+ACTIVE_OFFER+" THEN c.offer_price END AS \"offerPrice\",CASE WHEN "+ACTIVE_OFFER+" THEN c.offer_ends_at END AS \"offerEndsAt\",(c.price=0) AS \"isFree\",c.level,c.rating,(SELECT COUNT(*) FROM enrollment en WHERE en.course_id=c.id) AS \"enrollmentCount\",(SELECT COUNT(*) FROM enrollment en WHERE en.course_id=c.id AND en.enrolled_at >= CURRENT_TIMESTAMP - INTERVAL '30' DAY) AS \"recentEnrollmentCount\",c.duration_hours AS \"durationHours\",(SELECT COUNT(*) FROM lesson l JOIN topic t ON t.id=l.topic_id WHERE t.course_id=c.id) AS lessons,c.emoji,c.accent,c.published,c.grade,c.owner_id AS \"ownerId\" FROM course c JOIN app_user u ON u.id=c.owner_id";
+    public record OfferInput(@DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal price,
+                             @Positive Long startsAt, @Positive Long endsAt) {}
+
+    static BigDecimal purchasePrice(Map<String,Object> course) {
+        return (BigDecimal) (course.get("offerPrice") != null ? course.get("offerPrice") : course.get("price"));
+    }
+
+    @Transactional public void updateOffer(long id, OfferInput offer, AuthService.User user) {
+        owner(id,user);
+        var course = db.one("SELECT price FROM course WHERE id=? FOR UPDATE",id);
+        if (offer.price() != null) {
+            Db.require(offer.price().compareTo((BigDecimal)course.get("price")) < 0,BAD_REQUEST,"Offer price must be lower than the regular price");
+            Db.require(offer.startsAt()!=null && offer.endsAt()!=null && offer.endsAt()>offer.startsAt()
+                && offer.endsAt()>System.currentTimeMillis(),BAD_REQUEST,"Choose a valid offer window ending in the future");
+        }
+        db.update("UPDATE course SET offer_price=?,offer_starts_at=?,offer_ends_at=? WHERE id=?",
+            offer.price(),offer.price()==null?null:offer.startsAt(),offer.price()==null?null:offer.endsAt(),id);
+    }
+
     final Db db; private final ObjectMapper mapper;
     private final NotificationService notifications;
 

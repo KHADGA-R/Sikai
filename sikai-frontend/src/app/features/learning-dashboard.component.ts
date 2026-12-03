@@ -15,9 +15,11 @@ import { AuthService } from '../core/auth.service';
 import { LiveClassesService } from '../core/live-classes.service';
 import { LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, safeMeetingUrl } from '../core/live-classes';
 
+import { StudentDiscoveryComponent } from './student-discovery.component';
+
 interface DueAssignment { id: string; courseId: number; title: string; dueAt: number | null; submittedAt: number | null; }
 
-@Component({ standalone: true, imports: [RouterLink, DatePipe, CourseArtworkComponent, AchievementShareComponent], template: `
+@Component({ standalone: true, imports: [RouterLink, DatePipe, CourseArtworkComponent, AchievementShareComponent, StudentDiscoveryComponent], template: `
 <section class="container section page-min">
   <div class="section-heading"><h1>{{ language.translate("My Learning") }}</h1></div>
   <nav class="course-section-nav" aria-label="My Learning sections">
@@ -73,6 +75,7 @@ interface DueAssignment { id: string; courseId: number; title: string; dueAt: nu
         </article>
       }
     </div>
+    @if(auth.user()?.role === 'student'){<app-student-discovery />}
   }
   <div class="dashboard-stats"><div><span>{{ language.translate("Enrolled courses") }}</span><strong>{{rows().length}}</strong></div><div><span>{{ language.translate("Lessons completed") }}</span><strong>{{completedLessons()}}</strong></div><div><span>{{ language.translate("Courses completed") }}</span><strong>{{finished().length}}</strong></div></div>
   @if(view() === 'certificates') {

@@ -13,6 +13,7 @@ import { CheckoutSummaryComponent } from '../shared/checkout-summary.component';
 import { CheckoutPaymentStatusComponent } from '../shared/checkout-payment-status.component';
 import { BillingCountryComponent } from '../shared/billing-country.component';
 import { BillingCountryService } from '../core/billing-country';
+import { currentCoursePrice } from '../core/models';
 
 interface CheckoutQuote {
   billingCountry?: string | null;
@@ -55,6 +56,7 @@ export class CheckoutComponent {
   readonly paymentMessage = signal('');
   readonly selectedPayment = computed(() => this.quote()?.providers.find(p => p.id === this.provider()));
   readonly totalAmount = computed(() => this.attempt() ? this.quote()?.amount : this.selectedPayment()?.amount ?? this.quote()?.amount);
+  readonly catalogPrice = currentCoursePrice;
   readonly currency = computed(() => this.attempt() ? this.quote()?.currency : this.selectedPayment()?.currency ?? this.quote()?.currency);
   readonly providerLabel = computed(() => this.selectedPayment()?.label ?? 'your payment provider');
 

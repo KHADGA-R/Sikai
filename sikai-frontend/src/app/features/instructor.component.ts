@@ -4,10 +4,11 @@ import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth.service';
 import { LanguageService } from '../core/language.service';
+import { CourseOfferEditorComponent } from './course-offer-editor.component';
 import { InstructorContentService } from '../core/instructor-content.service';
 import { InstructorCourse, InstructorLesson, InstructorTopic, formatTime, parseChapters, validateQuiz } from '../core/instructor-content';
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink], templateUrl: './instructor.component.html', styleUrl: './instructor.component.css' })
+@Component({ standalone: true, imports: [FormsModule, RouterLink, CourseOfferEditorComponent], templateUrl: './instructor.component.html', styleUrl: './instructor.component.css' })
 export class InstructorComponent implements OnInit, OnDestroy {
   readonly language = inject(LanguageService);
   private readonly route = inject(ActivatedRoute);

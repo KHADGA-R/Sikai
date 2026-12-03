@@ -10,7 +10,7 @@ test('admin creates coupons; student reviews discounts, removes a code and enrol
   await page.getByLabel('Promo code', {exact: true}).fill(code);
   await page.getByLabel('Discount value', {exact: true}).fill('25');
   await page.getByRole('button', {name: 'Create coupon', exact: true}).click();
-  await expect(page.getByRole('status')).toContainText(code + ' is ready to use.');
+  await expect(page.getByRole('status').filter({hasText:code})).toHaveText(code + ' is ready to use.');
   await expect(page.getByRole('row').filter({hasText: code})).toContainText('25%');
   await page.screenshot({path: testInfo.outputPath('admin-coupons.png'), fullPage: true});
   const fullCode = 'FULL_' + Date.now();
@@ -31,9 +31,11 @@ test('admin creates coupons; student reviews discounts, removes a code and enrol
   await page.getByLabel('Have a promo code?').fill(code.toLowerCase());
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
   await expect(page).toHaveURL(/\/checkout\/orders\//);
-  await expect(page.locator('.discount-row')).toContainText('$2.50');
+  const summary = page.locator('app-checkout-summary');
+  const discount = summary.locator('dl > div').filter({has:page.locator('dt').filter({hasText:/^Discount/})});
+  await expect(discount).toContainText('$2.50');
   await page.getByRole('button', {name: 'Remove promo code'}).click();
-  await expect(page.locator('.discount-row')).toHaveCount(0);
+  await expect(discount).toHaveCount(0);
   await page.getByLabel('Have a promo code?').fill('INVALID_CODE');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
   await expect(page.getByRole('alert')).toContainText('invalid or unavailable');
@@ -42,10 +44,10 @@ test('admin creates coupons; student reviews discounts, removes a code and enrol
   await page.goto('/checkout/orders/' + basket.id);
   await page.getByLabel('Have a promo code?').fill(fullCode);
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
-  await expect(page.locator('.discount-row')).toContainText('$20.00');
-  await expect(page.locator('.order-total')).toContainText('0.00');
+  await expect(discount).toContainText('$20.00');
+  await expect(summary.locator('.total')).toContainText('0.00');
   await expect(page.getByText('Your total is covered', {exact: true})).toBeVisible();
-  await page.reload(); await expect(page.locator('.discount-row')).toContainText(fullCode);
+  await page.reload(); await expect(discount).toContainText(fullCode);
   await page.screenshot({path: testInfo.outputPath('discounted-checkout.png'), fullPage: true});
   await page.getByRole('checkbox', {name: 'I have reviewed all courses, the total, and the payment currency.'}).check();
   await page.getByRole('button', {name: 'Complete enrollment', exact: true}).click();

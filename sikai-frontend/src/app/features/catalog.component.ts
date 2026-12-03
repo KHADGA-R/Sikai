@@ -13,11 +13,13 @@ import { CourseCardComponent } from './course-card.component';
 import { LearnHubStore } from '../core/store.service';
 import { ApiService } from '../core/api.service';
 import { LiveClassDiscovery } from '../core/live-classes';
+import { AuthService } from '../core/auth.service';
+import { StudentDiscoveryComponent } from './student-discovery.component';
 
 const COURSE_PAGE_SIZE = 8;
 registerLocaleData(localeNe);
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink, DatePipe, CurrencyPipe, CourseCardComponent, ThemeIconComponent], styles: [`
+@Component({ standalone: true, imports: [FormsModule, RouterLink, DatePipe, CurrencyPipe, CourseCardComponent, ThemeIconComponent, StudentDiscoveryComponent], styles: [`
   .discovery-row { margin: 0 0 32px; }
   .discovery-row h3 { margin: 0 0 14px; font-size: 1.25rem; }
   .live-discovery { background: #f3f7f5; border: 1px solid #d9e7e0; border-radius: 18px; padding: clamp(14px, 2vw, 24px); }
@@ -88,6 +90,7 @@ registerLocaleData(localeNe);
 <section id="courses" class="container section"><div class="section-heading"><div><span class="eyebrow purple">{{ language.translate('KEEP YOUR CURIOSITY ALIVE') }}</span><h2 id="discovery-heading" tabindex="-1">{{ language.translate('Discover Courses') }}</h2><p>{{ language.translate('Discover your next skill. Make it part of your story.') }}</p></div><span class="result-count">{{ filtered().length }} {{ language.translate('courses') }}</span></div>
 <div class="filters"><select [ngModel]="category()" (ngModelChange)="chooseInterest($event)" [attr.aria-label]="language.translate('Filter category')"><option value="All">{{ language.translate('All categories') }}</option>@for(c of interests; track c.name){<option [value]="c.name">{{ language.translate(c.name) }}</option>}</select><select [ngModel]="subcategory()" (ngModelChange)="subcategory.set($event)" [disabled]="category() === 'All'" [attr.aria-label]="language.translate('Filter subcategory')"><option value="All">{{ language.translate('All subcategories') }}</option>@for(s of availableSubcategories(); track s){<option [value]="s">{{ language.translate(s) }}</option>}</select><select [ngModel]="level()" (ngModelChange)="level.set($event)" [attr.aria-label]="language.translate('Filter level')"><option value="All">{{ language.translate('All levels') }}</option><option value="BEGINNER">{{ language.translate('Beginner') }}</option><option value="INTERMEDIATE">{{ language.translate('Intermediate') }}</option><option value="ADVANCED">{{ language.translate('Advanced') }}</option></select><select [ngModel]="price()" (ngModelChange)="price.set($event)" [attr.aria-label]="language.translate('Filter price')"><option value="All">{{ language.translate('All prices') }}</option><option value="Free">{{ language.translate('Free') }}</option><option value="Paid">{{ language.translate('Paid') }}</option></select></div>
 @if(academicOnly()) {<div class="grade-filter-summary" role="status"><span>{{ language.translate(grade() === 'All' ? 'Showing all academic courses · {count} available' : 'Showing Grade {grade} academic courses · {count} available', { grade: grade(), count: filtered().length }) }}</span><button type="button" (click)="reset()">{{ language.translate('Clear grade filter') }} <span aria-hidden="true">&times;</span></button></div>}
+@if (!hasFilters() && auth.user()?.role === 'student') {<app-student-discovery />}
 @if (!hasFilters() && featuredCourses().length) {
     <section class="discovery-row" aria-labelledby="featured-courses-heading">
       <h3 id="featured-courses-heading">{{ language.translate(featuredCoursesHeading()) }}</h3>
@@ -185,6 +188,7 @@ registerLocaleData(localeNe);
 </section>` })
 export class CatalogComponent {
   readonly language = inject(LanguageService);
+  readonly auth = inject(AuthService);
   private readonly liveClock = toSignal(timer(60_000, 60_000).pipe(map(() => Date.now())), {initialValue: Date.now()});
 
   readonly store = inject(LearnHubStore);

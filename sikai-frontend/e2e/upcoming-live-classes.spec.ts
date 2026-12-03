@@ -61,8 +61,8 @@ test('homepage cards show paid, demo and series sessions and open the selected t
   await expect(paidCard).toBeVisible();
   await expect(discovery.getByRole('article')).toHaveCount(1);
   await page.locator('#learning-categories').getByRole('link',{name:/Music/}).click();
-  await expect(discovery).toContainText('No upcoming live classes for Music.');
   await expect(page.getByRole('heading',{name:'Music Courses',exact:true})).toBeVisible();
+  await expect(discovery.getByRole('link',{name:'View all live classes'})).toHaveAttribute('href', /subject=Music/);
   await page.getByRole('combobox',{name:'Filter category',exact:true}).selectOption('All');
   await expect(page.getByRole('heading',{name:'All Courses',exact:true})).toBeVisible();
   await expect(card('Try folk dance')).toBeVisible();

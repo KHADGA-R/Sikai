@@ -34,6 +34,17 @@ public class CatalogController {
     /** Replace editable course fields after ownership checks and return the updated projection. */
     @PutMapping("/instructor/courses/{id}") public Object update(@PathVariable long id,@Valid @RequestBody CatalogService.CourseInput input,@AuthenticationPrincipal AuthService.User user) { catalog.update(id,input,user); return catalog.course(id,user); }
 
+    @GetMapping("/instructor/courses/{id}/offer")
+    public Object offer(@PathVariable long id,@AuthenticationPrincipal AuthService.User user) {
+        catalog.owner(id,user);
+        return db.one("SELECT offer_price AS price,offer_starts_at AS \"startsAt\",offer_ends_at AS \"endsAt\" FROM course WHERE id=?",id);
+    }
+
+    @PutMapping("/instructor/courses/{id}/offer")
+    public void updateOffer(@PathVariable long id,@Valid @RequestBody CatalogService.OfferInput offer,@AuthenticationPrincipal AuthService.User user) {
+        catalog.updateOffer(id,offer,user);
+    }
+
     /** Verify ownership before deleting the course and database-cascaded learning/content records. */
     @DeleteMapping("/instructor/courses/{id}") @Transactional
     public Object delete(@PathVariable long id,@AuthenticationPrincipal AuthService.User user) {

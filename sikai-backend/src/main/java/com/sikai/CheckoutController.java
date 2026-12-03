@@ -25,7 +25,7 @@ public class CheckoutController {
     public Object quote(@PathVariable long courseId,@RequestParam(required=false) String billingCountry,@AuthenticationPrincipal AuthService.User user) {
         var course=catalog.course(courseId,user);
         Db.require(Boolean.TRUE.equals(course.get("published")),CONFLICT,"Course is not published");
-        return payments.quote(courseId,user,(BigDecimal)course.get("price"),billingCountry);
+        return payments.quote(courseId,user,CatalogService.purchasePrice(course),billingCountry);
     }
     @PostMapping("/orders")
     public Object create(@Valid @RequestBody Input input,@AuthenticationPrincipal AuthService.User user) {

@@ -124,13 +124,13 @@ public class CheckoutOrders {
             Db.require(Boolean.TRUE.equals(course.get("published")),CONFLICT,"A selected course is not published");
             Db.require(!db.exists("SELECT user_id FROM enrollment WHERE user_id=? AND course_id=?",user.id(),courseId),CONFLICT,"You are already enrolled in "+course.get("title"));
             ensureNoOtherPayment(courseId,id,user);
-            total=total.add((BigDecimal)course.get("price")); courses.add(course);
+            total=total.add(CatalogService.purchasePrice(course)); courses.add(course);
         }
         Db.require(total.compareTo(new BigDecimal("9999999999.99"))<=0,BAD_REQUEST,"Checkout total exceeds the maximum supported amount");
         String title=courses.size()==1?courses.get(0).get("title").toString():courses.size()+" Sikai courses";
         if(existing.isEmpty()) db.update("INSERT INTO checkout_order(id,user_id,course_id,course_title,amount,subtotal,currency,status,created_at,basket_key) VALUES (?,?,?,?,?,?,'USD','pending',?,?)",id,user.id(),ids.get(0),title,total,total,System.currentTimeMillis(),key);
         else { coupons.release(id); db.update("UPDATE checkout_order SET amount=?,subtotal=?,discount_amount=0,coupon_id=NULL,coupon_code=NULL,course_title=? WHERE id=?",total,total,title,id); db.update("DELETE FROM checkout_order_item WHERE order_id=?",id); }
-        for(var course:courses) db.update("INSERT INTO checkout_order_item(order_id,course_id,course_title,amount) VALUES (?,?,?,?)",id,course.get("id"),course.get("title"),course.get("price"));
+        for(var course:courses) db.update("INSERT INTO checkout_order_item(order_id,course_id,course_title,amount) VALUES (?,?,?,?)",id,course.get("id"),course.get("title"),CatalogService.purchasePrice(course));
         return owned(id,user);
     }
 
@@ -184,9 +184,9 @@ public class CheckoutOrders {
         Db.require(!lines.isEmpty(),CONFLICT,"Checkout has no courses");
         for(var item:lines) {
             long id=((Number)item.get("courseId")).longValue();
-            var course=db.one("SELECT price,published FROM course WHERE id=? FOR UPDATE",id);
+            var course=db.one("SELECT c.price,c.published,CASE WHEN "+CatalogService.ACTIVE_OFFER+" THEN c.offer_price END AS \"offerPrice\" FROM course c WHERE c.id=? FOR UPDATE",id);
             Db.require(Boolean.TRUE.equals(course.get("published")),CONFLICT,"A course is no longer available. Review your cart");
-            Db.require(((BigDecimal)course.get("price")).compareTo((BigDecimal)item.get("amount"))==0,CONFLICT,"A course price changed. Return to your cart to review the new total");
+            Db.require(CatalogService.purchasePrice(course).compareTo((BigDecimal)item.get("amount"))==0,CONFLICT,"A course price changed. Return to your cart to review the new total");
             Db.require(!db.exists("SELECT user_id FROM enrollment WHERE user_id=? AND course_id=?",user.id(),id),CONFLICT,"A course is already in your learning library. Review your cart");
             ensureNoOtherPayment(id,orderId,user); total=total.add((BigDecimal)item.get("amount"));
         }

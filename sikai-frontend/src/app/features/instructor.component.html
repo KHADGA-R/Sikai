@@ -108,6 +108,7 @@
             }
           </section>
         }
+        @if(course.published){<app-course-offer-editor [courseId]="course.id" />}
         <h3 id="course-curriculum">Curriculum</h3>
         <nav aria-label="Curriculum outline" class="curriculum-outline">
           @for(module of course.topics; track module.id) {<a [href]="'#module-'+module.id">{{module.title}}</a>}

@@ -130,6 +130,41 @@ class PlatformIntegrationTest {
         request("POST","/api/checkout/orders/"+second+"/complete",other,null,400);
         assertThat(request("GET","/api/me/enrollments",other,null,200)).isEmpty();
     }
+    @Test void courseDiscoveryKeepsHistoryPrivateAndUsesExplicitInterests() throws Exception {
+        String teacher=register("instructor"), student=register("student"), other=register("student");
+        long id=request("POST","/api/instructor/courses",teacher,course(false),201).get("id").asLong();
+        String path="/api/me/course-discovery";
+        request("GET",path,null,null,401);
+        request("PUT",path+"/views/"+id,student,null,200);
+        request("PUT",path+"/views/"+id,student,null,200);
+        request("PUT",path+"/interests",student,Map.of("categories",List.of("Languages")),200);
+        var data=request("GET",path,student,null,200);
+        assertThat(data.get("personalized").asBoolean()).isTrue();
+        assertThat(data.get("recent")).hasSize(1);
+        assertThat(data.get("recent").get(0).get("id").asLong()).isEqualTo(id);
+        assertThat(data.get("recommended").get(0).get("category").asText()).isEqualTo("Languages");
+        assertThat(request("GET",path,other,null,200).get("recent")).isEmpty();
+        request("DELETE",path+"/views",student,null,200);
+        assertThat(request("GET",path,student,null,200).get("recent")).isEmpty();
+    }
+
+    @Test void scheduledOfferIsPublicOnlyDuringItsWindowAndUsedAtCheckout() throws Exception {
+        String teacher=register("instructor"), student=register("student"), other=register("instructor");
+        long id=request("POST","/api/instructor/courses",teacher,course(false),201).get("id").asLong();
+        String offer="/api/instructor/courses/"+id+"/offer";
+        long now=System.currentTimeMillis();
+        var active=Map.of("price",5,"startsAt",now-60_000,"endsAt",now+60_000);
+        request("PUT",offer,other,active,403);
+        request("PUT",offer,teacher,Map.of("price",5,"startsAt",now+60_000,"endsAt",now+120_000),200);
+        assertThat(request("GET","/api/courses/"+id,null,null,200).get("offerPrice").isNull()).isTrue();
+        request("PUT",offer,teacher,active,200);
+        assertThat(request("GET","/api/courses/"+id,null,null,200).get("offerPrice").decimalValue()).isEqualByComparingTo("5");
+        var order=request("POST","/api/checkout/orders",student,Map.of("courseId",id),200);
+        assertThat(order.get("amount").decimalValue()).isEqualByComparingTo("5");
+        request("PUT",offer,teacher,Collections.singletonMap("price",null),200);
+        assertThat(request("POST","/api/checkout/orders",student,Map.of("courseId",id),200).get("amount").decimalValue()).isEqualByComparingTo("10");
+    }
+
     @Test void checkoutOrdersArePrivateIdempotentAndServerPriced() throws Exception {
         String teacher=register("instructor"),buyer=register("student"),other=register("student");
         long id=request("POST","/api/instructor/courses",teacher,course(true),201).get("id").asLong();
