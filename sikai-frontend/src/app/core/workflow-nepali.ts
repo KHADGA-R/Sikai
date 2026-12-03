@@ -73,6 +73,7 @@ export const workflowNepali: Record<string, string> = {
   "Starts in {hours}h {minutes}m": "सुरु हुन {hours} घण्टा {minutes} मिनेट बाँकी",
   "Starts in {minutes}m": "सुरु हुन {minutes} मिनेट बाँकी",
   "No upcoming live classes for {subject}.": "{subject} का आगामी प्रत्यक्ष कक्षा उपलब्ध छैनन्।",
+  "{subject} Courses": "{subject} का पाठ्यक्रमहरू",
   "Class in progress": "कक्षा चलिरहेको छ",
   "Confirmed": "पुष्टि भएको",
   "Cancelled": "रद्द भएको",

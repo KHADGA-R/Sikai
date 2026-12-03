@@ -158,10 +158,8 @@ registerLocaleData(localeNe);
       }
     </section>
   }
-<section [attr.aria-labelledby]="!hasFilters() && mainCourses().length ? 'all-courses-heading' : null">
-  @if (!hasFilters() && mainCourses().length) {
-    <h3 id="all-courses-heading" class="all-courses-heading">{{ language.translate('All Courses') }}</h3>
-  }
+<section aria-labelledby="all-courses-heading">
+  <h3 id="all-courses-heading" class="all-courses-heading">{{ courseResultsHeading() }}</h3>
   <div class="course-grid" id="catalog-course-grid">
     @for (course of visibleCourses(); track course.id) {
       <app-course-card [course]="course" [wished]="store.isWished(course.id)" (wishlistClick)="store.toggleWishlist($event)" />
@@ -229,6 +227,11 @@ export class CatalogComponent {
   }
   readonly subcategory = signal('All');
   readonly availableSubcategories = computed(() => subcategoriesFor(this.category()));
+  readonly courseResultsHeading = computed(() => {
+    const subject = this.subcategory() === 'All' ? this.category() : this.subcategory();
+    return subject === 'All' ? this.language.translate('All Courses')
+      : this.language.translate('{subject} Courses', {subject: this.language.translate(subject)});
+  });
   /** Replace anchor navigation with category filtering, result scrolling and keyboard focus placement. */
   openDiscovery(event: Event, category = 'All'): void {
     event.preventDefault();
