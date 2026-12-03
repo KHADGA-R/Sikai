@@ -55,6 +55,14 @@ test('homepage cards show paid, demo and series sessions and open the selected t
   await expect(card('Weekly music practice')).toContainText('5 seats left');
   await expect(card('Weekly music practice').locator('.live-low-seats, .live-starting-soon')).toHaveCount(0);
   await expect(card('Try folk dance')).toContainText('One-to-one session');
+  await page.locator('#learning-categories').getByRole('link',{name:/K–12 Maths/}).click();
+  await expect(page.getByRole('combobox',{name:'Filter category',exact:true})).toHaveValue('K–12 Maths');
+  await expect(paidCard).toBeVisible();
+  await expect(discovery.getByRole('article')).toHaveCount(1);
+  await page.locator('#learning-categories').getByRole('link',{name:/Music/}).click();
+  await expect(discovery).toContainText('No upcoming live classes for Music.');
+  await page.getByRole('combobox',{name:'Filter category',exact:true}).selectOption('All');
+  await expect(card('Try folk dance')).toBeVisible();
   await discovery.getByRole('combobox',{name:'Filter live classes by subject'}).selectOption('K–12 Maths');
   await expect(discovery.getByRole('article')).toHaveCount(1);
   await paidCard.getByRole('link',{name:/Book class/}).click();

@@ -88,8 +88,7 @@ registerLocaleData(localeNe);
 <section id="courses" class="container section"><div class="section-heading"><div><span class="eyebrow purple">{{ language.translate('KEEP YOUR CURIOSITY ALIVE') }}</span><h2 id="discovery-heading" tabindex="-1">{{ language.translate('Discover Courses') }}</h2><p>{{ language.translate('Discover your next skill. Make it part of your story.') }}</p></div><span class="result-count">{{ filtered().length }} {{ language.translate('courses') }}</span></div>
 <div class="filters"><select [ngModel]="category()" (ngModelChange)="chooseInterest($event)" [attr.aria-label]="language.translate('Filter category')"><option value="All">{{ language.translate('All categories') }}</option>@for(c of interests; track c.name){<option [value]="c.name">{{ language.translate(c.name) }}</option>}</select><select [ngModel]="subcategory()" (ngModelChange)="subcategory.set($event)" [disabled]="category() === 'All'" [attr.aria-label]="language.translate('Filter subcategory')"><option value="All">{{ language.translate('All subcategories') }}</option>@for(s of availableSubcategories(); track s){<option [value]="s">{{ language.translate(s) }}</option>}</select><select [ngModel]="level()" (ngModelChange)="level.set($event)" [attr.aria-label]="language.translate('Filter level')"><option value="All">{{ language.translate('All levels') }}</option><option value="BEGINNER">{{ language.translate('Beginner') }}</option><option value="INTERMEDIATE">{{ language.translate('Intermediate') }}</option><option value="ADVANCED">{{ language.translate('Advanced') }}</option></select><select [ngModel]="price()" (ngModelChange)="price.set($event)" [attr.aria-label]="language.translate('Filter price')"><option value="All">{{ language.translate('All prices') }}</option><option value="Free">{{ language.translate('Free') }}</option><option value="Paid">{{ language.translate('Paid') }}</option></select></div>
 @if(academicOnly()) {<div class="grade-filter-summary" role="status"><span>{{ language.translate(grade() === 'All' ? 'Showing all academic courses · {count} available' : 'Showing Grade {grade} academic courses · {count} available', { grade: grade(), count: filtered().length }) }}</span><button type="button" (click)="reset()">{{ language.translate('Clear grade filter') }} <span aria-hidden="true">&times;</span></button></div>}
-@if (!hasFilters()) {
-  @if (featuredCourses().length) {
+@if (!hasFilters() && featuredCourses().length) {
     <section class="discovery-row" aria-labelledby="featured-courses-heading">
       <h3 id="featured-courses-heading">{{ language.translate(featuredCoursesHeading()) }}</h3>
       <div class="course-grid featured-grid">
@@ -99,15 +98,17 @@ registerLocaleData(localeNe);
       </div>
     </section>
   }
-  @if (liveDiscoveryLoaded()) {
+  @if (liveDiscoveryLoaded() && (!hasFilters() || category() !== 'All')) {
     <section class="discovery-row live-discovery" aria-labelledby="featured-live-heading">
       <div class="live-discovery-header">
         <h3 id="featured-live-heading">{{ language.translate('Upcoming Live Classes') }}</h3>
         <div class="live-discovery-controls">
-          <select [attr.aria-label]="language.translate('Filter live classes by subject')" [ngModel]="liveSubject()" (ngModelChange)="filterLive($event)">
-            <option value="">{{ language.translate('All subjects') }}</option>
-            @for (category of interests; track category.name) { <option [value]="category.name">{{language.translate(category.name)}}</option> }
-          </select>
+          @if(category() === 'All'){
+            <select [attr.aria-label]="language.translate('Filter live classes by subject')" [ngModel]="liveSubject()" (ngModelChange)="filterLive($event)">
+              <option value="">{{ language.translate('All subjects') }}</option>
+              @for (category of interests; track category.name) { <option [value]="category.name">{{language.translate(category.name)}}</option> }
+            </select>
+          }
           <a routerLink="/live-classes" [queryParams]="{show:'all',subject:liveSubject() || null}">{{ language.translate('View all live classes') }}</a>
         </div>
       </div>
@@ -153,11 +154,10 @@ registerLocaleData(localeNe);
           }
         </div>
       } @else {
-        <p class="live-discovery-empty">{{ language.translate('No live class times are available right now.') }}</p>
+        <p class="live-discovery-empty">{{ liveSubject() ? language.translate('No upcoming live classes for {subject}.', {subject:language.translate(liveSubject())}) : language.translate('No live class times are available right now.') }}</p>
       }
     </section>
   }
-}
 <section [attr.aria-labelledby]="!hasFilters() && mainCourses().length ? 'all-courses-heading' : null">
   @if (!hasFilters() && mainCourses().length) {
     <h3 id="all-courses-heading" class="all-courses-heading">{{ language.translate('All Courses') }}</h3>
@@ -269,11 +269,14 @@ export class CatalogComponent {
     this.trendingCourses().length === 5 ? 'Trending Courses' : 'Featured Courses');
 
   constructor() {
-    void this.filterLive('');
     effect(() => {
       const query = this.query();
       this.reset();
       this.search.set(query);
+    });
+    effect(() => {
+      const category = this.category();
+      void this.filterLive(category === 'All' ? '' : category);
     });
   }
 
