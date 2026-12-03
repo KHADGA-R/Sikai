@@ -55,6 +55,11 @@ test('homepage cards show paid, demo and series sessions and open the selected t
   await expect(card('Weekly music practice')).toContainText('5 seats left');
   await expect(card('Weekly music practice').locator('.live-low-seats, .live-starting-soon')).toHaveCount(0);
   await expect(card('Try folk dance')).toContainText('One-to-one session');
+  await card('Weekly music practice').getByRole('link',{name:/Book series/}).click();
+  await expect(page.getByRole('button',{name:/Weekly music practice/})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.series-dates li')).toHaveCount(3);
+  await expect(page.getByRole('button',{name:'Log in to book'})).toBeVisible();
+  await page.goto('/');
   await page.locator('#learning-categories').getByRole('link',{name:/K–12 Maths/}).click();
   await expect(page.getByRole('combobox',{name:'Filter category',exact:true})).toHaveValue('K–12 Maths');
   await expect(page.getByRole('heading',{name:'K–12 Maths Courses',exact:true})).toBeVisible();

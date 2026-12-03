@@ -148,10 +148,10 @@ registerLocaleData(localeNe);
                 @if(session.price){ USD&nbsp;{{session.price | currency:'USD':''}} @if(session.capacity > 1){ {{language.translate('per student')}} } }
                 @else { {{language.translate(session.demo ? 'Free demo' : 'Free')}} }
               </p>
-              <a class="button outline" [class.live-book-button]="!session.demo && !session.series" [routerLink]="session.demo ? '/demo-classes' : '/live-classes'"
+              <a class="button outline" [class.live-book-button]="!session.demo" [routerLink]="session.demo ? '/demo-classes' : '/live-classes'"
                 [queryParams]="{teacher:session.teacherId,slot:session.slotId,subject:session.subject}"
-                [attr.aria-label]="language.translate(session.demo ? 'Book free demo: {title}' : session.series ? 'View series dates: {title}' : 'Book class: {title}',{title})">
-                {{language.translate(session.demo ? 'Book free demo' : session.series ? 'View series dates' : 'Book class')}}
+                [attr.aria-label]="language.translate(session.demo ? 'Book free demo: {title}' : session.series ? 'Book series: {title}' : 'Book class: {title}',{title})">
+                {{language.translate(session.demo ? 'Book free demo' : session.series ? 'Book series' : 'Book class')}}
               </a>
             </article>
           }
