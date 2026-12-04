@@ -31,6 +31,14 @@ public class LiveController {
 
     @GetMapping("/discovery") public Object discovery(@RequestParam(required=false) String subject) { return live.discovery(subject); }
 
+    @GetMapping("/slots/{id}/offer")
+    public Object offer(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) { return live.offer(id,user); }
+
+    @PutMapping("/slots/{id}/offer")
+    public void offer(@PathVariable String id,@Valid @RequestBody CatalogService.OfferInput input,@AuthenticationPrincipal AuthService.User user) {
+        live.updateOffer(id,input,user);
+    }
+
     /** Validate and save the authenticated instructor's teacher profile. */
     @PutMapping("/teacher") public Object teacher(@Valid @RequestBody LiveService.TeacherInput input,@AuthenticationPrincipal AuthService.User user) { return live.saveTeacher(input,user); }
 

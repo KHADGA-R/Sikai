@@ -34,7 +34,12 @@ public class LiveService {
         (SELECT COUNT(*) FROM checkout_order h WHERE h.live_slot_id=s.id AND h.status='pending'
             AND h.seat_hold_until > (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000))
         """;
-    private static final String SLOT_FIELDS="SELECT s.id,s.teacher_id AS \"teacherId\",s.start_at AS start,s.end_at AS \"end\",s.closed,s.capacity,s.cohort_id AS \"cohortId\",c.title AS \"cohortTitle\",s.session_title AS \"sessionTitle\",COALESCE(s.demo_subject,s.session_subject,profile.subject) AS subject,s.demo_subject AS \"demoSubject\",s.demo_level AS \"demoLevel\",s.paid_title AS \"paidTitle\",s.paid_price AS \"paidPrice\",s.capacity-"+BOOKED+"-"+HELD+" AS \"seatsRemaining\"";
+    private static final String ACTIVE_LIVE_OFFER = "s.offer_price < s.paid_price AND s.offer_starts_at <= EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)*1000"
+        + " AND s.offer_ends_at > EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)*1000 AND s.start_at > EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)*1000";
+    private static final String LIVE_OFFER_PRICE = "CASE WHEN "+ACTIVE_LIVE_OFFER+" THEN s.offer_price END";
+    private static final String LIVE_OFFER_FIELDS = LIVE_OFFER_PRICE+" AS \"offerPrice\",CASE WHEN "+ACTIVE_LIVE_OFFER+" THEN s.offer_ends_at END AS \"offerEndsAt\"";
+
+    private static final String SLOT_FIELDS="SELECT s.id,s.teacher_id AS \"teacherId\",s.start_at AS start,s.end_at AS \"end\",s.closed,s.capacity,s.cohort_id AS \"cohortId\",c.title AS \"cohortTitle\",s.session_title AS \"sessionTitle\",COALESCE(s.demo_subject,s.session_subject,profile.subject) AS subject,s.demo_subject AS \"demoSubject\",s.demo_level AS \"demoLevel\",s.paid_title AS \"paidTitle\",s.paid_price AS \"paidPrice\","+LIVE_OFFER_FIELDS+",s.capacity-"+BOOKED+"-"+HELD+" AS \"seatsRemaining\"";
     private static final String SLOT_FROM=" FROM live_slot s JOIN teacher profile ON profile.id=s.teacher_id LEFT JOIN live_cohort c ON c.id=s.cohort_id";
     static final String SLOTS=SLOT_FIELDS+SLOT_FROM;
     private static final String PRIVATE_SLOTS=SLOT_FIELDS+",s.meeting_url AS \"meetingUrl\",s.sikai_video AS \"sikaiVideo\""+SLOT_FROM;
@@ -75,7 +80,7 @@ public class LiveService {
             SELECT s.id AS "slotId", t.id AS "teacherId", u.name AS "teacherName",
                    COALESCE(s.demo_subject,s.session_subject,t.subject) AS subject,
                    COALESCE(s.paid_title,c.title,s.session_title) AS title,s.capacity,
-                   s.capacity-%s-%s AS "seatsRemaining",s.paid_price AS price,
+                   s.capacity-%s-%s AS "seatsRemaining",s.paid_price AS price,%s,
                    (s.demo_subject IS NOT NULL) AS demo,(s.cohort_id IS NOT NULL) AS series,
                    s.start_at AS "start", s.end_at AS "end", COALESCE(a.recent_bookings, 0) AS "recentBookings"
             FROM live_slot s
@@ -98,11 +103,11 @@ public class LiveService {
                        ROW_NUMBER() OVER (PARTITION BY subject ORDER BY "start","slotId") AS subject_rank
                 FROM available
             )
-            SELECT "slotId","teacherId","teacherName",subject,title,capacity,"seatsRemaining",price,demo,series,
+            SELECT "slotId","teacherId","teacherName",subject,title,capacity,"seatsRemaining",price,"offerPrice","offerEndsAt",demo,series,
                    "start","end","recentBookings"
             FROM ranked WHERE chronological_rank<=5 OR subject_rank=1
             ORDER BY "start","slotId"
-            """.formatted(BOOKED,HELD,BOOKED,HELD), now - Duration.ofDays(30).toMillis(), now, subject, now);
+            """.formatted(BOOKED,HELD,LIVE_OFFER_FIELDS,BOOKED,HELD), now - Duration.ofDays(30).toMillis(), now, subject, now);
     }
 
     /**
@@ -304,16 +309,35 @@ public class LiveService {
         return db.exists("SELECT b.id FROM booking b JOIN live_slot s ON s.id=b.slot_id JOIN teacher t ON t.id=s.teacher_id WHERE b.status='confirmed' AND b.id<>? AND s.start_at<? AND s.end_at>? AND (b.student_id=? OR (t.owner_id=? AND s.id<>?))",exclude,end,start,user,user,teachingSlot);
     }
 
+    public Object offer(String id, AuthService.User user) {
+        slotOwner(id,user);
+        return db.one("SELECT offer_price AS price,offer_starts_at AS \"startsAt\",offer_ends_at AS \"endsAt\" FROM live_slot WHERE id=? AND paid_price IS NOT NULL",id);
+    }
+
+    @Transactional public void updateOffer(String id, CatalogService.OfferInput offer, AuthService.User user) {
+        lock(); slotOwner(id,user);
+        var slot = paidSession(id);
+        long now = System.currentTimeMillis();
+        Db.require(!slot.closed() && slot.start()>now,CONFLICT,"Only upcoming paid classes can have offers");
+        if (offer.price()!=null) {
+            Db.require(offer.price().compareTo(slot.regularPrice())<0,BAD_REQUEST,"Offer price must be lower than the regular price");
+            Db.require(offer.startsAt()!=null && offer.endsAt()!=null && offer.startsAt()<offer.endsAt()
+                && offer.endsAt()>now && offer.endsAt()<=slot.start(),BAD_REQUEST,"Choose an offer window that ends by the class start");
+        }
+        db.update("UPDATE live_slot SET offer_price=?,offer_starts_at=?,offer_ends_at=? WHERE id=?",
+            offer.price(),offer.price()==null?null:offer.startsAt(),offer.price()==null?null:offer.endsAt(),id);
+    }
+
     void lockSchedule() { lock(); }
 
-    record PaidSession(String id,String title,java.math.BigDecimal price,long start,long end,int capacity,String owner,boolean closed) {}
+    record PaidSession(String id,String title,java.math.BigDecimal price,java.math.BigDecimal regularPrice,long start,long end,int capacity,String owner,boolean closed) {}
 
     PaidSession paidSession(String id) {
         var row=db.one("""
-            SELECT s.id,s.paid_title,s.paid_price,s.start_at,s.end_at,s.capacity,s.closed,t.owner_id
+            SELECT s.id,s.paid_title,s.paid_price,COALESCE(%s,s.paid_price) AS price,s.start_at,s.end_at,s.capacity,s.closed,t.owner_id
             FROM live_slot s JOIN teacher t ON t.id=s.teacher_id WHERE s.id=? AND s.paid_price IS NOT NULL
-            """,id);
-        return new PaidSession(id,(String)row.get("paid_title"),(java.math.BigDecimal)row.get("paid_price"),
+            """.formatted(LIVE_OFFER_PRICE),id);
+        return new PaidSession(id,(String)row.get("paid_title"),(java.math.BigDecimal)row.get("price"),(java.math.BigDecimal)row.get("paid_price"),
             ((Number)row.get("start_at")).longValue(),((Number)row.get("end_at")).longValue(),
             ((Number)row.get("capacity")).intValue(),(String)row.get("owner_id"),Boolean.TRUE.equals(row.get("closed")));
     }

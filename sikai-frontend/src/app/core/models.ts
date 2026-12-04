@@ -11,7 +11,7 @@ export interface Course {
   accent: string; published: boolean; grade?: number;
   summary?: string; audience?: string; prerequisites?: string; outcomes?: string; language?: string; coverAssetId?: string;
 }
-export function currentCoursePrice(course: Course): number {
+export function currentCoursePrice(course: Pick<Course, 'price' | 'offerPrice' | 'offerEndsAt'>): number {
   return course.offerPrice != null && (course.offerEndsAt ?? 0) > Date.now() ? course.offerPrice : course.price;
 }
 /** Minimal learning projection: use a real numeric server ID when persisting completion. */

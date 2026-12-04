@@ -52,7 +52,7 @@
         @if(q.liveSession; as session) { <div class="order-course"><div><h3>{{session.title}}</h3><p>{{session.start | date:'medium':undefined:language.locale()}}</p></div></div> }
         <div class="order-items">@for (item of q.items; track item.courseId) {<div class="order-course"><div class="order-art teal"><app-course-artwork [courseId]="item.courseId" [title]="item.title" /></div><div><h3>{{item.title}}</h3><p>{{item.amount === 0 ? language.translate("Free") : (item.amount | currency:'USD')}}</p></div></div>}</div>
         @if(!q.liveSession) { <app-coupon-entry [orderId]="q.orderId" [couponCode]="q.couponCode ?? null" [locked]="busy() || !!attempt()" (busyChange)="couponBusy.set($event); accepted.set(false)" (changed)="reloadQuote()" /> }
-        <app-checkout-summary [subtotal]="q.subtotal ?? q.originalAmount" [discount]="q.discountAmount ?? 0" [coupon]="q.couponCode ?? null" [total]="total() ?? null" [currency]="currency() ?? 'USD'" />
+        <app-checkout-summary [subtotal]="q.subtotal ?? q.originalAmount" [discount]="q.discountAmount ?? 0" [discountLabel]="q.liveSession ? 'Class offer savings' : 'Discount'" [coupon]="q.couponCode ?? null" [total]="total() ?? null" [currency]="currency() ?? 'USD'" />
         @if (error()) {<p class="error-note" role="alert">{{ language.translate(error()) }}</p>}
         @if (!free() && (selected()?.available || attempt())) {
             <p class="charge-total"><strong>{{ language.translate("Amount charged") }}</strong> {{ total() | currency:(currency() ?? "USD"):"code" }}</p>

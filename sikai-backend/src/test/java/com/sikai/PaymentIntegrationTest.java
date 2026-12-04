@@ -277,6 +277,39 @@ class PaymentIntegrationTest {
         assertThat(receipt.at("/payment/currency").asText()).isEqualTo("NPR");
     }
 
+    @Test void liveOfferRepricesBeforePaymentAndKeepsTheAgreedPriceAfterPaymentStarts() throws Exception {
+        String teacher=register("instructor"),buyer=register("student"),other=register("instructor");
+        String slot=paidSlot(teacher);
+        String offer="/api/live-classes/slots/"+slot+"/offer";
+        long now=System.currentTimeMillis();
+        var active=Map.of("price",5,"startsAt",now-60_000,"endsAt",now+60_000);
+        call("PUT",offer,other,active,403);
+        call("PUT",offer,teacher,Map.of("price",10,"startsAt",now-60_000,"endsAt",now+60_000),400);
+        call("PUT",offer,teacher,active,200);
+        assertThat(call("GET","/api/live-classes/discovery?subject=Music",null,null,200)
+            .findValues("offerPrice")).anyMatch(price -> price.asInt()==5);
+        var order=call("POST","/api/checkout/live-sessions/"+slot+"/order",buyer,Map.of("goals","","timezone","UTC"),200);
+        String path="/api/checkout/orders/"+order.path("id").asText();
+        assertThat(order.path("amount").decimalValue()).isEqualByComparingTo("5");
+        assertThat(order.path("discountAmount").decimalValue()).isEqualByComparingTo("5");
+        db.update("UPDATE live_slot SET offer_ends_at=? WHERE id=?",now-1,slot);
+        var pay=Map.of("provider","khalti","expectedAmount",500,"expectedCurrency","NPR");
+        call("POST",path+"/payments",buyer,pay,409);
+        var revised=call("GET",path+"/quote",buyer,null,200);
+        assertThat(revised.path("amount").decimalValue()).isEqualByComparingTo("1000");
+        assertThat(revised.path("discountAmount").decimalValue()).isEqualByComparingTo("0");
+        call("PUT",offer,teacher,active,200);
+        assertThat(call("GET",path+"/quote",buyer,null,200).path("amount").decimalValue()).isEqualByComparingTo("500");
+        var payment=call("POST",path+"/payments",buyer,pay,200);
+        call("PUT",offer,teacher,Collections.singletonMap("price",null),200);
+        assertThat(call("GET",path+"/quote",buyer,null,200).path("amount").decimalValue()).isEqualByComparingTo("500");
+        paid.set(new BigDecimal("50000"));
+        verify(buyer,payment.path("id").asText(),Map.of(),200);
+        var receipt=call("GET",path+"/receipt",buyer,null,200);
+        assertThat(receipt.path("subtotal").decimalValue()).isEqualByComparingTo("10");
+        assertThat(receipt.path("discountAmount").decimalValue()).isEqualByComparingTo("5");
+    }
+
     @Test void expiredPaidSeatReturnsToAvailabilityAndLatePaymentCannotOverbook() throws Exception {
         String teacher=register("instructor"),first=register("student"),second=register("student");
         String slot=paidSlot(teacher);

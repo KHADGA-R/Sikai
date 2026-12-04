@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { LanguageService } from '../core/language.service';
@@ -10,12 +10,12 @@ interface Offer { price: number | null; startsAt: number | null; endsAt: number 
   standalone: true,
   imports: [FormsModule],
   template: `
-    <details class="panel">
-      <summary>{{language.translate('Scheduled course offer')}}</summary>
+    <details class="panel" (toggle)="opened.set($any($event.target).open)">
+      <summary>{{language.translate(liveSlotId() ? 'Edit class offer' : 'Scheduled course offer')}}</summary>
       <form (ngSubmit)="save()">
-        <label>{{language.translate('Offer price (USD)')}}<input type="number" name="price" min="0.01" step="0.01" [(ngModel)]="price" required /></label>
-        <label>{{language.translate('Offer starts')}}<input type="datetime-local" name="starts" [(ngModel)]="starts" required /></label>
-        <label>{{language.translate('Offer ends')}}<input type="datetime-local" name="ends" [(ngModel)]="ends" required /></label>
+        <label>{{language.translate('Offer price (USD)')}}<input type="number" name="price" min="0.01" step="0.01" [(ngModel)]="price" [disabled]="busy()" required /></label>
+        <label>{{language.translate('Offer starts')}}<input type="datetime-local" name="starts" [(ngModel)]="starts" [disabled]="busy()" required /></label>
+        <label>{{language.translate('Offer ends')}}<input type="datetime-local" name="ends" [(ngModel)]="ends" [disabled]="busy()" required /></label>
         <button class="button primary" [disabled]="busy() || !price || !starts || !ends">{{language.translate('Save offer')}}</button>
         @if(savedPrice !== null){<button type="button" class="button outline" [disabled]="busy()" (click)="save(true)">{{language.translate('Remove offer')}}</button>}
         @if(message()){<p role="status">{{message()}}</p>}
@@ -32,7 +32,13 @@ interface Offer { price: number | null; startsAt: number | null; endsAt: number 
   `],
 })
 export class CourseOfferEditorComponent {
-  readonly courseId = input.required<string>();
+  readonly courseId = input<string>();
+  readonly liveSlotId = input<string>();
+  readonly changed = output<void>();
+  readonly opened = signal(false);
+  private readonly path = computed(() => this.liveSlotId()
+    ? '/live-classes/slots/' + encodeURIComponent(this.liveSlotId()!) + '/offer'
+    : '/instructor/courses/' + this.courseId() + '/offer');
   readonly language = inject(LanguageService);
   private readonly api = inject(ApiService);
   readonly busy = signal(false);
@@ -45,13 +51,14 @@ export class CourseOfferEditorComponent {
 
   constructor() {
     effect(onCleanup => {
-      const id = this.courseId();
+      if (!this.opened()) return;
+      const path = this.path();
       let current = true;
       onCleanup(() => { current = false; });
       this.busy.set(true);
       this.error.set('');
       this.message.set('');
-      void this.api.request<Offer>('GET', this.path(id))
+      void this.api.request<Offer>('GET', path)
         .then(offer => { if (current) this.show(offer); })
         .catch(error => { if (current) this.error.set(error.message); })
         .finally(() => { if (current) this.busy.set(false); });
@@ -59,7 +66,7 @@ export class CourseOfferEditorComponent {
   }
 
   async save(remove = false): Promise<void> {
-    const id = this.courseId();
+    const path = this.path();
     if (this.busy()) return;
     const offer: Offer = remove ? {price:null, startsAt:null, endsAt:null}
       : {price:this.price, startsAt:new Date(this.starts).getTime(), endsAt:new Date(this.ends).getTime()};
@@ -67,18 +74,18 @@ export class CourseOfferEditorComponent {
     this.error.set('');
     this.message.set('');
     try {
-      await this.api.request('PUT', this.path(id), offer);
-      if (id !== this.courseId()) return;
+      await this.api.request('PUT', path, offer);
+      if (path !== this.path()) return;
       this.show(offer);
+      this.changed.emit();
       this.message.set(this.language.translate(remove ? 'Offer removed.' : 'Offer saved.'));
     } catch (error) {
-      if (id === this.courseId() && error instanceof Error) this.error.set(error.message);
+      if (path === this.path() && error instanceof Error) this.error.set(error.message);
     } finally {
-      if (id === this.courseId()) this.busy.set(false);
+      if (path === this.path()) this.busy.set(false);
     }
   }
 
-  private path(id: string): string { return '/instructor/courses/' + id + '/offer'; }
   private show(offer: Offer): void {
     this.price = this.savedPrice = offer.price;
     this.starts = this.localInput(offer.startsAt);

@@ -91,6 +91,7 @@ export class OrderCheckoutComponent {
       }
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Unable to complete checkout.');
+      this.accepted.set(false);
       try { this.quote.set(await this.loadQuote()); } catch { /* Retain the original checkout error. */ }
     } finally { this.busy.set(false); }
   }

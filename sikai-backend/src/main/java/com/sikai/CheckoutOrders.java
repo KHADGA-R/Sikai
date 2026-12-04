@@ -145,20 +145,45 @@ public class CheckoutOrders {
         var existing=db.list("SELECT id,status,seat_hold_until FROM checkout_order WHERE user_id=? AND basket_key=?",user.id(),key);
         String id=existing.isEmpty()?Db.id():(String)existing.get(0).get("id");
         long now=System.currentTimeMillis();
-        if(!existing.isEmpty() && ("completed".equals(existing.get(0).get("status")) ||
-            db.exists("SELECT id FROM checkout_payment WHERE order_id=? AND status IN ('creating','pending')",id) ||
-            ((Number)existing.get(0).get("seat_hold_until")).longValue()>now)) return owned(id,user);
+        if(!existing.isEmpty() && ("completed".equals(existing.get(0).get("status")) || hasActivePayment(id))) return owned(id,user);
+        if(!existing.isEmpty() && ((Number)existing.get(0).get("seat_hold_until")).longValue()>now) {
+            updateLivePrice(id,slot);
+            return owned(id,user);
+        }
         Db.require(live.paidSeatAvailable(slot,user,id),CONFLICT,"This class no longer has a seat available for you");
         long until=Math.min(slot.start(),now+900_000L);
         if(existing.isEmpty()) {
             db.update("""
-                INSERT INTO checkout_order(id,user_id,course_title,amount,subtotal,currency,status,created_at,basket_key,
+                INSERT INTO checkout_order(id,user_id,course_title,amount,subtotal,discount_amount,currency,status,created_at,basket_key,
                                            live_slot_id,seat_hold_until,booking_goals,booking_timezone)
-                VALUES(?,?,?,?,?,'USD','pending',?,?,?,?,?,?)
-                """,id,user.id(),slot.title(),slot.price(),slot.price(),now,key,slotId,until,goals.trim(),timezone);
-        } else db.update("UPDATE checkout_order SET seat_hold_until=?,booking_goals=?,booking_timezone=? WHERE id=?",
-            until,goals.trim(),timezone,id);
+                VALUES(?,?,?,?,?,?,'USD','pending',?,?,?,?,?,?)
+                """,id,user.id(),slot.title(),slot.price(),slot.regularPrice(),slot.regularPrice().subtract(slot.price()),now,key,slotId,until,goals.trim(),timezone);
+        } else {
+            db.update("UPDATE checkout_order SET seat_hold_until=?,booking_goals=?,booking_timezone=? WHERE id=?",until,goals.trim(),timezone,id);
+            updateLivePrice(id,slot);
+        }
         return owned(id,user);
+    }
+
+    private boolean hasActivePayment(String id) {
+        return db.exists("SELECT id FROM checkout_payment WHERE order_id=? AND status IN ('creating','pending','completed')",id);
+    }
+
+    private void updateLivePrice(String id, LiveService.PaidSession slot) {
+        db.update("UPDATE checkout_order SET amount=?,subtotal=?,discount_amount=? WHERE id=? AND amount<>?",
+            slot.price(),slot.regularPrice(),slot.regularPrice().subtract(slot.price()),id,slot.price());
+    }
+
+    @Transactional public Map<String,Object> liveQuote(String orderId, AuthService.User user) {
+        live.lockSchedule();
+        db.one("SELECT id FROM app_user WHERE id=? FOR UPDATE",user.id());
+        var order=owned(orderId,user);
+        if ("pending".equals(order.get("status")) && order.get("liveSession") instanceof Map<?,?> session && !hasActivePayment(orderId)) {
+            var slot=live.paidSession(session.get("slotId").toString());
+            updateLivePrice(orderId,slot);
+            return owned(orderId,user);
+        }
+        return order;
     }
 
     void lockScheduleFor(String orderId,AuthService.User user) {
@@ -178,6 +203,7 @@ public class CheckoutOrders {
             checkSeatHold(orderId,user);
             var slot=live.paidSession(session.get("slotId").toString());
             Db.require(live.paidSeatAvailable(slot,user,orderId),CONFLICT,"This class no longer has a seat available for you");
+            Db.require(slot.price().compareTo((BigDecimal)order.get("amount"))==0,CONFLICT,"The class price changed. Review the updated total before paying.");
             return;
         }
         var lines=items(orderId); BigDecimal total=BigDecimal.ZERO;

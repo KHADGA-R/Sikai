@@ -44,6 +44,7 @@ public class PaymentService {
     }
     public Map<String,Object> quoteOrder(String orderId,AuthService.User user,String country) {
         var order=orders.owned(orderId,user);
+        if (order.get("liveSession")!=null && "pending".equals(order.get("status"))) order=orders.liveQuote(orderId,user);
         var active=db.list("SELECT p.*,o.amount AS original_amount FROM checkout_payment p JOIN checkout_order o ON o.id=p.order_id WHERE o.user_id=? AND o.id=? AND p.status IN ('creating','pending') ORDER BY p.created_at DESC",user.id(),orderId);
         var result=quoteData((Long)order.get("courseId"),user,(BigDecimal)order.get("amount"),active,country);
         result.put("orderId",orderId); result.put("items",order.get("items")); result.put("status",order.get("status"));

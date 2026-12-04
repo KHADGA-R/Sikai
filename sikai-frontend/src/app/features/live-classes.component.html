@@ -80,13 +80,12 @@
                 (click)="chooseSlot(slot.id)" [disabled]="busy()">
                 <span class="slot-heading">
                   <strong>{{title || when(slot.start)}}</strong>
-                  <strong class="slot-price">
+                  <span class="slot-price">
                     @if(slot.paidPrice){
-                      USD&nbsp;{{slot.paidPrice | currency:'USD':''}}
-                      @if((slot.capacity ?? 1) > 1){<small>{{language.translate('per student')}}</small>}
+                      <app-course-price [course]="{price:slot.paidPrice,isFree:false,offerPrice:slot.offerPrice,offerEndsAt:slot.offerEndsAt}" [perStudent]="(slot.capacity ?? 1) > 1" />
                     }
-                    @else { {{language.translate(slot.demoSubject ? 'Free demo' : 'Free')}} }
-                  </strong>
+                    @else { <strong>{{language.translate(slot.demoSubject ? 'Free demo' : 'Free')}}</strong> }
+                  </span>
                 </span>
                 @if(title){<span class="slot-time">{{when(slot.start)}}</span>}
                 <span class="slot-meta">
@@ -105,7 +104,7 @@
           @if(slot.demoSubject){<p><strong>{{ language.translate('Free demo') }}</strong> · {{language.translate(slot.demoSubject)}} · {{slot.demoLevel}}</p>}
           @if(slot.cohortId){<h3>{{slot.cohortTitle}}</h3><ul class="series-dates">@for(session of seriesSessions(slot.cohortId); track session.id){<li>{{when(session.start)}}</li>}</ul>}
           @if(auth.isLoggedIn()) {
-            <label>{{ language.translate("What would you like to learn?") }}<textarea [(ngModel)]="goals" maxlength="1000" rows="3" [placeholder]="language.translate('Share your level, goals, or questions (optional)')"></textarea></label><p class="booking-note">{{ (slot.capacity ?? 1) > 1 ? language.translate('Group class · {count} seats left', { count: slot.seatsRemaining ?? 0 }) : language.translate("One-to-one session") }}. @if(slot.paidPrice){ USD&nbsp;{{slot.paidPrice | currency:'USD':''}} } @else { {{ language.translate('No payment is collected.') }} }</p><button class="button primary full-btn" [disabled]="busy()" (click)="book()">{{busy() ? language.translate("Saving...") : rescheduling() ? language.translate("Confirm new time") : slot.cohortId ? language.translate("Enroll in series") : slot.demoSubject ? language.translate('Confirm free demo') : slot.paidPrice ? language.translate('Continue to payment') : language.translate("Confirm booking")}}</button>
+            <label>{{ language.translate("What would you like to learn?") }}<textarea [(ngModel)]="goals" maxlength="1000" rows="3" [placeholder]="language.translate('Share your level, goals, or questions (optional)')"></textarea></label><p class="booking-note">{{ (slot.capacity ?? 1) > 1 ? language.translate('Group class · {count} seats left', { count: slot.seatsRemaining ?? 0 }) : language.translate("One-to-one session") }}. @if(!slot.paidPrice){ {{ language.translate('No payment is collected.') }} }</p>@if(slot.paidPrice){<app-course-price class="booking-price" [course]="{price:slot.paidPrice,isFree:false,offerPrice:slot.offerPrice,offerEndsAt:slot.offerEndsAt}" [perStudent]="(slot.capacity ?? 1) > 1" />}<button class="button primary full-btn" [disabled]="busy()" (click)="book()">{{busy() ? language.translate("Saving...") : rescheduling() ? language.translate("Confirm new time") : slot.cohortId ? language.translate("Enroll in series") : slot.demoSubject ? language.translate('Confirm free demo') : slot.paidPrice ? language.translate('Continue to payment') : language.translate("Confirm booking")}}</button>
           } @else {
             <button type="button" class="button primary full-btn" (click)="signInForSlot(slot.id)">{{ language.translate("Log in to book") }}</button>
           }
@@ -193,6 +192,7 @@
         </details>
       }
       <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
+      @if(slot.paidPrice && slot.start > now()){<app-course-offer-editor [liveSlotId]="slot.id" (changed)="live.refresh()" />}
       @if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>{{ language.translate("Meeting link") }}<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">{{ language.translate("Update link") }}</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">{{ language.translate("Remove unbooked time") }}</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>}</div>}@empty{<p>{{ language.translate("You have no upcoming availability. Add a time above.") }}</p>}</section>
   }
   @if(tab() === 'teach' && auth.isInstructor() && myCohorts().length){

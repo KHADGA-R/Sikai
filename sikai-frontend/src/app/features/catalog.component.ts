@@ -1,6 +1,6 @@
 import { LanguageService } from '../core/language.service';
 import { GRADE_GROUPS, matchesSchoolGrade } from '../core/grades';
-import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
+import { DatePipe, registerLocaleData } from '@angular/common';
 import localeNe from '@angular/common/locales/ne';
 import { ThemeIconComponent } from '../shared/theme-icon.component';
 import { COURSE_CATEGORIES, subcategoriesFor } from '../core/categories';
@@ -15,11 +15,12 @@ import { ApiService } from '../core/api.service';
 import { LiveClassDiscovery } from '../core/live-classes';
 import { AuthService } from '../core/auth.service';
 import { StudentDiscoveryComponent } from './student-discovery.component';
+import { CoursePriceComponent } from '../shared/course-price.component';
 
 const COURSE_PAGE_SIZE = 8;
 registerLocaleData(localeNe);
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink, DatePipe, CurrencyPipe, CourseCardComponent, ThemeIconComponent, StudentDiscoveryComponent], styles: [`
+@Component({ standalone: true, imports: [FormsModule, RouterLink, DatePipe, CourseCardComponent, ThemeIconComponent, StudentDiscoveryComponent, CoursePriceComponent], styles: [`
   .discovery-row { margin: 0 0 32px; }
   .discovery-row h3 { margin: 0 0 14px; font-size: 1.25rem; }
   .live-discovery { background: #f3f7f5; border: 1px solid #d9e7e0; border-radius: 18px; padding: clamp(14px, 2vw, 24px); }
@@ -144,10 +145,10 @@ registerLocaleData(localeNe);
                 @if(liveCountdown(session.start); as countdown){<span class="live-starting-soon">{{ countdown }}</span>}
               </div>
               <p>{{ language.translate('{count} minutes', {count:(session.end-session.start)/60000}) }}</p>
-              <p class="live-price">
-                @if(session.price){ USD&nbsp;{{session.price | currency:'USD':''}} @if(session.capacity > 1){ {{language.translate('per student')}} } }
+              <div class="live-price">
+                @if(session.price){<app-course-price [course]="{price:session.price,isFree:false,offerPrice:session.offerPrice,offerEndsAt:session.offerEndsAt}" [perStudent]="session.capacity > 1" />}
                 @else { {{language.translate(session.demo ? 'Free demo' : 'Free')}} }
-              </p>
+              </div>
               <a class="button outline" [class.live-book-button]="!session.demo" [routerLink]="session.demo ? '/demo-classes' : '/live-classes'"
                 [queryParams]="{teacher:session.teacherId,slot:session.slotId,subject:session.subject}"
                 [attr.aria-label]="language.translate(session.demo ? 'Book free demo: {title}' : session.series ? 'Book series: {title}' : 'Book class: {title}',{title})">

@@ -37,7 +37,7 @@
           <tfoot>
             <tr><th scope="row">{{ language.translate('Catalog subtotal') }}</th><td>USD&nbsp;{{order.subtotal | currency:'USD':''}}</td></tr>
             @if(order.discountAmount > 0) {
-              <tr><th scope="row">{{ language.translate('Discount') }} @if(order.couponCode){ · {{order.couponCode}} }</th>
+              <tr><th scope="row">{{ language.translate(order.liveSession ? 'Class offer savings' : 'Discount') }} @if(order.couponCode){ · {{order.couponCode}} }</th>
                 <td>−USD&nbsp;{{order.discountAmount | currency:'USD':''}}</td></tr>
               <tr><th scope="row">{{ language.translate('Catalog total after discount') }}</th><td>USD&nbsp;{{order.amount | currency:'USD':''}}</td></tr>
             }
