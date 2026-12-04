@@ -8,6 +8,7 @@ import { CATEGORY_NAMES } from '../core/categories';
 import { LiveClassesService } from '../core/live-classes.service';
 import { CoursePriceComponent } from '../shared/course-price.component';
 import { CourseOfferEditorComponent } from './course-offer-editor.component';
+import { ApiService } from '../core/api.service';
 import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, nextStudentClass, safeMeetingUrl, studentClassStatus } from '../core/live-classes';
 
 @Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet, CurrencyPipe, CoursePriceComponent, CourseOfferEditorComponent], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
@@ -15,6 +16,16 @@ export class LiveClassesComponent implements OnDestroy {
   readonly language = inject(LanguageService);
   readonly live = inject(LiveClassesService); readonly auth = inject(AuthService); private readonly router = inject(Router); private readonly route = inject(ActivatedRoute);
   readonly aboutPage = this.route.snapshot.data['view'] === 'profile';
+  readonly adminScheduling = this.route.snapshot.data['adminScheduling'] === true;
+  private readonly api = inject(ApiService);
+  readonly platformSlots = signal<LiveSlot[]>([]);
+  readonly assignableTeachers = signal<{id:string; name:string; subject:string}[]>([]);
+  readonly adminScheduleError = signal('');
+  readonly adminScheduleLoading = signal(false);
+  readonly assignedTeacherId = signal('');
+  readonly publishingTeacher = computed(() => this.adminScheduling
+    ? this.assignableTeachers().find(teacher => teacher.id === this.assignedTeacherId())
+    : this.myTeacher());
   readonly demoPage = this.route.snapshot.data['demoOnly'] === true;
   readonly allOfferings = this.route.snapshot.queryParamMap.get('show') === 'all';
   private readonly campaign = this.route.snapshot.queryParamMap.get('utm_campaign')?.slice(0,100);
@@ -151,6 +162,11 @@ export class LiveClassesComponent implements OnDestroy {
   }
   /** Choose the requested live-class view and populate saved profile fields when asynchronous state arrives, without overwriting an active profile edit. */
   constructor() {
+    if (this.adminScheduling) {
+      this.tab.set('teach');
+      void this.loadPlatformSchedule();
+      return;
+    }
     const params = this.route.snapshot.queryParamMap;
     const subject = this.categories.find(category => category === params.get('subject'));
     if (subject) this.subject.set(subject);
@@ -215,7 +231,9 @@ export class LiveClassesComponent implements OnDestroy {
   /** Format an epoch-millisecond instant with the selected timezone and a visible zone label. */
   when(time: number): string { return new Intl.DateTimeFormat(this.language.locale(), { timeZone: this.timezone(), weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short' }).format(time); }
   /** Resolve the teacher display name for bookings and calendar exports. */
-  teacherName(id: string): string { return this.live.state().teachers.find(t => t.id === id)?.name ?? 'Teacher'; }
+  teacherName(id: string): string {
+    return this.assignableTeachers().find(t => t.id === id)?.name ?? this.live.state().teachers.find(t => t.id === id)?.name ?? 'Teacher';
+  }
   /** Select a teacher and clear slot/date choices from the previous teacher. */
   chooseTeacher(id: string): void { this.teacherId.set(id); this.selectedSlot.set(''); this.date.set(''); this.error.set(''); }
   /** Require login before selecting a booking slot and preserve the live-class return destination. */
@@ -288,24 +306,26 @@ export class LiveClassesComponent implements OnDestroy {
       }
       const start = new Date(this.start).getTime(), meetingUrl = this.sikaiVideo ? '' : this.meetingUrl;
       if (!Number.isFinite(start)) throw new Error('Choose a start date and time.');
-      const subject=this.offeringSubject || this.myTeacher()?.subject;
+      const assignedTeacher = this.adminScheduling ? this.publishingTeacher() : undefined;
+      if (this.adminScheduling && !assignedTeacher) throw new Error('Choose an assigned teacher');
+      const subject=this.offeringSubject || this.publishingTeacher()?.subject;
       if (!subject) throw new Error('Choose a subject');
       if (this.publishingDemo) {
         if (!this.demoLevel.trim() || !this.sessionTitle.trim()) throw new Error('Enter a session title and grade or skill level for the demo');
-        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{demo:{subject,level:this.demoLevel.trim()},sessionTitle:this.sessionTitle.trim()});
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{demo:{subject,level:this.demoLevel.trim()},sessionTitle:this.sessionTitle.trim()},assignedTeacher?.id);
       } else if (this.publishingPaid) {
         if (!this.paidTitle.trim() || this.paidPrice == null || this.paidPrice <= 0) throw new Error('Enter a session title and a price greater than zero');
-        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{paid:{title:this.paidTitle.trim(),price:this.paidPrice},sessionSubject:subject});
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{paid:{title:this.paidTitle.trim(),price:this.paidPrice},sessionSubject:subject},assignedTeacher?.id);
       } else if (this.series) {
         const count = this.sessionCount;
         if (!this.cohortTitle.trim() || count === null || !Number.isInteger(count) || count < 2 || count > 26) {
           throw new Error('Enter a series name and between 2 and 26 weekly sessions.');
         }
         await this.live.addCohort(this.cohortTitle.trim(), this.timezones[0], count,
-          {start, minutes: this.minutes, meetingUrl, capacity, sikaiVideo: this.sikaiVideo, sessionSubject:subject});
+          {start, minutes: this.minutes, meetingUrl, capacity, sikaiVideo: this.sikaiVideo, sessionSubject:subject},assignedTeacher?.id);
       } else {
         if (!this.sessionTitle.trim()) throw new Error('Enter a session title');
-        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{sessionTitle:this.sessionTitle.trim(),sessionSubject:subject});
+        await this.live.addSlot(start,this.minutes,meetingUrl,capacity,this.sikaiVideo,{sessionTitle:this.sessionTitle.trim(),sessionSubject:subject},assignedTeacher?.id);
       }
       this.start = '';
       this.meetingUrl = '';
@@ -313,7 +333,24 @@ export class LiveClassesComponent implements OnDestroy {
       this.offeringSubject = '';
       this.sikaiVideo = false;
       this.capacity = this.publishingPaidGroup ? 4 : 1;
+      if (this.adminScheduling) await this.loadPlatformSchedule();
     }, this.publishingDemo ? 'Free demo published.' : this.publishingPaid ? 'Paid session published.' : this.series ? 'Weekly series published. Students can enroll once for all upcoming sessions.' : 'Availability published. Students can now book this time.');
+  }
+  async loadPlatformSchedule(): Promise<void> {
+    this.adminScheduleLoading.set(true);
+    this.adminScheduleError.set('');
+    try {
+      const [teachers, slots] = await Promise.all([
+        this.api.request<{id:string; name:string; subject:string}[]>('GET','/admin/live-classes/teachers'),
+        this.api.request<LiveSlot[]>('GET','/admin/live-classes'),
+      ]);
+      this.assignableTeachers.set(teachers);
+      this.platformSlots.set(slots);
+    } catch (error) {
+      this.adminScheduleError.set(error instanceof Error ? error.message : 'Unable to load the platform schedule.');
+    } finally {
+      this.adminScheduleLoading.set(false);
+    }
   }
   setOfferingType(type: typeof this.offeringType): void {
     this.offeringType=type;
@@ -345,6 +382,7 @@ export class LiveClassesComponent implements OnDestroy {
       if (!Number.isFinite(start)) throw new Error('Choose a new date and time.');
       await this.live.rescheduleSession(id,start);
       this.editingSession.set('');
+      if (this.adminScheduling) await this.loadPlatformSchedule();
     }, 'Session schedule updated.');
   }
   async markAttendance(booking: Booking, status: string): Promise<void> {

@@ -66,6 +66,8 @@
 .slot-price { display:inline-flex; flex-wrap:wrap; gap:2px 5px; color:#00483e; font-size:.9375rem; }
 .slot-price small { font-size:.8125rem; font-weight:500; }
 .booking-price { margin-bottom:12px; }
+.platform-slot-details { display:grid; gap:5px; overflow-wrap:anywhere; }
+.platform-class { color:#00483e; font-weight:700; }
 .slot-time { font-size:.9375rem; font-weight:650; }
 .slot-meta { gap:3px 12px; font-size:.875rem; color:#394659; }
 .teacher-list .teacher-card .subject-label, .teacher-list .teacher-card small { font-size:.9375rem; }

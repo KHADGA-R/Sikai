@@ -39,7 +39,7 @@ public class LiveService {
     private static final String LIVE_OFFER_PRICE = "CASE WHEN "+ACTIVE_LIVE_OFFER+" THEN s.offer_price END";
     private static final String LIVE_OFFER_FIELDS = LIVE_OFFER_PRICE+" AS \"offerPrice\",CASE WHEN "+ACTIVE_LIVE_OFFER+" THEN s.offer_ends_at END AS \"offerEndsAt\"";
 
-    private static final String SLOT_FIELDS="SELECT s.id,s.teacher_id AS \"teacherId\",s.start_at AS start,s.end_at AS \"end\",s.closed,s.capacity,s.cohort_id AS \"cohortId\",c.title AS \"cohortTitle\",s.session_title AS \"sessionTitle\",COALESCE(s.demo_subject,s.session_subject,profile.subject) AS subject,s.demo_subject AS \"demoSubject\",s.demo_level AS \"demoLevel\",s.paid_title AS \"paidTitle\",s.paid_price AS \"paidPrice\","+LIVE_OFFER_FIELDS+",s.capacity-"+BOOKED+"-"+HELD+" AS \"seatsRemaining\"";
+    private static final String SLOT_FIELDS="SELECT s.id,s.teacher_id AS \"teacherId\",s.start_at AS start,s.end_at AS \"end\",s.closed,s.capacity,s.platform_organized AS \"platformOrganized\",s.cohort_id AS \"cohortId\",c.title AS \"cohortTitle\",s.session_title AS \"sessionTitle\",COALESCE(s.demo_subject,s.session_subject,profile.subject) AS subject,s.demo_subject AS \"demoSubject\",s.demo_level AS \"demoLevel\",s.paid_title AS \"paidTitle\",s.paid_price AS \"paidPrice\","+LIVE_OFFER_FIELDS+",s.capacity-"+BOOKED+"-"+HELD+" AS \"seatsRemaining\"";
     private static final String SLOT_FROM=" FROM live_slot s JOIN teacher profile ON profile.id=s.teacher_id LEFT JOIN live_cohort c ON c.id=s.cohort_id";
     static final String SLOTS=SLOT_FIELDS+SLOT_FROM;
     private static final String PRIVATE_SLOTS=SLOT_FIELDS+",s.meeting_url AS \"meetingUrl\",s.sikai_video AS \"sikaiVideo\""+SLOT_FROM;
@@ -79,7 +79,7 @@ public class LiveService {
             ), available AS (
             SELECT s.id AS "slotId", t.id AS "teacherId", u.name AS "teacherName",
                    COALESCE(s.demo_subject,s.session_subject,t.subject) AS subject,
-                   COALESCE(s.paid_title,c.title,s.session_title) AS title,s.capacity,
+                   COALESCE(s.paid_title,c.title,s.session_title) AS title,s.capacity,s.platform_organized AS "platformOrganized",
                    s.capacity-%s-%s AS "seatsRemaining",s.paid_price AS price,%s,
                    (s.demo_subject IS NOT NULL) AS demo,(s.cohort_id IS NOT NULL) AS series,
                    s.start_at AS "start", s.end_at AS "end", COALESCE(a.recent_bookings, 0) AS "recentBookings"
@@ -103,7 +103,7 @@ public class LiveService {
                        ROW_NUMBER() OVER (PARTITION BY subject ORDER BY "start","slotId") AS subject_rank
                 FROM available
             )
-            SELECT "slotId","teacherId","teacherName",subject,title,capacity,"seatsRemaining",price,"offerPrice","offerEndsAt",demo,series,
+            SELECT "slotId","teacherId","teacherName",subject,title,capacity,"platformOrganized","seatsRemaining",price,"offerPrice","offerEndsAt",demo,series,
                    "start","end","recentBookings"
             FROM ranked WHERE chronological_rank<=5 OR subject_rank=1
             ORDER BY "start","slotId"
@@ -131,20 +131,56 @@ public class LiveService {
      */
     @Transactional public Object addSlot(SlotInput input,AuthService.User user) {
         catalog.instructor(user); lock();
-        return slotDetails(createSlot(input,user,teacherId(user),null));
+        return slotDetails(createSlot(input,teacherId(user),null,false));
     }
 
     @Transactional public Object addCohort(CohortInput input,AuthService.User user) {
         catalog.instructor(user); lock();
+        return createCohort(input,teacherId(user),false);
+    }
+
+    @Transactional public Object addPlatformSlot(String teacherId, SlotInput input, AuthService.User admin) {
+        requireAdmin(admin); lock(); requireAssignedTeacher(teacherId);
+        return slotDetails(createSlot(input,teacherId,null,true));
+    }
+
+    @Transactional public Object addPlatformCohort(String teacherId, CohortInput input, AuthService.User admin) {
+        requireAdmin(admin); lock(); requireAssignedTeacher(teacherId);
+        return createCohort(input,teacherId,true);
+    }
+
+    public Object platformSchedule(AuthService.User admin) {
+        requireAdmin(admin);
+        return db.list(SLOTS+" WHERE s.platform_organized=TRUE AND s.closed=FALSE AND s.end_at>? ORDER BY s.start_at,s.id",System.currentTimeMillis());
+    }
+
+    public Object assignableTeachers(AuthService.User admin) {
+        requireAdmin(admin);
+        return db.list("""
+            SELECT t.id,t.subject,u.name FROM teacher t JOIN app_user u ON u.id=t.owner_id
+            WHERE u.role='instructor' ORDER BY u.name,t.id
+            """);
+    }
+
+    private void requireAssignedTeacher(String id) {
+        Db.require(db.exists("SELECT t.id FROM teacher t JOIN app_user u ON u.id=t.owner_id WHERE t.id=? AND u.role='instructor'",id),
+            BAD_REQUEST,"Choose an instructor with a live teaching profile");
+    }
+
+    private void requireAdmin(AuthService.User user) {
+        Db.require(user!=null && user.role().equals("admin"),FORBIDDEN,"Administrator access required");
+    }
+
+    private Object createCohort(CohortInput input,String teacher,boolean platform) {
         Db.require(input.first.demoSubject==null && input.first.demoLevel==null && input.first.paidPrice==null &&
             input.first.paidTitle==null,BAD_REQUEST,"Publish demo and paid classes as individual sessions");
         var zone=zone(input.timezone);
-        String teacher=teacherId(user), cohort=Db.id();
+        String cohort=Db.id();
         db.update("INSERT INTO live_cohort(id,teacher_id,title,timezone) VALUES (?,?,?,?)",cohort,teacher,input.title.trim(),zone.getId());
         var first=Instant.ofEpochMilli(input.first.start).atZone(zone);
         for(int week=0;week<input.sessions;week++) {
             var slot=input.first;
-            createSlot(new SlotInput(first.plusWeeks(week).toInstant().toEpochMilli(),slot.minutes,slot.meetingUrl,slot.capacity,slot.sikaiVideo,null,null,null,null,null,slot.sessionSubject),user,teacher,cohort);
+            createSlot(new SlotInput(first.plusWeeks(week).toInstant().toEpochMilli(),slot.minutes,slot.meetingUrl,slot.capacity,slot.sikaiVideo,null,null,null,null,null,slot.sessionSubject),teacher,cohort,platform);
         }
         return Map.of("id",cohort);
     }
@@ -158,12 +194,13 @@ public class LiveService {
         catch(java.time.DateTimeException e) { throw new org.springframework.web.server.ResponseStatusException(BAD_REQUEST,"Choose a valid time zone"); }
     }
 
-    private String createSlot(SlotInput input,AuthService.User user,String tid,String cohortId) {
+    private String createSlot(SlotInput input,String tid,String cohortId,boolean platform) {
         safeUrl(input.meetingUrl);
+        var teacher=db.one("SELECT owner_id,subject FROM teacher WHERE id=?",tid);
         boolean demo=input.demoSubject!=null;
         String subject=demo?input.demoSubject:input.sessionSubject;
         if(subject!=null) catalog.classification(subject,null);
-        else subject=(String)db.one("SELECT subject FROM teacher WHERE id=?",tid).get("subject");
+        else subject=(String)teacher.get("subject");
         boolean paid=input.paidPrice!=null;
         Db.require(!paid || !demo && input.paidTitle!=null && !input.paidTitle.isBlank(),BAD_REQUEST,"Enter a title for the paid session");
         Db.require(paid || input.paidTitle==null,BAD_REQUEST,"Enter a price for the paid session");
@@ -175,16 +212,16 @@ public class LiveService {
             BAD_REQUEST,demo?"Choose a future date within a year and a 15 or 30 minute demo":"Choose a future date within a year and duration 30, 45, 60 or 90 minutes");
         long end=input.start+input.minutes*60000L;
         Db.require(!db.exists("SELECT id FROM live_slot WHERE teacher_id=? AND closed=FALSE AND start_at<? AND end_at>?",tid,end,input.start),CONFLICT,"Availability overlaps another slot");
-        Db.require(!busy(user.id(),input.start,end,"",""),CONFLICT,"You already have a booking at this time");
+        Db.require(!busy(teacher.get("owner_id").toString(),input.start,end,"",""),CONFLICT,"The teacher already has a booking at this time");
         int capacity=input.capacity==null?1:input.capacity;
         boolean sikaiVideo=Boolean.TRUE.equals(input.sikaiVideo);
         Db.require(!sikaiVideo || video.configured(),SERVICE_UNAVAILABLE,"Sikai Video is not configured");
         Db.require(!sikaiVideo || input.meetingUrl.isBlank(),BAD_REQUEST,"Choose Sikai Video or a meeting link");
         String id=Db.id(); db.update("""
-            INSERT INTO live_slot(id,teacher_id,start_at,end_at,meeting_url,capacity,sikai_video,cohort_id,demo_subject,demo_level,paid_title,paid_price,session_title,session_subject)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            INSERT INTO live_slot(id,teacher_id,start_at,end_at,meeting_url,capacity,sikai_video,cohort_id,demo_subject,demo_level,paid_title,paid_price,session_title,session_subject,platform_organized)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,id,tid,input.start,end,input.meetingUrl.trim(),capacity,sikaiVideo,cohortId,input.demoSubject,demo?input.demoLevel.trim():null,
-            paid?input.paidTitle.trim():null,input.paidPrice,input.sessionTitle==null || input.sessionTitle.isBlank()?null:input.sessionTitle.trim(),subject);
+            paid?input.paidTitle.trim():null,input.paidPrice,input.sessionTitle==null || input.sessionTitle.isBlank()?null:input.sessionTitle.trim(),subject,platform);
         return id;
     }
 
@@ -310,12 +347,12 @@ public class LiveService {
     }
 
     public Object offer(String id, AuthService.User user) {
-        slotOwner(id,user);
+        slotManager(id,user);
         return db.one("SELECT offer_price AS price,offer_starts_at AS \"startsAt\",offer_ends_at AS \"endsAt\" FROM live_slot WHERE id=? AND paid_price IS NOT NULL",id);
     }
 
     @Transactional public void updateOffer(String id, CatalogService.OfferInput offer, AuthService.User user) {
-        lock(); slotOwner(id,user);
+        lock(); slotManager(id,user);
         var slot = paidSession(id);
         long now = System.currentTimeMillis();
         Db.require(!slot.closed() && slot.start()>now,CONFLICT,"Only upcoming paid classes can have offers");
@@ -424,8 +461,8 @@ public class LiveService {
     }
 
     @Transactional public void rescheduleSession(String id,long start,AuthService.User user) {
-        lock(); slotOwner(id,user);
-        var slot=db.one("SELECT * FROM live_slot WHERE id=?",id);
+        lock(); slotManager(id,user);
+        var slot=db.one("SELECT s.*,t.owner_id FROM live_slot s JOIN teacher t ON t.id=s.teacher_id WHERE s.id=?",id);
         long now=System.currentTimeMillis(), before=((Number)slot.get("start_at")).longValue();
         Db.require(!Boolean.TRUE.equals(slot.get("closed")) && before>now,
             CONFLICT,"Only upcoming sessions can be rescheduled");
@@ -435,7 +472,7 @@ public class LiveService {
             id,now),CONFLICT,"A student is checking out. Try changing the schedule after checkout finishes.");
         long end=start+((Number)slot.get("end_at")).longValue()-before;
         Db.require(!db.exists("SELECT id FROM live_slot WHERE teacher_id=? AND id<>? AND closed=FALSE AND start_at<? AND end_at>?",
-            slot.get("teacher_id"),id,end,start) && !busy(user.id(),start,end,"",id),CONFLICT,"This time overlaps another class for the teacher");
+            slot.get("teacher_id"),id,end,start) && !busy(slot.get("owner_id").toString(),start,end,"",id),CONFLICT,"This time overlaps another class for the teacher");
         var bookings=db.list("SELECT id,student_id FROM booking WHERE slot_id=? AND status='confirmed'",id);
         for (var booking:bookings) {
             Db.require(!busy(booking.get("student_id").toString(),start,end,booking.get("id").toString(),""),
@@ -503,6 +540,10 @@ public class LiveService {
     }
 
     /** Require teaching privileges and verify the principal owns the slot's teacher profile. */
+    private void slotManager(String id,AuthService.User user) {
+        if (user!=null && user.role().equals("admin") && db.exists("SELECT id FROM live_slot WHERE id=? AND platform_organized=TRUE",id)) return;
+        slotOwner(id,user);
+    }
     private void slotOwner(String id,AuthService.User user) { catalog.instructor(user); Db.require(db.exists("SELECT s.id FROM live_slot s JOIN teacher t ON t.id=s.teacher_id WHERE s.id=? AND t.owner_id=?",id,user.id()),FORBIDDEN,"Only the slot owner can change it"); }
 
     /**

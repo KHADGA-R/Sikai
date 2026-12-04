@@ -45,6 +45,7 @@ registerLocaleData(localeNe);
   .live-discovery-card .live-book-button:hover { background:#d0ebe3; }
   .live-card-detail,.live-card-schedule { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
   .live-card-detail { font-size:.875rem; }
+  .platform-class { color:#00483e; font-weight:700; }
   .live-starting-soon,.live-low-seats { border-radius:7px; padding:3px 7px; font-size:.84rem; font-weight:700; }
   .live-starting-soon { background:#e4f4ef; color:#00483e; }
   .live-low-seats { background:#fff0d8; color:#713c10; }
@@ -130,7 +131,8 @@ registerLocaleData(localeNe);
                 <app-theme-icon [name]="style.icon" /> {{language.translate(session.subject)}}
               </span>
               <h4>{{title}}</h4>
-              <p>{{ language.translate('With {teacher}', {teacher:session.teacherName}) }}</p>
+              <p>{{ language.translate(session.platformOrganized ? 'Taught by {teacher}' : 'With {teacher}', {teacher:session.teacherName}) }}</p>
+              @if(session.platformOrganized){<p class="platform-class">{{language.translate('Organized by Sikai')}}</p>}
               <div class="live-card-detail">
                 <span>{{ language.translate(session.capacity > 1 ? 'Group class' : 'One-to-one session') }}</span>
                 @if(session.capacity > 1){

@@ -24,7 +24,10 @@
       }
     }
   </ng-template>
-  @if(aboutPage){
+  @if(adminScheduling){
+    <a class="back" routerLink="/admin"><span aria-hidden="true">←</span> {{language.translate('Back to admin')}}</a>
+    <div class="section-heading"><h1>{{language.translate('Schedule live classes')}}</h1></div>
+  } @else if(aboutPage){
     <div class="section-heading"><div><span class="eyebrow purple">{{ language.translate("YOUR TEACHING PROFILE") }}</span><h1>{{ language.translate("About me") }}</h1><p>{{ language.translate("One profile for your courses and live classes.") }}</p></div></div>
   }@else{
   @if (auth.isInstructor() && fromMyCourses) {
@@ -94,6 +97,7 @@
                     : language.translate('{count} minutes', {count:(slot.end-slot.start)/60000})}}</span>
                   @if(slot.subject || slot.demoSubject){<span>{{language.translate(slot.subject || slot.demoSubject || '')}}</span>}
                   @if(slot.demoLevel){<span>{{slot.demoLevel}}</span>}
+                  @if(slot.platformOrganized){<span class="platform-class">{{language.translate('Organized by Sikai')}}</span>}
                 </span>
               </button>
             } @empty {
@@ -151,7 +155,18 @@
   }
   @if(tab() === 'teach' && auth.isInstructor()){
     <div class="availability-editor">
-    <section class="panel"><h2>{{ language.translate("Publish your availability") }}</h2>
+    <section class="panel"><h2>{{ language.translate(adminScheduling ? "Schedule class" : "Publish your availability") }}</h2>
+      @if(adminScheduling){
+        <label>{{language.translate('Assigned teacher')}}
+          <select [ngModel]="assignedTeacherId()" (ngModelChange)="assignedTeacherId.set($event); offeringSubject = ''" required>
+            <option value="">{{language.translate('Choose an assigned teacher')}}</option>
+            @for(teacher of assignableTeachers(); track teacher.id){<option [value]="teacher.id">{{teacher.name}} · {{language.translate(teacher.subject)}}</option>}
+          </select>
+        </label>
+        @if(!adminScheduleLoading() && !adminScheduleError() && !assignableTeachers().length){
+          <p>{{language.translate('Instructors need a live teaching profile before they can be assigned a class.')}}</p>
+        }
+      }
       <label>{{ language.translate('Class type') }}<select [ngModel]="offeringType" (ngModelChange)="setOfferingType($event)">
         <option value="regular">{{ language.translate('Regular class') }}</option>
         <option value="demo">{{ language.translate('Free demo') }}</option>
@@ -159,7 +174,7 @@
         <option value="paid-group">{{ language.translate('Paid group session') }}</option>
       </select></label>
       <label>{{ language.translate('Subject') }}
-        <select [ngModel]="offeringSubject || myTeacher()?.subject || ''" (ngModelChange)="offeringSubject = $event" required>
+        <select [ngModel]="offeringSubject || publishingTeacher()?.subject || ''" (ngModelChange)="offeringSubject = $event" required>
           <option value="">{{ language.translate('Choose a subject') }}</option>
           @for(category of categories; track category){<option [value]="category">{{language.translate(category)}}</option>}
         </select>
@@ -176,8 +191,8 @@
       <option [ngValue]="30">{{ language.translate("30 minutes") }}</option>
       @if(!publishingDemo){<option [ngValue]="45">{{ language.translate("45 minutes") }}</option><option [ngValue]="60">{{ language.translate("60 minutes") }}</option><option [ngValue]="90">{{ language.translate("90 minutes") }}</option>}
       </select></label>@if(offeringType !== 'paid') { <label>{{ language.translate("Student seats") }}<input type="number" [min]="publishingPaidGroup ? 2 : 1" max="50" step="1" required [(ngModel)]="capacity" /></label>
-      @if(!publishingPaidGroup) { <p class="booking-note">{{ language.translate("Set 1 seat for a private lesson or more for a group.") }}</p> } }<label>{{ language.translate("Classroom") }}<select [(ngModel)]="sikaiVideo"><option [ngValue]="false">{{ language.translate("External meeting or BigBlueButton") }}</option><option [ngValue]="true">Sikai Video</option></select></label>@if(!sikaiVideo){<label>{{ language.translate("Meeting link (optional)") }}<input type="url" [(ngModel)]="meetingUrl" placeholder="https://meet.google.com/..." /></label>}<button class="button primary" [disabled]="busy() || !myTeacher()" (click)="addSlot()">{{publishingDemo ? language.translate('Publish free demo') : publishingPaid ? language.translate('Publish paid session') : series ? language.translate("Publish weekly series") : language.translate("Publish available time")}}</button>@if(!myTeacher()){<p class="booking-note">{{ language.translate("Create your teacher profile before publishing times.") }}</p><a class="button outline" routerLink="/instructor/about">{{ language.translate("Create teacher profile") }}</a>}</section></div>
-    <section class="panel published-slots"><h2>{{ language.translate("Your upcoming availability") }}</h2>@for(slot of mySlots(); track slot.id){<div class="availability-row"><span><strong>{{language.translate(slot.demoSubject ? 'Free demo' : slot.paidPrice ? ((slot.capacity ?? 1) > 1 ? 'Paid group session' : 'Paid one-to-one session') : 'Regular class')}} @if(slot.subject){ · {{language.translate(slot.subject)}} }</strong><br />@if(slot.paidTitle || slot.sessionTitle){ {{slot.paidTitle || slot.sessionTitle}} @if(slot.paidPrice){ · USD&nbsp;{{slot.paidPrice | currency:'USD':''}} }<br /> }{{when(slot.start)}} <small>{{ language.translate('{count} minutes', {count:(slot.end-slot.start)/60000}) }}</small></span>@if(slot.demoSubject){<a class="button outline" routerLink="/demo-classes" [queryParams]="{subject:slot.demoSubject,teacher:slot.teacherId}">{{language.translate('View demo booking page')}}</a>} @else if(canConvertToDemo(slot)) {
+      @if(!publishingPaidGroup) { <p class="booking-note">{{ language.translate("Set 1 seat for a private lesson or more for a group.") }}</p> } }<label>{{ language.translate("Classroom") }}<select [(ngModel)]="sikaiVideo"><option [ngValue]="false">{{ language.translate("External meeting or BigBlueButton") }}</option><option [ngValue]="true">Sikai Video</option></select></label>@if(!sikaiVideo){<label>{{ language.translate("Meeting link (optional)") }}<input type="url" [(ngModel)]="meetingUrl" placeholder="https://meet.google.com/..." /></label>}<button class="button primary" [disabled]="busy() || !publishingTeacher()" (click)="addSlot()">{{publishingDemo ? language.translate('Publish free demo') : publishingPaid ? language.translate('Publish paid session') : series ? language.translate("Publish weekly series") : language.translate(adminScheduling ? "Publish class" : "Publish available time")}}</button>@if(!adminScheduling && !myTeacher()){<p class="booking-note">{{ language.translate("Create your teacher profile before publishing times.") }}</p><a class="button outline" routerLink="/instructor/about">{{ language.translate("Create teacher profile") }}</a>}</section></div>
+    @if(!adminScheduling){<section class="panel published-slots"><h2>{{ language.translate("Your upcoming availability") }}</h2>@for(slot of mySlots(); track slot.id){<div class="availability-row"><span><strong>{{language.translate(slot.demoSubject ? 'Free demo' : slot.paidPrice ? ((slot.capacity ?? 1) > 1 ? 'Paid group session' : 'Paid one-to-one session') : 'Regular class')}} @if(slot.subject){ · {{language.translate(slot.subject)}} }</strong> @if(slot.platformOrganized){<small class="platform-class">{{language.translate('Organized by Sikai')}}</small>}<br />@if(slot.paidTitle || slot.sessionTitle){ {{slot.paidTitle || slot.sessionTitle}} @if(slot.paidPrice){ · USD&nbsp;{{slot.paidPrice | currency:'USD':''}} }<br /> }{{when(slot.start)}} <small>{{ language.translate('{count} minutes', {count:(slot.end-slot.start)/60000}) }}</small></span>@if(slot.demoSubject){<a class="button outline" routerLink="/demo-classes" [queryParams]="{subject:slot.demoSubject,teacher:slot.teacherId}">{{language.translate('View demo booking page')}}</a>} @else if(canConvertToDemo(slot)) {
         <details class="demo-convert">
           <summary>{{language.translate('Make free demo')}}</summary>
           <form (submit)="$event.preventDefault(); convertToDemo(slot,conversionSubject.value,conversionLevel.value)">
@@ -193,14 +208,39 @@
       }
       <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
       @if(slot.paidPrice && slot.start > now()){<app-course-offer-editor [liveSlotId]="slot.id" (changed)="live.refresh()" />}
-      @if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>{{ language.translate("Meeting link") }}<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">{{ language.translate("Update link") }}</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">{{ language.translate("Remove unbooked time") }}</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>}</div>}@empty{<p>{{ language.translate("You have no upcoming availability. Add a time above.") }}</p>}</section>
+      @if(slot.sikaiVideo){<small>Sikai Video</small>}@else{<label>{{ language.translate("Meeting link") }}<input #slotLink type="url" [value]="slot.meetingUrl" placeholder="https://..." /></label><button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id, slotLink.value)">{{ language.translate("Update link") }}</button>}<ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start live class' }" /><button class="button outline" [disabled]="busy()" (click)="removeSlot(slot.id)">{{ language.translate("Remove unbooked time") }}</button>@if(showWhiteboard(slot)){<a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>}</div>}@empty{<p>{{ language.translate("You have no upcoming availability. Add a time above.") }}</p>}</section>}
   }
-  @if(tab() === 'teach' && auth.isInstructor() && myCohorts().length){
+  @if(adminScheduling){
+    <section class="panel published-slots" aria-labelledby="platform-schedule-heading">
+      <h2 id="platform-schedule-heading">{{language.translate('Sikai class schedule')}}</h2>
+      @if(adminScheduleError(); as problem){
+        <p class="error-note" role="alert">{{language.translate(problem)}}</p>
+        <button class="button outline" type="button" (click)="loadPlatformSchedule()">{{language.translate('Retry')}}</button>
+      } @else if(adminScheduleLoading() && !platformSlots().length){
+        <p role="status">{{language.translate('Refreshing live classes...')}}</p>
+      } @else {
+        @for(slot of platformSlots(); track slot.id){
+          <div class="availability-row">
+            <div class="platform-slot-details">
+              <strong>{{slot.paidTitle || slot.cohortTitle || slot.sessionTitle || language.translate(slot.demoSubject ? 'Free demo' : 'Live class')}}</strong>
+              <span>{{language.translate('Taught by {teacher}', {teacher:teacherName(slot.teacherId)})}}</span>
+              <span>{{when(slot.start)}} · {{language.translate(slot.subject || '')}}</span>
+              @if(slot.cohortId){<span>{{language.translate('Weekly series')}}</span>}
+              @if(slot.paidPrice){<app-course-price [course]="{price:slot.paidPrice,isFree:false,offerPrice:slot.offerPrice,offerEndsAt:slot.offerEndsAt}" [perStudent]="(slot.capacity ?? 1) > 1" />}
+            </div>
+            <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
+            @if(slot.paidPrice && slot.start > now()){<app-course-offer-editor [liveSlotId]="slot.id" (changed)="loadPlatformSchedule()" />}
+          </div>
+        } @empty {<p>{{language.translate('No upcoming Sikai classes have been scheduled.')}}</p>}
+      }
+    </section>
+  }
+  @if(!adminScheduling && tab() === 'teach' && auth.isInstructor() && myCohorts().length){
     <section class="panel published-slots">
       <h2>{{ language.translate("Your weekly series") }}</h2>
       @for(cohort of myCohorts(); track cohort.id){
         <details class="series-group">
-          <summary>{{cohort.title}} @if(cohort.sessions.at(0)?.subject; as subject){ · {{language.translate(subject)}} } · {{cohort.sessions.length}} sessions</summary>
+          <summary>{{cohort.title}} @if(cohort.sessions.at(0)?.subject; as subject){ · {{language.translate(subject)}} } · {{cohort.sessions.length}} sessions @if(cohort.sessions.at(0)?.platformOrganized){ · {{language.translate('Organized by Sikai')}} }</summary>
           @if(cohort.sessions[cohort.sessions.length - 1].start > now()){
             <form class="series-enrollment" (ngSubmit)="enrollRosterStudent(cohort.id)">
               <label>{{ language.translate("Student account email") }}<input type="email" required maxlength="254" name="studentEmail" [(ngModel)]="rosterEmails[cohort.id]" /></label>

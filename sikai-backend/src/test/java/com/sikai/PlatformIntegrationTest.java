@@ -325,6 +325,36 @@ class PlatformIntegrationTest {
         assertThat(courseDetails.get("enrollmentCount").asInt()).isEqualTo(1);
         assertThat(courseDetails.get("recentEnrollmentCount").asInt()).isEqualTo(1);
     }
+    @Test void adminsSchedulePlatformClassesForTheAssignedInstructor() throws Exception {
+        String admin=admin(), teacher=register("instructor"), student=register("student");
+        String assigned=request("PUT","/api/live-classes/teacher",teacher,
+            Map.of("subject","Music","bio","Platform teacher","languages","English"),200).path("id").asText();
+        String adminPath="/api/admin/live-classes", teacherPath=adminPath+"/teachers/"+assigned;
+        long start=System.currentTimeMillis()+3600_000;
+        var input=Map.of("start",start,"minutes",45,"capacity",3,"meetingUrl","https://meet.example.test/class",
+            "sessionSubject","Languages","paidTitle","Platform language class","paidPrice",10);
+        request("POST",teacherPath+"/slots",teacher,input,403);
+        request("POST",teacherPath+"/slots",student,input,403);
+        var published=request("POST",teacherPath+"/slots",admin,input,201);
+        String slot=published.path("id").asText(), path="/api/live-classes/slots/"+slot;
+        assertThat(published.path("platformOrganized").asBoolean()).isTrue();
+        assertThat(published.path("teacherId").asText()).isEqualTo(assigned);
+        request("POST",teacherPath+"/slots",admin,input,409);
+        assertThat(request("GET",adminPath,admin,null,200).findValuesAsText("id")).contains(slot);
+        assertThat(request("GET","/api/live-classes/teacher/slots",teacher,null,200).findValuesAsText("id")).contains(slot);
+        assertThat(request("GET","/api/live-classes/discovery?subject=Languages",null,null,200).findValuesAsText("slotId")).contains(slot);
+        request("POST",path+"/join",admin,null,403);
+        assertThat(request("POST",path+"/join",teacher,null,200).path("url").asText()).contains("meet.example.test");
+        request("PATCH",path+"/time",admin,Map.of("start",start+3600_000),200);
+        String self=request("POST","/api/live-classes/slots",teacher,Map.of("start",start,"minutes",45,"meetingUrl",""),201).path("id").asText();
+        request("PATCH","/api/live-classes/slots/"+self+"/time",admin,Map.of("start",start+7200_000),403);
+        assertThat(request("GET",adminPath,admin,null,200).findValuesAsText("id")).doesNotContain(self);
+        var series=request("POST",teacherPath+"/cohorts",admin,Map.of("title","Platform music series","timezone","UTC",
+            "sessions",2,"first",Map.of("start",start+7200_000,"minutes",30,"meetingUrl","","capacity",5)),201);
+        assertThat(request("GET",adminPath,admin,null,200).findValuesAsText("cohortId"))
+            .filteredOn(series.path("id").asText()::equals).hasSize(2);
+    }
+
     @Test void liveBookingPrivacyReschedulingAndCancellation() throws Exception {
         String teacher=register("instructor"),student=register("student"),stranger=register("student");
         request("PUT","/api/live-classes/teacher",teacher,Map.of("subject","Languages","bio","Nepali teacher","languages","Nepali, English"),200);

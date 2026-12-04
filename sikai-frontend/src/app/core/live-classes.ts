@@ -3,7 +3,7 @@ export interface Teacher { id: string; ownerId: string; name: string; subject: s
 export function safeTeacherPhoto(value: unknown): value is string {
   return typeof value === 'string' && (value === '' || value.length <= 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value));
 }
-export interface LiveSlot { id: string; teacherId: string; start: number; end: number; meetingUrl: string; closed?: boolean; capacity?: number; seatsRemaining?: number; classroomAvailable?: boolean; sikaiVideo?: boolean; cohortId?: string | null; cohortTitle?: string | null; demoSubject?: string | null; demoLevel?: string | null; paidTitle?: string | null; paidPrice?: number | null; offerPrice?: number | null; offerEndsAt?: number | null; sessionTitle?: string | null; subject?: string; }
+export interface LiveSlot { id: string; teacherId: string; start: number; end: number; meetingUrl: string; closed?: boolean; platformOrganized?: boolean; capacity?: number; seatsRemaining?: number; classroomAvailable?: boolean; sikaiVideo?: boolean; cohortId?: string | null; cohortTitle?: string | null; demoSubject?: string | null; demoLevel?: string | null; paidTitle?: string | null; paidPrice?: number | null; offerPrice?: number | null; offerEndsAt?: number | null; sessionTitle?: string | null; subject?: string; }
 export interface LiveClassDiscovery {
   slotId: string;
   teacherId: string;
@@ -17,6 +17,7 @@ export interface LiveClassDiscovery {
   offerEndsAt?: number | null;
   demo: boolean;
   series: boolean;
+  platformOrganized?: boolean;
   start: number;
   end: number;
   recentBookings: number;

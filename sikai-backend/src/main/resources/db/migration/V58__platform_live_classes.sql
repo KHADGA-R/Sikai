@@ -1,0 +1,1 @@
+ALTER TABLE live_slot ADD COLUMN platform_organized BOOLEAN NOT NULL DEFAULT FALSE;

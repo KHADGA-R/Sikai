@@ -8,6 +8,7 @@ export const routes: Routes = [
   { path: 'certificates/:id', loadComponent: () => import('./features/certificate.component').then(m => m.CertificateComponent), title: 'Course certificate | Sikai' },
   { path: 'admin/coupons', canActivate: [adminGuard], loadComponent: () => import('./admin/coupon-admin.component').then(m => m.CouponAdminComponent), title: 'Discount coupons | Sikai Admin' },
   { path: 'admin/orders', canActivate: [adminGuard], loadComponent: () => import('./admin/order-support.component').then(m => m.OrderSupportComponent), title: 'Order support | Sikai Admin' },
+  { path: 'admin/live-classes', canActivate: [adminGuard], data: {adminScheduling:true}, loadComponent: () => import('./features/live-classes.component').then(m => m.LiveClassesComponent), title: 'Live class scheduling | Sikai Admin' },
   { path: 'cart', canActivate: [authGuard], loadComponent: () => import('./features/cart.component').then(m => m.CartComponent), title: 'Your cart | Sikai' },
   { path: 'checkout/orders/:orderId/payment/:attempt', canActivate: [authGuard], loadComponent: () => import('./features/order-checkout.component').then(m => m.OrderCheckoutComponent), title: 'Verify payment | Sikai' },
   { path: 'checkout/orders/:orderId', canActivate: [authGuard], loadComponent: () => import('./features/order-checkout.component').then(m => m.OrderCheckoutComponent), title: 'Checkout | Sikai' },

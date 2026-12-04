@@ -61,16 +61,22 @@ export class LiveClassesService implements OnDestroy {
   saveTeacher(input: Pick<Teacher, 'subject' | 'bio' | 'languages' | 'photoUrl'>): Promise<void> { return this.change('PUT', '/teacher', input); }
   /** Publish availability using an epoch-millisecond start time and an allowed duration in minutes. */
   addSlot(start: number, minutes: number, meetingUrl: string, capacity = 1, sikaiVideo = false,
-    options?: {demo?: {subject: string; level: string}; paid?: {title: string; price: number}; sessionTitle?: string; sessionSubject?: string}): Promise<void> {
-    return this.change('POST', '/slots', {start,minutes,meetingUrl,capacity,sikaiVideo,demoSubject:options?.demo?.subject,
+    options?: {demo?: {subject: string; level: string}; paid?: {title: string; price: number}; sessionTitle?: string; sessionSubject?: string},
+    assignedTeacherId?: string): Promise<void> {
+    return this.publish('/slots', {start,minutes,meetingUrl,capacity,sikaiVideo,demoSubject:options?.demo?.subject,
       demoLevel:options?.demo?.level,paidTitle:options?.paid?.title,paidPrice:options?.paid?.price,
-      sessionTitle:options?.sessionTitle,sessionSubject:options?.sessionSubject});
+      sessionTitle:options?.sessionTitle,sessionSubject:options?.sessionSubject}, assignedTeacherId);
   }
   createLiveCheckout(slotId: string, goals: string, timezone: string): Promise<{id: string}> {
     return this.api.request('POST',`/checkout/live-sessions/${encodeURIComponent(slotId)}/order`,{goals,timezone});
   }
-  addCohort(title: string, timezone: string, sessions: number, first: { start: number; minutes: number; meetingUrl: string; capacity: number; sikaiVideo: boolean; sessionSubject?: string }): Promise<void> {
-    return this.change('POST', '/cohorts', {title, timezone, sessions, first});
+  addCohort(title: string, timezone: string, sessions: number, first: { start: number; minutes: number; meetingUrl: string; capacity: number; sikaiVideo: boolean; sessionSubject?: string }, assignedTeacherId?: string): Promise<void> {
+    return this.publish('/cohorts', {title, timezone, sessions, first}, assignedTeacherId);
+  }
+  private async publish(path: '/slots' | '/cohorts', body: object, assignedTeacherId?: string): Promise<void> {
+    if (!assignedTeacherId) return this.change('POST',path,body);
+    await this.api.request('POST','/admin/live-classes/teachers/'+encodeURIComponent(assignedTeacherId)+path,body);
+    await this.refresh();
   }
   convertToDemo(id: string, subject: string, level: string): Promise<void> {
     return this.change('PATCH',`/slots/${id}/demo`,{subject,level});
