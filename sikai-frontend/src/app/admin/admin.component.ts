@@ -7,17 +7,18 @@ import { RouterLink } from '@angular/router';
 import { Course } from '../core/models';
 import { AuthService } from '../core/auth.service';
 import { AdminCourseService, accents, categories, levels } from './admin-course.service';
+import { AdminSignOutComponent } from './admin-sign-out.component';
 
 /** Build a fresh editor draft with valid defaults; the backend assigns the final course ID. */
 function emptyCourse(): Course {
   return { id: 1, title: '', description: '', instructor: '', category: 'Culture & Heritage', subcategory: 'Festivals & Traditions', level: 'BEGINNER', price: 0, isFree: true, rating: 0, durationHours: 0, lessons: 0, emoji: '📘', accent: 'violet', published: false };
 }
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink, BrandLogoComponent], styleUrl: './admin.component.css', template: `
+@Component({ standalone: true, imports: [FormsModule, RouterLink, BrandLogoComponent, AdminSignOutComponent], styleUrl: './admin.component.css', template: `
 <div class="admin-shell">
   <aside class="admin-sidebar"><a class="admin-brand" routerLink="/admin"><app-brand-logo /><small>ADMIN PORTAL</small></a><div class="sidebar-label">WORKSPACE</div><a class="sidebar-active" routerLink="/admin">▤ &nbsp; Course management</a><a class="coupon-admin-link" routerLink="/admin/coupons">Discount coupons</a><a class="coupon-admin-link" routerLink="/admin/orders">Order support</a><a class="coupon-admin-link" routerLink="/admin/live-classes">Live Classes</a><div class="sidebar-bottom">Server administration<br><a routerLink="/">Open user portal ↗</a></div></aside>
   <main class="admin-main">
-    <header class="admin-topbar"><span>Workspace / <strong>Courses</strong></span><span class="demo-badge">Administrator</span></header>
+    <header class="admin-topbar"><span>Workspace / <strong>Courses</strong></span><div class="admin-session"><span class="demo-badge">Administrator</span><app-admin-sign-out /></div></header>
     <section class="admin-content">
       <div class="admin-heading"><div><span class="eyebrow purple">CONTENT MANAGEMENT</span><h1>Courses</h1><p>Create, organize, and maintain your course library.</p></div><button class="button primary" (click)="startCreate()" [disabled]="store.loading() || store.busy()">+ Add course</button></div>
       <div class="admin-notice">Published changes appear in the shared course catalog. Instructor names, lesson counts and ratings are managed by the server.</div>

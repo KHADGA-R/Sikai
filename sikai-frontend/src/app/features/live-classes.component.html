@@ -26,7 +26,7 @@
   </ng-template>
   @if(adminScheduling){
     <a class="back" routerLink="/admin"><span aria-hidden="true">←</span> {{language.translate('Back to admin')}}</a>
-    <div class="section-heading"><h1>{{language.translate('Schedule live classes')}}</h1></div>
+    <div class="section-heading"><h1>{{language.translate('Schedule live classes')}}</h1><app-admin-sign-out /></div>
   } @else if(aboutPage){
     <div class="section-heading"><div><span class="eyebrow purple">{{ language.translate("YOUR TEACHING PROFILE") }}</span><h1>{{ language.translate("About me") }}</h1><p>{{ language.translate("One profile for your courses and live classes.") }}</p></div></div>
   }@else{

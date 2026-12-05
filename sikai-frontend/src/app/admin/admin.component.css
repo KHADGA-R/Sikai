@@ -10,3 +10,5 @@
 @media(max-width:1050px) and (min-width:721px){.admin-brand app-brand-logo{width:130px}}
 @media(max-width:720px){.admin-brand{gap:6px;padding:8px 10px}.admin-brand app-brand-logo{width:120px}.admin-brand>small{font-size:8px}}
 .coupon-admin-link{display:block;color:#d9dfec;padding:13px 16px;margin-top:8px;border-radius:10px;font-size:13px}.coupon-admin-link:hover{background:#ffffff18}
+.admin-session { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 480px) { .admin-session .demo-badge { display: none; } }

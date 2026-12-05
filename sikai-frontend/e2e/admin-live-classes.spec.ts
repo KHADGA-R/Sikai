@@ -43,4 +43,11 @@ test('admin publishes a class and the assigned instructor can start it', async (
   const card=page.getByRole('region',{name:'Upcoming Live Classes'}).getByRole('article').filter({hasText:'Platform Nepali lesson'});
   await expect(card).toContainText('Organized by Sikai');
   await expect(card).toContainText('Taught by Sikai Platform Instructor');
+
+  await page.goto('/admin');
+  await page.getByRole('button',{name:'Log out',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('banner').getByRole('link',{name:'Log in',exact:true})).toBeVisible();
+  const revoked=await request.get('/api/auth/me',{headers:{Authorization:'Bearer '+adminToken}});
+  expect(revoked.status()).toBe(401);
 });

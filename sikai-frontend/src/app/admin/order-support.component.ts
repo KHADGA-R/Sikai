@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { LiveOrderSession } from '../core/live-classes';
+import { AdminSignOutComponent } from './admin-sign-out.component';
 
 interface SupportRequest { id: string; orderNumber: string; kind: string; status: string; createdAt: number }
 interface RequestDetails extends Omit<SupportRequest,'orderNumber'> {
@@ -18,10 +19,10 @@ interface SupportOrder {
 
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, RouterLink, AdminSignOutComponent],
   template: `
     <section class="container section support-page">
-      <a class="back" routerLink="/admin">← Admin portal</a>
+      <div class="section-heading"><a class="back" routerLink="/admin">← Admin portal</a><app-admin-sign-out /></div>
       <h1>Order support</h1>
       <form class="panel lookup" (submit)="$event.preventDefault(); find(orderNumber.value)">
         <label>Order number <input #orderNumber placeholder="SK-0000-1001" maxlength="30" required /></label>

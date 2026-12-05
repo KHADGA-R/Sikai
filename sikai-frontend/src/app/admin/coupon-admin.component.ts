@@ -4,13 +4,14 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BrandLogoComponent } from '../shared/brand-logo.component';
 import { ApiService } from '../core/api.service';
+import { AdminSignOutComponent } from './admin-sign-out.component';
 
 interface Coupon {id: string; code: string; discountType: string; discountValue: number; minimumSubtotal: number; startsAt: number | null; expiresAt: number | null; active: boolean; maxRedemptions: number | null; perUserLimit: number; redeemed: number; reserved: number;}
 function draftCoupon() {return {code: '', discountType: 'percent', discountValue: 10, minimumSubtotal: 0, startsAt: '', expiresAt: '', active: true, maxRedemptions: null as number | null, perUserLimit: 1};}
 
-@Component({standalone: true, imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink, BrandLogoComponent], styleUrls: ['./admin.component.css', './coupon-admin.component.css'], template: `
+@Component({standalone: true, imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink, BrandLogoComponent, AdminSignOutComponent], styleUrls: ['./admin.component.css', './coupon-admin.component.css'], template: `
 <div class="admin-shell"><aside class="admin-sidebar"><a class="admin-brand" routerLink="/admin"><app-brand-logo /><small>ADMIN PORTAL</small></a><div class="sidebar-label">WORKSPACE</div><a routerLink="/admin">Course management</a><a class="sidebar-active" routerLink="/admin/coupons">Discount coupons</a><div class="sidebar-bottom"><a routerLink="/">Open user portal ↗</a></div></aside>
-<main class="admin-main"><header class="admin-topbar"><span>Workspace / <strong>Discount coupons</strong></span><span class="demo-badge">Administrator</span></header><section class="admin-content">
+<main class="admin-main"><header class="admin-topbar"><span>Workspace / <strong>Discount coupons</strong></span><div class="admin-session"><span class="demo-badge">Administrator</span><app-admin-sign-out /></div></header><section class="admin-content">
   <div class="admin-heading"><div><span class="eyebrow purple">GIVE LEARNING A BOOST</span><h1>Discount coupons</h1><p>Create promo codes students can apply to their checkout.</p></div></div>
   @if(error()){<p class="error-note" role="alert">{{error()}}</p>} @if(message()){<p class="success-note" role="status">{{message()}}</p>}
   <section class="admin-card coupon-editor"><h2>Create a coupon</h2><form #form="ngForm" (ngSubmit)="create(form)">

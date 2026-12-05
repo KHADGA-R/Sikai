@@ -8,6 +8,7 @@ import { CATEGORY_NAMES } from '../core/categories';
 import { LiveClassesService } from '../core/live-classes.service';
 import { CoursePriceComponent } from '../shared/course-price.component';
 import { CourseOfferEditorComponent } from './course-offer-editor.component';
+import { AdminSignOutComponent } from '../admin/admin-sign-out.component';
 import { ApiService } from '../core/api.service';
 import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, nextStudentClass, safeMeetingUrl, studentClassStatus } from '../core/live-classes';
 
@@ -23,7 +24,7 @@ interface ClassActivityReview {
   result?: ClassActivityResult;
 }
 
-@Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet, CurrencyPipe, CoursePriceComponent, CourseOfferEditorComponent], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
+@Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet, CurrencyPipe, CoursePriceComponent, CourseOfferEditorComponent, AdminSignOutComponent], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
 export class LiveClassesComponent implements OnDestroy {
   readonly language = inject(LanguageService);
   readonly live = inject(LiveClassesService); readonly auth = inject(AuthService); private readonly router = inject(Router); private readonly route = inject(ActivatedRoute);
