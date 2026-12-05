@@ -45,21 +45,45 @@ public class CheckoutOrders {
         return order;
     }
 
-    public Object history(int page,boolean paidOnly,AuthService.User user) {
+    public Object history(int page,boolean paidOnly,String search,String status,AuthService.User user) {
         Db.require(page>=0 && page<=10000,BAD_REQUEST,"Invalid page");
-        String paidFilter=paidOnly ? """
-             AND status='completed' AND EXISTS (
-                SELECT 1 FROM checkout_payment p WHERE p.order_id=checkout_order.id AND p.status='completed'
-             )
-            """ : "";
-        var rows=db.list(SELECT+" WHERE user_id=?"+paidFilter+" ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET ?",user.id(),page*20);
-        rows.stream().limit(20).forEach(row -> addHistoryDetails(row,user));
-        return Map.of("orders",rows.stream().limit(20).toList(),"hasMore",rows.size()>20);
+        String paid=" AND status='completed' AND EXISTS (SELECT 1 FROM checkout_payment p WHERE p.order_id=checkout_order.id AND p.status='completed')";
+        String progress=" AND status='pending' AND EXISTS (SELECT 1 FROM checkout_payment p WHERE p.order_id=checkout_order.id AND p.status IN ('creating','pending'))";
+        String refundExists="EXISTS (SELECT 1 FROM order_support_request r WHERE r.order_id=checkout_order.id AND r.kind='refund' AND r.status='refunded')";
+        String filter=switch(status) {
+            case "all" -> "";
+            case "paid" -> paid+" AND NOT "+refundExists;
+            case "in-progress" -> progress;
+            case "refunded" -> " AND "+refundExists;
+            default -> throw new org.springframework.web.server.ResponseStatusException(BAD_REQUEST,"Invalid order status");
+        };
+        String base=" WHERE user_id=?";
+        String where=base+(paidOnly?paid:"")+filter;
+        var args=new ArrayList<Object>(List.of(user.id()));
+        search=search.strip().toLowerCase(Locale.ROOT);
+        if (!search.isEmpty()) {
+            where+=" AND (POSITION(? IN LOWER(course_title))>0 OR CAST(order_number AS VARCHAR)=? OR EXISTS (SELECT 1 FROM checkout_order_item i WHERE i.order_id=checkout_order.id AND POSITION(? IN LOWER(i.course_title))>0))";
+            String number=search.replaceFirst("^sk-","").replace("-","").replaceFirst("^0+(?!$)","");
+            Collections.addAll(args,search,number,search);
+        }
+        String sort=" ORDER BY created_at DESC,id DESC";
+        long total=((Number)db.one("SELECT COUNT(*) AS total FROM checkout_order"+where,args.toArray()).get("total")).longValue();
+        args.add(page*10);
+        var rows=db.list(SELECT+where+sort+" LIMIT 10 OFFSET ?",args.toArray());
+        rows.forEach(row -> addHistoryDetails(row,user));
+        var attention=paidOnly?List.<Map<String,Object>>of():db.list(SELECT+base+progress+sort+" LIMIT 4",user.id());
+        attention.stream().limit(3).forEach(row -> addHistoryDetails(row,user));
+        return Map.of("orders",rows,"hasMore",total>(page+1)*10L,"total",total,
+            "attention",attention.stream().limit(3).toList(),"moreAttention",attention.size()>3);
     }
 
     public Map<String,Object> historyDetail(String id,AuthService.User user) {
         var order=db.one(SELECT+" WHERE id=? AND user_id=?",id,user.id());
         addHistoryDetails(order,user);
+        order.put("paymentAttempts",db.list("""
+            SELECT id,provider,status,amount,currency,created_at AS "createdAt"
+            FROM checkout_payment WHERE order_id=? ORDER BY created_at DESC,id DESC
+            """,id));
         return order;
     }
 

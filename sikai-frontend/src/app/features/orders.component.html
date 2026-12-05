@@ -18,7 +18,7 @@
           <div><dt>{{ language.translate('Order number') }}</dt><dd><ng-container [ngTemplateOutlet]="orderNumber" [ngTemplateOutletContext]="{$implicit:order}" /></dd></div>
           <div><dt>{{ language.translate('Completed on') }}</dt><dd>{{order.completedAt | date:'medium':undefined:language.locale()}}</dd></div>
           @if (paid(order) && order.payment; as payment) {
-            <div><dt>{{ language.translate('Payment method') }}</dt><dd>{{providerLabel(payment.provider)}}</dd></div>
+            <div><dt>{{ language.translate('Payment method') }}</dt><dd>{{language.translate(providerLabel(payment.provider))}}</dd></div>
             @if(payment.paymentReference) {
               <div><dt>{{ language.translate('Payment reference') }}</dt><dd>{{payment.paymentReference}}</dd></div>
             }
@@ -62,11 +62,45 @@
       </article>
     }
   } @else {
+    @if (!refundsOnly && status !== 'in-progress' && attention().length) {
+      <section class="panel attention-orders">
+        <h2>{{ language.translate('Payments that need attention') }}</h2>
+        @for (order of attention(); track order.id) {
+          <div class="attention-order">
+            <div><strong>{{order.liveSession?.title || order.items[0]?.title || order.orderNumber}}</strong><br /><small>{{order.orderNumber}}</small></div>
+            <div class="order-actions">
+              <button class="button outline" type="button" [disabled]="!!busy() || loading()" (click)="recover(order,false)">{{ language.translate('Check payment status') }}</button>
+              <button class="button primary" type="button" [disabled]="!!busy() || loading()" (click)="recover(order,true)">{{ language.translate('Resume checkout') }}</button>
+            </div>
+          </div>
+        }
+        @if (moreAttention()) { <button class="button outline" type="button" [disabled]="loading()" (click)="viewInProgress()">{{ language.translate('View all pending payments') }}</button> }
+      </section>
+    }
+    <form class="order-filters" (ngSubmit)="load(0)">
+      <label>{{ language.translate('Search orders') }} <input type="search" name="search" [(ngModel)]="search" [placeholder]="language.translate('Order number or course title')" maxlength="160" [disabled]="loading() || !!busy()" /></label>
+      @if (!refundsOnly) {
+        <label>{{ language.translate('Status') }}
+          <select name="status" [(ngModel)]="status" (ngModelChange)="load(0)" [disabled]="loading() || !!busy()">
+            <option value="all">{{ language.translate('All') }}</option>
+            <option value="paid">{{ language.translate('Paid') }}</option>
+            <option value="in-progress">{{ language.translate('In progress') }}</option>
+            <option value="refunded">{{ language.translate('Refunded') }}</option>
+          </select>
+        </label>
+      }
+      <button class="button outline" type="submit" [disabled]="loading() || !!busy()">{{ language.translate('Search') }}</button>
+    </form>
     <div class="order-history">
       @for(order of orders(); track order.id) {
         <article class="panel order-record">
           <div class="order-header">
-            <div><h2>{{ language.translate(statusLabel(order,!refundsOnly)) }}</h2><small>{{order.createdAt | date:'medium':undefined:language.locale()}}</small></div>
+            <div>
+              <h2>{{order.liveSession?.title || order.items[0]?.title || order.orderNumber}}
+                @if (order.items.length > 1) { <small>+{{order.items.length - 1}}</small> }
+              </h2>
+              <small>{{order.createdAt | date:'medium':undefined:language.locale()}} · {{ language.translate(statusLabel(order,!refundsOnly)) }}</small>
+            </div>
             @if(order.payment && (paid(order) || inProgress(order))) {
               <strong>{{order.payment.currency}}&nbsp;{{order.payment.amount | currency:order.payment.currency:''}}</strong>
             } @else { <strong>{{order.currency}}&nbsp;{{order.amount | currency:order.currency:''}}</strong> }
@@ -96,10 +130,27 @@
             }
           </div>
           <ng-container [ngTemplateOutlet]="support" [ngTemplateOutletContext]="{$implicit:order}" />
+          <details class="order-details" (toggle)="loadDetails(order,$event)">
+            <summary>{{ language.translate('Order details') }}</summary>
+            @if (details()[order.id]; as attempts) {
+              <ul>
+                @for (attempt of attempts; track attempt.id) {
+                  <li>{{ language.translate(providerLabel(attempt.provider)) }} · {{ attempt.createdAt | date:'medium':undefined:language.locale() }}
+                    · {{attempt.currency}}&nbsp;{{attempt.amount | currency:attempt.currency:''}} · {{language.translate(paymentStatusLabel(attempt.status))}}</li>
+                } @empty { <li>{{ language.translate('No payment attempts yet.') }}</li> }
+              </ul>
+            }
+          </details>
         </article>
-      } @empty { @if(!loading() && !error()){<p>{{ language.translate(refundsOnly ? 'No paid orders yet.' : 'No orders yet.') }}</p>} }
+      } @empty { @if(!loading() && !error()){<p>{{ language.translate(search.trim() || status !== 'all' ? 'No orders match your filters.' : refundsOnly ? 'No paid orders yet.' : 'No orders yet.') }}</p>} }
     </div>
-    @if(hasMore()){<button class="button outline" type="button" [disabled]="loading() || !!busy()" (click)="load(true)">{{ language.translate('Load more orders') }}</button>}
+    @if(total()){
+      <nav class="history-pagination" [attr.aria-label]="language.translate('Order history pages')">
+        <button class="button outline" type="button" [disabled]="!page() || loading() || !!busy()" (click)="load(page()-1)">{{ language.translate('Previous') }}</button>
+        <span role="status">{{ language.translate('Showing {start}–{end} of {total} orders', {start:page()*10+1,end:page()*10+orders().length,total:total()}) }}</span>
+        <button class="button outline" type="button" [disabled]="!hasMore() || loading() || !!busy()" (click)="load(page()+1)">{{ language.translate('Next') }}</button>
+      </nav>
+    }
   }
 </section>
 
@@ -116,7 +167,7 @@
       @if(supportRequest(order,kind); as request) {
         <p role="status">{{ language.translate(kind === 'refund' ? refundStatus(request.status) : 'Cancellation request sent.') }}</p>
         @if(request.status === 'refunded' && order.payment; as payment) {
-          <p>{{payment.currency}}&nbsp;{{payment.amount | currency:payment.currency:''}} · {{providerLabel(payment.provider)}}
+          <p>{{payment.currency}}&nbsp;{{payment.amount | currency:payment.currency:''}} · {{language.translate(providerLabel(payment.provider))}}
             @if(request.refundedAt){ · {{request.refundedAt | date:'mediumDate':undefined:language.locale()}} }
           </p>
           @if(request.refundReference) { <p>{{ language.translate('Provider confirmation reference') }} {{request.refundReference}}</p> }

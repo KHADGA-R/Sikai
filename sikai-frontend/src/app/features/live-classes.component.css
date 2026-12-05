@@ -72,3 +72,7 @@
 .slot-meta { gap:3px 12px; font-size:.875rem; color:#394659; }
 .teacher-list .teacher-card .subject-label, .teacher-list .teacher-card small { font-size:.9375rem; }
 @media(max-width:740px) { .availability-panel .slot-list { max-height:none; } }
+.class-history-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .75rem; margin-block: 1rem; }
+.live-page .class-history-controls label { gap: .35rem; margin: 0; }
+.class-history-controls [aria-pressed="true"] { background: #e5f1ed; border-color: #527c70; }
+.booking-list .series-group > .booking-card { margin-top: .75rem; }

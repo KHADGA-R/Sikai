@@ -30,12 +30,13 @@ test('a student books a campaign demo and can rebook after cancelling', async ({
   expect((await request.patch(convert,{headers:student.headers,data:demo})).status()).toBe(403);
   expect((await request.patch(convert,{headers:teacher.headers,data:demo})).status()).toBe(200);
   await publish(start+120*60*1000,false);
-  await page.goto('/demo-classes?subject=Music&utm_campaign=music-launch');
+  await page.goto('/?utm_campaign=music-launch');
+  await page.getByRole('link',{name:'Book a free demo',exact:true}).click();
+  await expect(page).toHaveURL(/\/demo-classes\?utm_campaign=music-launch$/);
   await expect(page.getByRole('heading',{name:'Book a free demo'})).toBeVisible();
-  await page.getByRole('button',{name:'View available times'}).click();
   const demos=page.locator('.slot-list button');
   await expect(demos).toHaveCount(2);
-  await demos.first().click();
+  await expect(demos.first()).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Log in to book'}).click();
   await page.getByPlaceholder('Email',{exact:true}).fill(student.email);
   await page.getByPlaceholder('Password',{exact:true}).fill(password);

@@ -42,7 +42,7 @@
         </select>
       </label>
     </div>
-    @if(tab() === 'bookings') { <a class="back" routerLink="/live-classes" [queryParams]="{view:'bookings'}">{{ language.translate('My Classes') }}</a> }
+    @if(tab() === 'bookings') { <a class="back" routerLink="/live-classes" [queryParams]="{view:'bookings'}" (click)="focusedSlot.set(null)">{{ language.translate('My Classes') }}</a> }
   } @else {
   <div class="section-heading"><div><span class="eyebrow purple">{{ language.translate("LEARN TOGETHER") }}</span><h1>{{ language.translate("Live Classes") }}</h1><p>{{auth.isInstructor() ? language.translate("Manage your classes and set times for your students.") : language.translate("A teacher you connect with. A time that works for you.")}}</p></div><label class="timezone">{{ language.translate("Show times in") }}<select [ngModel]="timezone()" (ngModelChange)="timezone.set($event); selectedSlot.set('')">@for(zone of timezones; track zone){<option [value]="zone">{{zone}}</option>}</select></label></div>
   <div class="demo-note">{{ language.translate("Book a class with a teacher, manage availability, and exchange messages. Classes and conversations are saved on the server.") }}</div>
@@ -56,9 +56,6 @@
       <button [class.active]="tab() === 'bookings'" (click)="changeTab('bookings')">{{ language.translate("My classes") }}</button>
     }
   </div>
-  @if (!auth.isInstructor()) {
-    <p><a class="button outline" routerLink="/demo-classes">{{ language.translate('Book a free demo') }}</a></p>
-  }
   }
   }
   @if(error() || live.error()){<div class="error-note" role="alert">{{ language.translate(error() || live.error()) }}</div>}
@@ -68,7 +65,8 @@
   @if(tab() === 'browse'){
     @if(rescheduling()){<div class="reschedule-note">{{ language.translate("Rescheduling an existing class.") }} <button class="button outline" (click)="cancelReschedule()">{{ language.translate("Keep original booking") }}</button></div>}
     <div class="teacher-filters"><input [attr.aria-label]="language.translate('Search teachers')" [placeholder]="language.translate('Search teacher, subject, or language')" [ngModel]="query()" (ngModelChange)="query.set($event)" /><select [attr.aria-label]="language.translate('Filter teachers by subject')" [ngModel]="subject()" (ngModelChange)="subject.set($event); selectedSlot.set(''); teacherId.set('')"><option value="All">{{ language.translate("All subjects") }}</option>@for(c of categories; track c){<option [value]="c">{{c}}</option>}</select></div>
-    <div class="live-layout"><div class="teacher-list">@for(teacher of teachers(); track teacher.id){<article class="panel teacher-card" [class.chosen]="teacherId() === teacher.id"><div class="teacher-identity">@if(teacher.photoUrl){<img class="teacher-photo compact" [src]="teacher.photoUrl" [alt]="teacher.name + ' profile picture'" />}<div><span class="subject-label">{{teacher.subject}}</span><h2>{{teacher.name}}</h2></div></div><p>{{teacher.bio}}</p><small>{{ language.translate("Teaching languages:") }} {{teacher.languages}}</small>@if(teacher.ownerId === auth.user()?.id){<p>{{ language.translate("This is your teacher profile.") }}</p>}@else{<button class="button outline" (click)="chooseTeacher(teacher.id)">{{ language.translate("View available times") }}</button>}</article>}@empty{<div class="panel"><h2>{{ language.translate(browseDemos() ? 'No free demos available' : 'No teachers found') }}</h2><p>{{ language.translate(browseDemos() ? 'Try another subject or check back for new demo times.' : 'Try another subject or search term.') }}</p></div>}</div>
+    <div class="live-layout"><div class="teacher-list">@for(teacher of teachers(); track teacher.id){<article class="panel teacher-card" [class.chosen]="selectedTeacher()?.id === teacher.id"><div class="teacher-identity">@if(teacher.photoUrl){<img class="teacher-photo compact" [src]="teacher.photoUrl" [alt]="teacher.name + ' profile picture'" />}<div><span class="subject-label">{{teacher.subject}}</span><h2>{{teacher.name}}</h2></div></div><p>{{teacher.bio}}</p><small>{{ language.translate("Teaching languages:") }} {{teacher.languages}}</small>@if(teacher.ownerId === auth.user()?.id){<p>{{ language.translate("This is your teacher profile.") }}</p>}@else{<button class="button outline" (click)="chooseTeacher(teacher.id)">{{ language.translate("View available times") }}</button>}</article>}@empty{<div class="panel"><h2>{{ language.translate(browseDemos() ? 'No free demos available' : 'No teachers found') }}</h2><p>{{ language.translate(browseDemos() ? 'Try another subject or check back for new demo times.' : 'Try another subject or search term.') }}</p>@if(demoPage){<a class="button outline" routerLink="/live-classes">{{language.translate('View all live classes')}}</a>}</div>}</div>
+      @if (!demoPage || selectedTeacher()) {
       <aside class="panel availability-panel">
         @if(selectedTeacher(); as teacher){
           <span class="eyebrow purple">{{ language.translate("CHOOSE YOUR TIME") }}</span>
@@ -79,7 +77,7 @@
           <div class="slot-list">
             @for(slot of slots(); track slot.id){
               @let title = slot.paidTitle || slot.cohortTitle || slot.sessionTitle;
-              <button type="button" [class.selected]="selectedSlot() === slot.id" [attr.aria-pressed]="selectedSlot() === slot.id"
+              <button type="button" [class.selected]="activeSlot()?.id === slot.id" [attr.aria-pressed]="activeSlot()?.id === slot.id"
                 (click)="chooseSlot(slot.id)" [disabled]="busy()">
                 <span class="slot-heading">
                   <strong>{{title || when(slot.start)}}</strong>
@@ -116,6 +114,7 @@
           <p class="booking-note">{{ language.translate(demoPage ? 'Choose a demo time, then sign in to confirm your seat.' : 'Select a time to log in and book.') }}</p>
         }
       }@else{<h2>{{ language.translate("Make time for something new") }}</h2><p>{{ language.translate("Choose a teacher to see available times. All times appear in your selected timezone.") }}</p>}</aside>
+      }
     </div>
   }
   @if(aboutPage && auth.isInstructor()){
@@ -213,6 +212,9 @@
   @if(adminScheduling){
     <section class="panel published-slots" aria-labelledby="platform-schedule-heading">
       <h2 id="platform-schedule-heading">{{language.translate('Sikai class schedule')}}</h2>
+      @if (!adminScheduleError()) {
+        <button class="button outline" type="button" [disabled]="adminScheduleLoading() || busy()" (click)="loadPlatformSchedule()">{{language.translate('Refresh schedule')}}</button>
+      }
       @if(adminScheduleError(); as problem){
         <p class="error-note" role="alert">{{language.translate(problem)}}</p>
         <button class="button outline" type="button" (click)="loadPlatformSchedule()">{{language.translate('Retry')}}</button>
@@ -226,6 +228,12 @@
               <span>{{language.translate('Taught by {teacher}', {teacher:teacherName(slot.teacherId)})}}</span>
               <span>{{when(slot.start)}} · {{language.translate(slot.subject || '')}}</span>
               @if(slot.cohortId){<span>{{language.translate('Weekly series')}}</span>}
+              @if(slot.teacherEmailStatus; as status) {
+                <span>{{language.translate(status === 'sent' ? 'Teacher email sent' : !slot.teacherEmailEnabled ? 'Teacher email delivery disabled' : status === 'failed' ? 'Teacher email failed' : 'Teacher email queued')}}</span>
+                @if (status === 'failed' && slot.teacherEmailEnabled && slot.start > now()) {
+                  <button class="button outline" type="button" [disabled]="busy() || adminScheduleLoading()" (click)="retryTeacherEmail(slot)">{{language.translate('Retry teacher email')}}</button>
+                }
+              }
               @if(slot.paidPrice){<app-course-price [course]="{price:slot.paidPrice,isFree:false,offerPrice:slot.offerPrice,offerEndsAt:slot.offerEndsAt}" [perStudent]="(slot.capacity ?? 1) > 1" />}
             </div>
             <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
@@ -263,39 +271,120 @@
                   <button class="button outline" [disabled]="busy()" (click)="updateMeeting(slot.id,seriesLink.value)">{{ language.translate("Update link") }}</button>
                 </details>
               }
-              @let students = roster(slot.id);
-              <details class="series-roster">
-                <summary>{{ language.translate('Roster and attendance ({count})', {count:students.length}) }}</summary>
-                @for(student of students; track student.id){
-                  <div class="series-student">
-                    <span>{{student.studentName}}<small>{{student.joinedAt ? 'Opened classroom at ' + when(student.joinedAt) : language.translate("No classroom entry recorded")}}</small></span>
-                    @if(slot.start <= now()){
-                      <label>Attendance for {{student.studentName}}
-                        <select [disabled]="busy()" [ngModel]="student.attendance ?? ''" (ngModelChange)="markAttendance(student,$event)">
-                          <option value="">{{ language.translate("Use classroom entry") }}</option><option value="present">{{ language.translate("Present") }}</option>
-                          <option value="absent">{{ language.translate("Absent") }}</option><option value="excused">{{ language.translate("Excused") }}</option>
-                        </select>
-                      </label>
-                    }
-                  </div>
-                } @empty {<p>{{ language.translate("No students enrolled for this session.") }}</p>}
-              </details>
+              <ng-container [ngTemplateOutlet]="classRoster" [ngTemplateOutletContext]="{ $implicit: slot }" />
             </div>
           }
         </details>
       }
     </section>
   }
+  <ng-template #bookingConversation let-booking>
+        <details class="class-messages"><summary>{{ language.translate('Lesson conversation ({count})', {count:booking.messages.length}) }}</summary><p class="booking-note">{{ language.translate("Messages are shared with the other participant and refresh automatically.") }}</p>@for(message of booking.messages; track message.id){<div class="class-message"><strong>{{message.senderName}}</strong><small>{{when(message.sentAt)}}</small><p>{{message.text}}</p></div>}@empty{<p>{{ language.translate("Introduce yourself or ask a question about your lesson.") }}</p>}<label>{{ language.translate("Message") }}<textarea [(ngModel)]="messageDrafts[booking.id]" maxlength="500" rows="2" [placeholder]="language.translate('Share a question, preparation tip, or follow-up')"></textarea></label><button class="button outline" [disabled]="busy()" (click)="send(booking.id)">{{ language.translate("Send message") }}</button></details>
+  </ng-template>
+
+  <ng-template #classRoster let-slot>
+    @let students = roster(slot.id);
+    <details class="series-roster">
+      <summary>{{ language.translate('Roster and attendance ({count})', {count:students.length}) }}</summary>
+      @for(student of students; track student.id){
+        <div class="series-student">
+          <span>{{student.studentName}}<small>{{student.joinedAt ? 'Opened classroom at ' + when(student.joinedAt) : language.translate("No classroom entry recorded")}}</small></span>
+          @if(student.goals){<p>{{student.goals}}</p>}
+          @if (slot.start > now()) {
+            <button class="button outline" (click)="calendar(student,slot)">{{language.translate('Add to calendar')}}</button>
+            @if (!slot.paidPrice) { <button class="button outline" [disabled]="busy()" (click)="cancel(student)">{{language.translate('Cancel booking')}}</button> }
+          }
+          <ng-container [ngTemplateOutlet]="bookingConversation" [ngTemplateOutletContext]="{ $implicit: student }" />
+          @if(slot.start <= now()){
+            <label>Attendance for {{student.studentName}}
+              <select [disabled]="busy()" [ngModel]="student.attendance ?? ''" (ngModelChange)="markAttendance(student,$event)">
+                <option value="">{{ language.translate("Use classroom entry") }}</option><option value="present">{{ language.translate("Present") }}</option>
+                <option value="absent">{{ language.translate("Absent") }}</option><option value="excused">{{ language.translate("Excused") }}</option>
+              </select>
+            </label>
+          }
+        </div>
+      } @empty {<p>{{ language.translate("No students enrolled for this session.") }}</p>}
+    </details>
+  </ng-template>
+
+  <ng-template #teacherSession let-slot>
+    <article class="panel booking-card">
+      <h3>{{slot.paidTitle || slot.cohortTitle || slot.sessionTitle || language.translate(slot.subject || 'Live class')}}</h3>
+      @if (slot.platformOrganized) { <small class="platform-class">{{language.translate('Organized by Sikai')}}</small> }
+      <p>{{when(slot.start)}} &middot; {{language.translate('{count} booked', {count:roster(slot.id).length})}}</p>
+      <div class="booking-actions">
+        <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: slot, label: 'Start class' }" />
+        @if (showWhiteboard(slot)) {
+          <a class="button outline" [routerLink]="['/live-classes',slot.id,'whiteboard']">{{ language.translate('Open whiteboard') }}</a>
+        }
+      </div>
+      <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: slot }" />
+      <ng-container [ngTemplateOutlet]="classRoster" [ngTemplateOutletContext]="{ $implicit: slot }" />
+      @if (!slot.closed && slot.end <= now()) {
+        <details class="series-roster" (toggle)="loadActivityResults(slot,$event)">
+          <summary>{{language.translate('Activity results')}}</summary>
+          @let review = activityResults()[slot.id];
+          @let result = review?.result;
+          @if (review?.error) {
+            <p role="alert">{{language.translate('Could not load activity results. Reopen to retry.')}}</p>
+          } @else if (!result) {
+            <p role="status">{{language.translate('Loading activity results…')}}</p>
+          } @else if (result?.summary; as summary) {
+            <h4>{{result?.activity?.title}}</h4>
+            <p>{{language.translate('{correct} of {submitted} submissions had every card correct.',{correct:summary.allCorrect,submitted:summary.submitted})}}</p>
+            @if (summary.mostMissed.length) {
+              <strong>{{language.translate('Most-missed targets')}}</strong>
+              <ul>@for (target of summary.mostMissed; track target.label) {<li>{{target.label}} · {{target.count}}</li>}</ul>
+            }
+            <ul>@for (student of result?.progress ?? []; track student.studentId) {
+              @if (student.state === 'finished') { <li>{{student.studentName}} · {{student.correct}} / {{student.total}}</li> }
+            }</ul>
+          } @else {
+            <p>{{language.translate('No activity results for this class.') }}</p>
+          }
+        </details>
+      }
+    </article>
+  </ng-template>
+
   @if(tab() === 'bookings'){
     <h2 class="bookings-heading">{{ language.translate("My classes") }}</h2>
+    @if (!focusedSlot() && auth.isInstructor() && hasPersonalBookings()) {
+      <label>{{language.translate('Show classes')}}
+        <select [ngModel]="personalClasses()" (ngModelChange)="personalClasses.set($event); classPage.set(0)">
+          <option [ngValue]="false">{{language.translate('Classes I teach')}}</option>
+          <option [ngValue]="true">{{language.translate('Classes I booked')}}</option>
+        </select>
+      </label>
+    }
     @if (!focusedSlot()) {
-    @for(cohort of studentCohorts(); track cohort.id){<div class="panel series-calendar"><strong>{{cohort.title}}</strong><button class="button outline" (click)="seriesCalendar(cohort.id)">{{ language.translate("Add series to calendar") }}</button></div>}
+      <div class="class-history-controls" role="group" [attr.aria-label]="language.translate('Class history')">
+        <button class="button outline" type="button" [attr.aria-pressed]="classPeriod() === 'upcoming'" (click)="classPeriod.set('upcoming'); classPage.set(0)">{{language.translate('Upcoming')}}</button>
+        <button class="button outline" type="button" [attr.aria-pressed]="classPeriod() === 'past'" (click)="classPeriod.set('past'); classPage.set(0)">{{language.translate('Past classes')}}</button>
+        @if (managingClasses()) {
+          <label>{{language.translate('Subject')}} <select [ngModel]="classSubject()" (ngModelChange)="classSubject.set($event); classPage.set(0)"><option value="">{{language.translate('All subjects')}}</option>@for(subject of categories; track subject){<option [value]="subject">{{language.translate(subject)}}</option>}</select></label>
+          <label>{{language.translate('Date')}} <input type="date" [ngModel]="classDate()" (ngModelChange)="classDate.set($event); classPage.set(0)" /></label>
+        }
+      </div>
+    }
+    @if (!focusedSlot() && classPeriod() === 'upcoming') {
+    @if (managingClasses()) {
+      @if (nextTeachingSession(); as next) {
+        <section class="panel booking-countdown">
+          <div><h3>{{language.translate(next.start > now() ? 'Next live class' : 'Current live class')}}</h3>
+            <p>{{next.paidTitle || next.cohortTitle || next.sessionTitle || language.translate(next.subject || 'Live class')}} &middot; {{when(next.start)}} &middot; {{language.translate('{count} booked',{count:roster(next.id).length})}}</p>
+          </div>
+          <ng-container [ngTemplateOutlet]="classJoin" [ngTemplateOutletContext]="{ $implicit: next, label: 'Start class' }" />
+        </section>
+      }
+    } @else {
     @if(nextBooking(); as next) {
       @let upcoming = next.slot;
       <section class="panel booking-countdown" aria-labelledby="next-live-class">
         <div>
           <h3 id="next-live-class">{{ upcoming.start > now() ? language.translate("Next live class") : language.translate("Current live class") }}</h3>
-          <p>{{upcoming.paidTitle || upcoming.cohortTitle || upcoming.sessionTitle || teacherName(upcoming.teacherId)}} &middot; {{when(upcoming.start)}}</p>
+          <p>{{upcoming.paidTitle || upcoming.cohortTitle || upcoming.sessionTitle || language.translate('Live class')}} &middot; {{teacherName(upcoming.teacherId)}} &middot; {{when(upcoming.start)}}</p>
         </div>
         <div class="booking-actions">
           @if(upcoming.start > now()){<div class="booking-countdown-time" role="timer">{{ language.translate("Starts in") }} <strong>{{countdown(upcoming.start)}}</strong></div>}
@@ -311,10 +400,12 @@
         </div>
       </section>
     }
-    } @else {
+    }
+    } @else if (focusedSlot()) {
       <p><button class="button outline" type="button" (click)="focusedSlot.set(null)">{{ language.translate("Show all bookings") }}</button></p>
     }
-    <div class="booking-list">@for(row of visibleBookings(); track row.booking.id){@if(row.slot; as slot){<article class="panel booking-card"><div class="booking-header"><div><span class="subject-label">{{language.translate(bookingStatus(slot, row.booking, now()))}}</span><h2>{{slot.paidTitle || slot.cohortTitle || slot.sessionTitle || teacherName(slot.teacherId)}}</h2>@if(slot.demoSubject){<p><strong>{{language.translate('Free demo')}}</strong> · {{language.translate(slot.demoSubject)}} · {{slot.demoLevel}}</p>}<p>{{when(slot.start)}} &middot; {{ language.translate('{count} minutes', {count:(slot.end-slot.start)/60000}) }}</p><small>{{(slot.capacity ?? 1) > 1 ? language.translate("Group class") : language.translate("One-to-one lesson")}} · {{ language.translate('Student: {name}', {name:row.booking.studentName}) }}</small></div></div>@if(row.booking.goals){<div class="learning-goals"><strong>{{ language.translate("Learning goals") }}</strong><p>{{row.booking.goals}}</p></div>}
+    <ng-template #studentSession let-row>
+@if(row.slot; as slot){<article class="panel booking-card"><div class="booking-header"><div><span class="subject-label">{{language.translate(bookingStatus(slot, row.booking, now()))}}</span><h2>{{slot.paidTitle || slot.cohortTitle || slot.sessionTitle || teacherName(slot.teacherId)}}</h2>@if(slot.demoSubject){<p><strong>{{language.translate('Free demo')}}</strong> · {{language.translate(slot.demoSubject)}} · {{slot.demoLevel}}</p>}<p>{{when(slot.start)}} &middot; {{ language.translate('{count} minutes', {count:(slot.end-slot.start)/60000}) }}</p><small>{{(slot.capacity ?? 1) > 1 ? language.translate("Group class") : language.translate("One-to-one lesson")}} · {{ language.translate('Student: {name}', {name:row.booking.studentName}) }}</small></div></div>@if(row.booking.goals){<div class="learning-goals"><strong>{{ language.translate("Learning goals") }}</strong><p>{{row.booking.goals}}</p></div>}
       @if(slot.demoSubject && slot.teacherId === myTeacher()?.id && row.booking.status === 'confirmed' && slot.start <= now()){
         <label>{{ language.translate('Attendance') }}
           <select [disabled]="busy()" [ngModel]="row.booking.attendance ?? ''" (ngModelChange)="markAttendance(row.booking,$event)">
@@ -339,8 +430,54 @@
           <a class="button outline" [routerLink]="['/live-classes', slot.id, 'whiteboard']">{{ language.translate("Open whiteboard") }}</a>
         }
       </div>
-        <details class="class-messages"><summary>{{ language.translate('Lesson conversation ({count})', {count:row.booking.messages.length}) }}</summary><p class="booking-note">{{ language.translate("Messages are shared with the other participant and refresh automatically.") }}</p>@for(message of row.booking.messages; track message.id){<div class="class-message"><strong>{{message.senderName}}</strong><small>{{when(message.sentAt)}}</small><p>{{message.text}}</p></div>}@empty{<p>{{ language.translate("Introduce yourself or ask a question about your lesson.") }}</p>}<label>{{ language.translate("Message") }}<textarea [(ngModel)]="messageDrafts[row.booking.id]" maxlength="500" rows="2" [placeholder]="language.translate('Share a question, preparation tip, or follow-up')"></textarea></label><button class="button outline" [disabled]="busy()" (click)="send(row.booking.id)">{{ language.translate("Send message") }}</button></details>
+        <ng-container [ngTemplateOutlet]="bookingConversation" [ngTemplateOutletContext]="{ $implicit: row.booking }" />
       }
-    </article>}}@empty{<div class="empty full"><h2>{{auth.isInstructor() ? language.translate("No classes yet") : language.translate("No bookings yet")}}</h2><p>{{auth.isInstructor() ? 'Set your availability so students can book a class with you.' : 'Choose a teacher and an available time to book your first class.'}}</p>@if(auth.isInstructor()){<button class="button primary" (click)="changeTab('teach')">{{ language.translate("Set availability") }}</button>}@else{<button class="button primary" (click)="changeTab('browse')">{{ language.translate("Find a teacher") }}</button>}</div>}</div>
+    </article>}
+    </ng-template>
+    <div class="booking-list">
+      @if (managingClasses()) {
+        @for (group of teacherClassGroups().slice(classOffset(),classOffset()+classPageSize()); track group[0].id) {
+          @if (!focusedSlot() && classPeriod() === 'upcoming' && group[0].cohortId) {
+            <details class="panel series-group">
+              <summary><strong>{{group[0].cohortTitle || language.translate('Weekly series')}}</strong> ? {{when(group[0].start)}} &middot; {{language.translate('View all dates')}}</summary>
+              @for (slot of group; track slot.id) {
+                <ng-container [ngTemplateOutlet]="teacherSession" [ngTemplateOutletContext]="{ $implicit: slot }" />
+              }
+            </details>
+          } @else {
+            <ng-container [ngTemplateOutlet]="teacherSession" [ngTemplateOutletContext]="{ $implicit: group[0] }" />
+          }
+        }
+      } @else {
+        @for (group of studentClassGroups().slice(classOffset(),classOffset()+classPageSize()); track group[0].slot!.id) {
+          @if (!focusedSlot() && classPeriod() === 'upcoming' && group[0].slot?.cohortId; as seriesId) {
+            <details class="panel series-group">
+              <summary><strong>{{group[0].slot?.cohortTitle || language.translate('Weekly series')}}</strong> ? {{when(group[0].slot!.start)}} &middot; {{language.translate('View all dates')}}</summary>
+              <button class="button outline" type="button" (click)="seriesCalendar(seriesId)">{{ language.translate('Add series to calendar') }}</button>
+              @for (row of group; track row.booking.id) {
+                <ng-container [ngTemplateOutlet]="studentSession" [ngTemplateOutletContext]="{ $implicit: row }" />
+              }
+            </details>
+          } @else {
+            <ng-container [ngTemplateOutlet]="studentSession" [ngTemplateOutletContext]="{ $implicit: group[0] }" />
+          }
+        }
+      }
+      @if (!classCount()) {
+        <div class="empty full">
+          <h2>{{language.translate(focusedSlot() ? 'Class not found' : classPeriod() === 'past' ? 'No past classes' : 'No upcoming classes')}}</h2>
+          @if (!focusedSlot() && classPeriod() === 'upcoming' && (!managingClasses() || !classSubject() && !classDate())) {
+            <button class="button primary" (click)="changeTab(managingClasses() ? 'teach' : 'browse')">{{language.translate(managingClasses() ? 'Set availability' : 'Find a teacher')}}</button>
+          }
+        </div>
+      }
+    </div>
+    @if (!focusedSlot() && classCount() > classPageSize()) {
+      <nav class="class-history-controls" [attr.aria-label]="language.translate('Class pages')">
+        <button class="button outline" [disabled]="!currentClassPage()" (click)="classPage.set(currentClassPage()-1)">{{language.translate('Previous')}}</button>
+        <span role="status">{{language.translate('Page {page}',{page:currentClassPage()+1})}}</span>
+        <button class="button outline" [disabled]="classOffset()+classPageSize() >= classCount()" (click)="classPage.set(currentClassPage()+1)">{{language.translate('Next')}}</button>
+      </nav>
+    }
   }
 </section>

@@ -11,6 +11,18 @@ import { CourseOfferEditorComponent } from './course-offer-editor.component';
 import { ApiService } from '../core/api.service';
 import { Booking, isCurrentLiveSlot, latestCompletedSlotId, LIVE_CLASS_JOIN_LEAD_MS, LiveSlot, nextStudentClass, safeMeetingUrl, studentClassStatus } from '../core/live-classes';
 
+interface ClassActivityResult {
+  active: boolean;
+  activity?: {title: string};
+  summary?: {submitted: number; allCorrect: number; mostMissed: {label: string; count: number}[]};
+  progress?: {studentId: string; studentName: string; state: string; correct?: number; total?: number}[];
+}
+interface ClassActivityReview {
+  loading?: boolean;
+  error?: boolean;
+  result?: ClassActivityResult;
+}
+
 @Component({ standalone: true, imports: [FormsModule, RouterLink, NgTemplateOutlet, CurrencyPipe, CoursePriceComponent, CourseOfferEditorComponent], templateUrl: './live-classes.component.html', styleUrl: './live-classes.component.css' })
 export class LiveClassesComponent implements OnDestroy {
   readonly language = inject(LanguageService);
@@ -18,7 +30,7 @@ export class LiveClassesComponent implements OnDestroy {
   readonly aboutPage = this.route.snapshot.data['view'] === 'profile';
   readonly adminScheduling = this.route.snapshot.data['adminScheduling'] === true;
   private readonly api = inject(ApiService);
-  readonly platformSlots = signal<LiveSlot[]>([]);
+  readonly platformSlots = signal<(LiveSlot & {teacherEmailStatus?: 'queued' | 'sent' | 'failed';teacherEmailEnabled: boolean})[]>([]);
   readonly assignableTeachers = signal<{id:string; name:string; subject:string}[]>([]);
   readonly adminScheduleError = signal('');
   readonly adminScheduleLoading = signal(false);
@@ -63,6 +75,9 @@ export class LiveClassesComponent implements OnDestroy {
   readonly browseDemos = computed(() => !!this.replacingDemo() || (this.demoPage && !this.rescheduling()));
   readonly openDemos = computed(() => this.live.state().slots.filter(slot => !slot.closed && slot.demoSubject &&
     slot.start > this.now() && (slot.seatsRemaining ?? 1) > 0 &&
+    slot.teacherId !== this.myTeacher()?.id &&
+    !this.live.state().bookings.some(booking => booking.slotId === slot.id &&
+      booking.studentId === this.auth.user()?.id && booking.status === 'confirmed') &&
     (this.replacingDemo() ? slot.demoSubject === this.replacingDemo() : this.subject() === 'All' || slot.demoSubject === this.subject())));
   readonly teachers = computed(() => this.live.state().teachers.filter(teacher => {
     const demos = this.browseDemos() || this.allOfferings ? this.openDemos().filter(slot => slot.teacherId === teacher.id) : [];
@@ -73,13 +88,21 @@ export class LiveClassesComponent implements OnDestroy {
     const keywords = [teacher.name,teacher.subject,teacher.languages,...subjects,...demos.map(slot => slot.demoSubject)].join(' ');
     return matches && keywords.toLowerCase().includes(this.query().trim().toLowerCase());
   }));
-  readonly selectedTeacher = computed(() => this.live.state().teachers.find(t => t.id === this.teacherId()));
+  readonly selectedTeacher = computed(() => {
+    const selected = this.live.state().teachers.find(teacher => teacher.id === this.teacherId());
+    if (!this.demoPage || this.rescheduling()) return selected;
+    const matches = this.teachers();
+    if (selected && matches.includes(selected)) return selected;
+    const earliest = this.openDemos().filter(slot => matches.some(teacher => teacher.id === slot.teacherId))
+      .reduce<LiveSlot | undefined>((first, slot) => !first || slot.start < first.start ? slot : first, undefined);
+    return matches.find(teacher => teacher.id === earliest?.teacherId);
+  });
   readonly availableSlots = computed(() => {
     const state = this.live.state();
     const mine = new Set(state.bookings.filter(b => b.studentId === this.auth.user()?.id && b.status === 'confirmed').map(b => b.slotId));
     const enrolledSeries = new Set(state.bookings.filter(b => b.studentId === this.auth.user()?.id)
       .map(booking => state.slots.find(slot => slot.id === booking.slotId)?.cohortId));
-    return state.slots.filter(slot => !slot.closed && slot.teacherId === this.teacherId() && slot.start > this.now() &&
+    return state.slots.filter(slot => !slot.closed && slot.teacherId === this.selectedTeacher()?.id && slot.start > this.now() &&
       (slot.seatsRemaining ?? 1) > 0 && !mine.has(slot.id) &&
       (this.browseDemos() ? this.openDemos().includes(slot) : slot.demoSubject
         ? this.allOfferings && this.openDemos().includes(slot)
@@ -97,12 +120,75 @@ export class LiveClassesComponent implements OnDestroy {
       return true;
     });
   });
-  readonly activeSlot = computed(() => this.slots().find(slot => slot.id === this.selectedSlot()));
+  readonly activeSlot = computed(() => {
+    const id = this.selectedSlot();
+    const slots = this.slots();
+    if (id) return slots.find(slot => slot.id === id);
+    return this.demoPage && !this.rescheduling() ? slots[0] : undefined;
+  });
   readonly mySlots = computed(() => this.live.state().slots.filter(s => !s.closed && !s.cohortId && s.teacherId === this.myTeacher()?.id && s.end > this.now()).sort((a,b) => a.start - b.start));
   readonly bookings = computed(() => this.live.state().bookings.filter(b => b.studentId === this.auth.user()?.id || this.live.state().slots.some(s => s.id === b.slotId && s.teacherId === this.myTeacher()?.id)).map(b => ({ booking: b, slot: this.live.state().slots.find(s => s.id === b.slotId) })).filter(row => !!row.slot).sort((a,b) => b.slot!.start - a.slot!.start));
-  readonly focusedSlot = signal(this.route.snapshot.queryParamMap.get('focusSlot'));
-  readonly visibleBookings = computed(() => this.focusedSlot()
-    ? this.bookings().filter(row => row.slot?.id === this.focusedSlot()) : this.bookings());
+  readonly focusedSlot = signal(this.route.snapshot.paramMap.get('slotId') ?? this.route.snapshot.queryParamMap.get('focusSlot'));
+  readonly classPeriod = signal<'upcoming' | 'past'>('upcoming');
+  readonly personalClasses = signal(false);
+  readonly hasPersonalBookings = computed(() => this.bookings().some(row => row.booking.studentId === this.auth.user()?.id));
+  readonly managingClasses = computed(() => this.auth.isInstructor() && !this.personalClasses()
+    && !this.bookings().some(row => row.slot?.id === this.focusedSlot() && row.booking.studentId === this.auth.user()?.id));
+  readonly classPage = signal(0);
+  readonly classSubject = signal('');
+  readonly classDate = signal('');
+  readonly activityResults = signal<Partial<Record<string, ClassActivityReview>>>({});
+  readonly classPageSize = computed(() => this.managingClasses() || this.classPeriod() === 'past' ? 10 : 5);
+  readonly studentClassGroups = computed(() => {
+    const focus = this.focusedSlot();
+    const upcoming = this.classPeriod() === 'upcoming';
+    const rows = this.bookings().filter(row => row.booking.studentId === this.auth.user()?.id &&
+      (focus ? row.slot!.id === focus : upcoming === (row.slot!.end > this.now() && !row.slot!.closed && row.booking.status === 'confirmed')));
+    if (upcoming && !focus) rows.sort((a,b) => a.slot!.start - b.slot!.start);
+    return this.groupClasses(rows, row => row.slot!, upcoming && !focus);
+  });
+  readonly teacherSessions = computed(() => this.live.state().slots.filter(slot => slot.teacherId === this.myTeacher()?.id));
+  readonly nextTeachingSession = computed(() => this.teacherSessions()
+    .filter(slot => !slot.closed && slot.end > this.now() && this.roster(slot.id).length)
+    .sort((a,b) => a.start - b.start)[0]);
+  readonly teacherClassGroups = computed(() => {
+    const upcoming = this.classPeriod() === 'upcoming';
+    const focus = this.focusedSlot();
+    const date = this.classDate();
+    const dateFormat = new Intl.DateTimeFormat('sv-SE',{timeZone:this.timezone(),year:'numeric',month:'2-digit',day:'2-digit'});
+    const slots = this.teacherSessions().filter(slot => focus ? slot.id === focus :
+      upcoming === (!slot.closed && slot.end > this.now()) &&
+      (!this.classSubject() || slot.subject === this.classSubject()) &&
+      (!date || dateFormat.format(slot.start) === date));
+    slots.sort((a,b) => upcoming ? a.start-b.start : b.start-a.start);
+    return this.groupClasses(slots, slot => slot, upcoming && !focus);
+  });
+  readonly classCount = computed(() => this.managingClasses() ? this.teacherClassGroups().length : this.studentClassGroups().length);
+  readonly currentClassPage = computed(() => Math.min(this.classPage(), Math.max(0, Math.ceil(this.classCount()/this.classPageSize())-1)));
+  readonly classOffset = computed(() => this.currentClassPage()*this.classPageSize());
+
+  private groupClasses<T>(rows: T[], getSlot: (row: T) => LiveSlot, groupSeries: boolean): T[][] {
+    const groups = new Map<string,T[]>();
+    for (const row of rows) {
+      const slot = getSlot(row);
+      const key = groupSeries && slot.cohortId ? `series:${slot.cohortId}` : `slot:${slot.id}`;
+      const group = groups.get(key) ?? [];
+      group.push(row);
+      groups.set(key,group);
+    }
+    return [...groups.values()];
+  }
+
+  async loadActivityResults(slot: LiveSlot, event: Event): Promise<void> {
+    if (!(event.target as HTMLDetailsElement).open || this.activityResults()[slot.id]?.loading) return;
+    this.activityResults.update(results => ({...results,[slot.id]:{loading:true}}));
+    try {
+      const result = await this.api.request<ClassActivityResult>('GET', `/live-classes/slots/${encodeURIComponent(slot.id)}/activities`);
+      this.activityResults.update(results => ({...results,[slot.id]:{result}}));
+    } catch {
+      this.activityResults.update(results => ({...results,[slot.id]:{error:true}}));
+    }
+  }
   readonly myCohorts = computed(() => {
     const groups = new Map<string, { id: string; title: string; sessions: LiveSlot[] }>();
     for (const slot of this.live.state().slots) {
@@ -112,15 +198,6 @@ export class LiveClassesComponent implements OnDestroy {
       groups.set(group.id,group);
     }
     return [...groups.values()].map(group => ({...group, sessions: group.sessions.sort((a,b) => a.start - b.start)}));
-  });
-  readonly studentCohorts = computed(() => {
-    const cohorts = new Map<string,string>();
-    for (const {booking,slot} of this.bookings()) {
-      if (slot?.cohortId && slot.start > this.now() && booking.studentId === this.auth.user()?.id && booking.status === 'confirmed') {
-        cohorts.set(slot.cohortId,slot.cohortTitle ?? 'Weekly series');
-      }
-    }
-    return [...cohorts].map(([id,title]) => ({id,title}));
   });
   readonly nextBooking = computed(() => nextStudentClass(this.live.state(), this.auth.user()?.id, this.now()));
   readonly bookingStatus = studentClassStatus;
@@ -170,7 +247,7 @@ export class LiveClassesComponent implements OnDestroy {
     const params = this.route.snapshot.queryParamMap;
     const subject = this.categories.find(category => category === params.get('subject'));
     if (subject) this.subject.set(subject);
-    const view = this.aboutPage ? 'profile' : params.get('view');
+    const view = this.route.snapshot.data['view'] ?? params.get('view');
     if (this.demoPage) {
       this.tab.set('browse');
       const zone = this.timezones.find(option => option === params.get('zone'));
@@ -248,7 +325,7 @@ export class LiveClassesComponent implements OnDestroy {
   }
   signInForSlot(id: string): void {
     const returnUrl = this.router.serializeUrl(this.router.createUrlTree([this.demoPage?'/demo-classes':'/live-classes'],{
-      queryParams:{teacher:this.teacherId(),slot:id,subject:this.subject() === 'All'?null:this.subject(),show:this.allOfferings?'all':null,
+      queryParams:{teacher:this.selectedTeacher()?.id,slot:id,subject:this.subject() === 'All'?null:this.subject(),show:this.allOfferings?'all':null,
         zone:this.demoPage?this.timezone():null,utm_campaign:this.demoPage?this.campaign:null},
     }));
     void this.router.navigate(['/login'],{queryParams:{returnUrl}});
@@ -274,6 +351,10 @@ export class LiveClassesComponent implements OnDestroy {
       this.selectedSlot.set('');
       this.rescheduling.set('');
       this.goals = '';
+      this.classPeriod.set('upcoming');
+      this.classPage.set(0);
+      this.focusedSlot.set(null);
+      if (this.auth.isInstructor()) this.personalClasses.set(true);
       this.tab.set('bookings');
     }, slot.demoSubject ? 'Your free demo is confirmed.' : slot.cohortId ? 'You are enrolled in the series. Your upcoming sessions are in My classes.' : 'Your class is confirmed. Add it to your calendar or send your teacher a note.');
   }
@@ -342,7 +423,7 @@ export class LiveClassesComponent implements OnDestroy {
     try {
       const [teachers, slots] = await Promise.all([
         this.api.request<{id:string; name:string; subject:string}[]>('GET','/admin/live-classes/teachers'),
-        this.api.request<LiveSlot[]>('GET','/admin/live-classes'),
+        this.api.request<ReturnType<typeof this.platformSlots>>('GET','/admin/live-classes'),
       ]);
       this.assignableTeachers.set(teachers);
       this.platformSlots.set(slots);
@@ -351,6 +432,12 @@ export class LiveClassesComponent implements OnDestroy {
     } finally {
       this.adminScheduleLoading.set(false);
     }
+  }
+  async retryTeacherEmail(slot: LiveSlot): Promise<void> {
+    await this.action(async () => {
+      await this.api.request('POST',`/admin/live-classes/slots/${encodeURIComponent(slot.id)}/teacher-email/retry`);
+      await this.loadPlatformSchedule();
+    },'Teacher email queued again.');
   }
   setOfferingType(type: typeof this.offeringType): void {
     this.offeringType=type;

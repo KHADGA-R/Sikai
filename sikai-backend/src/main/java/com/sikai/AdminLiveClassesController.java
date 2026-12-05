@@ -9,11 +9,23 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/live-classes")
 public class AdminLiveClassesController {
     private final LiveService live;
+    private final TeacherClassAssignmentEmail email;
 
-    public AdminLiveClassesController(LiveService live) { this.live = live; }
+    public AdminLiveClassesController(LiveService live, TeacherClassAssignmentEmail email) {
+        this.live = live;
+        this.email = email;
+    }
 
     @GetMapping
-    public Object schedule(@AuthenticationPrincipal AuthService.User admin) { return live.platformSchedule(admin); }
+    public Object schedule(@AuthenticationPrincipal AuthService.User admin) {
+        var slots=live.platformSchedule(admin);
+        slots.forEach(slot -> slot.put("teacherEmailEnabled",email.enabled()));
+        return slots;
+    }
+
+    @PostMapping("/slots/{id}/teacher-email/retry")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retryEmail(@PathVariable String id) { email.retry(id); }
 
     @GetMapping("/teachers")
     public Object teachers(@AuthenticationPrincipal AuthService.User admin) { return live.assignableTeachers(admin); }

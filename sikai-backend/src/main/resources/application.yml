@@ -45,10 +45,16 @@ sikai:
       client-id: ${PAYPAL_CLIENT_ID:}
       client-secret: ${PAYPAL_CLIENT_SECRET:}
       api-url: ${PAYPAL_API_URL:https://api-m.sandbox.paypal.com}
+    stripe:
+      enabled: ${STRIPE_ENABLED:false}
+      live-mode: ${STRIPE_LIVE_MODE:false}
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
   cors-origins: ${CORS_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}
   token-hours: ${TOKEN_HOURS:24}
   upload-directory: ${UPLOAD_DIRECTORY:./uploads}
   email-enabled: ${EMAIL_ENABLED:false}
   email-from: ${EMAIL_FROM:no-reply@sikai.local}
+  email-frontend-url: ${EMAIL_FRONTEND_URL:${sikai.payments.frontend-url}}
   admin-email: ${ADMIN_EMAIL:}
   admin-password: ${ADMIN_PASSWORD:}

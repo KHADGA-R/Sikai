@@ -86,6 +86,10 @@ export class OrderCheckoutComponent {
         this.quote.update(q => q && {...q, status: 'completed'}); await this.refreshLearning();
       } else {
         const payment = await this.api.request<OrderPayment>('POST', `/checkout/orders/${this.id()}/payments`, {provider: this.provider(), expectedAmount: this.total(), expectedCurrency: this.currency(), billingCountry: this.billingCountry()});
+        if (payment.status === 'failed') {
+          await this.refreshAfterExpiredPayment();
+          return;
+        }
         this.quote.update(q => q && {...q, activeAttempt: payment.id, activeProvider: payment.provider, amount: payment.amount, currency: payment.currency});
         redirectToPayment(payment);
       }
@@ -105,8 +109,7 @@ export class OrderCheckoutComponent {
       if (payment.status === 'completed') {
         await this.finishPayment();
       } else if (payment.status === 'failed') {
-        this.quote.set(await this.loadQuote()); this.accepted.set(false);
-        this.message.set('Payment was cancelled or expired. Review your total before trying again.');
+        await this.refreshAfterExpiredPayment();
       } else this.message.set('Payment is not confirmed yet. Check its status before starting another payment.');
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'Unable to check payment.'); }
     finally { this.busy.set(false); }
@@ -120,12 +123,21 @@ export class OrderCheckoutComponent {
       if (payment.status === 'completed') {
         await this.finishPayment();
       } else if (payment.status === 'failed') {
-        this.quote.set(await this.loadQuote()); this.accepted.set(false);
-        this.message.set('The previous payment session expired or was cancelled. Review your total to start a fresh payment.');
+        await this.refreshAfterExpiredPayment();
       } else redirectToPayment(payment);
     }
     catch (e) { this.error.set(e instanceof Error ? e.message : 'Unable to resume payment.'); }
     finally { this.busy.set(false); }
+  }
+  private async refreshAfterExpiredPayment(): Promise<void> {
+    const quote = await this.loadQuote();
+    this.quote.set(quote);
+    this.accepted.set(false);
+    if (!quote.providers.some(item => item.id === this.provider() && item.available)) {
+      this.provider.set(quote.providers.find(item => item.available)?.id ?? '');
+    }
+    this.message.set('Payment was cancelled or expired. Review your total before trying again.');
+    await this.cart.refresh();
   }
   private async refreshLearning(): Promise<void> { await Promise.all([this.store.refreshPersonal(), this.cart.refresh()]); }
   private async finishPayment(): Promise<void> {

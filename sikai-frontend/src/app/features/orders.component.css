@@ -34,3 +34,14 @@
   .receipt-total { background:transparent; border:1px solid #aaa; color:#111; }
   .receipt-items tr, .receipt-total { break-inside:avoid; }
 }
+.order-filters, .history-pagination, .attention-order {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+.order-filters label { display: grid; gap: .35rem; }
+.history-pagination { align-items: center; }
+.attention-order { justify-content: space-between; align-items: center; }
+.order-details { margin-top: .75rem; }

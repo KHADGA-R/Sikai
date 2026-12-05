@@ -22,7 +22,40 @@ import static org.mockito.Mockito.verify;
 class LiveClassReminderIntegrationTest {
     @Autowired Db db;
     @Autowired LiveClassReminderService reminders;
+    @Autowired LiveService live;
+    @Autowired TeacherClassAssignmentEmail assignments;
     @MockitoBean JavaMailSender mail;
+
+    @Test
+    void queuesAdminAssignmentAndRetriesOnlyFailedTeacherEmail() {
+        db.update("INSERT INTO app_user(id,name,email,password_hash,role) VALUES ('assigned','Assigned Teacher','assigned@example.test','unused','instructor')");
+        db.update("INSERT INTO teacher(id,owner_id,subject,bio,languages) VALUES ('assigned-profile','assigned','Music','','')");
+        long start = System.currentTimeMillis() + Duration.ofHours(2).toMillis();
+        var input = new LiveService.SlotInput(start,30,"",3,false,null,null,null,null,"Music practice","Music");
+        var admin = new AuthService.User("admin","Admin","admin@example.test","admin");
+        live.addPlatformSlot("assigned-profile",input,admin);
+        String id = (String) db.one("SELECT id FROM live_slot WHERE teacher_id='assigned-profile'").get("id");
+        assertThat(emailStatus(id)).isEqualTo("queued");
+
+        doThrow(new MailSendException("Temporary failure")).doNothing().when(mail).send(any(SimpleMailMessage.class));
+        assignments.sendQueued();
+        assertThat(emailStatus(id)).isEqualTo("failed");
+        var teacher = new AuthService.User("assigned","Assigned Teacher","assigned@example.test","instructor");
+        assertThat(live.ownSlots(teacher).toString()).contains(id,"Music practice");
+
+        assignments.retry(id);
+        assignments.sendQueued();
+        assignments.sendQueued();
+        assertThat(emailStatus(id)).isEqualTo("sent");
+        var messages = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail,times(2)).send(messages.capture());
+        assertThat(messages.getValue().getTo()).containsExactly("assigned@example.test");
+        assertThat(messages.getValue().getText()).contains("Music practice","UTC","30 minutes","/teaching/classes/"+id);
+    }
+
+    private Object emailStatus(String id) {
+        return db.one("SELECT teacher_email_status FROM live_slot WHERE id=?",id).get("teacher_email_status");
+    }
 
     @Test
     void sendsBothRemindersOnceAndRetriesFailedDeliveryForConfirmedUpcomingClasses() {

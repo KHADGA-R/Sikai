@@ -42,14 +42,20 @@ export class OrdersComponent {
   readonly error = signal('');
   readonly notice = signal('');
   readonly hasMore = signal(false);
+  readonly total = signal(0);
+  readonly attention = signal<Order[]>([]);
+  readonly moreAttention = signal(false);
+  readonly page = signal(0);
+  readonly details = signal<Record<string, (OrderPayment & {createdAt: number})[]>>({});
+  search = '';
+  status = 'all';
   readonly copied = signal('');
   readonly supportOrder = signal('');
   supportMessage = '';
-  private page = 0;
 
   constructor() { void this.load(); }
 
-  async load(more = false): Promise<void> {
+  async load(page = this.page()): Promise<void> {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
@@ -57,15 +63,39 @@ export class OrdersComponent {
       if (this.receiptId) {
         this.receipt.set(await this.api.request<Order>('GET', `/checkout/orders/${encodeURIComponent(this.receiptId)}/receipt`));
       } else {
-        const page = more ? this.page + 1 : 0;
-        const filter = this.refundsOnly ? '&paidOnly=true' : '';
-        const result = await this.api.request<{orders: Order[]; hasMore: boolean}>('GET', `/checkout/orders?page=${page}${filter}`);
-        this.orders.set(more ? [...new Map([...this.orders(), ...result.orders].map(order => [order.id,order])).values()] : result.orders);
-        this.page = page;
+        const params = new URLSearchParams({page: String(page), paidOnly: String(this.refundsOnly), search: this.search, status: this.status});
+        const path = '/checkout/orders';
+        type History = {orders: Order[]; hasMore: boolean; total: number; attention: Order[]; moreAttention: boolean};
+        let result = await this.api.request<History>('GET', `${path}?${params}`);
+        if (!result.orders.length && page > 0) {
+          page = Math.max(0, Math.ceil(result.total / 10) - 1);
+          params.set('page', String(page));
+          result = await this.api.request<History>('GET', `${path}?${params}`);
+        }
+        this.orders.set(result.orders);
+        this.page.set(page);
+        this.total.set(result.total);
+        this.attention.set(result.attention);
+        this.moreAttention.set(result.moreAttention);
         this.hasMore.set(result.hasMore);
       }
     } catch (error) { this.showError(error); }
     finally { this.loading.set(false); }
+  }
+
+  viewInProgress(): void {
+    this.search = '';
+    this.status = 'in-progress';
+    void this.load(0);
+  }
+
+  async loadDetails(order: Order, event: Event): Promise<void> {
+    if (!(event.target as HTMLDetailsElement).open) return;
+    try {
+      const result = await this.api.request<{paymentAttempts: (OrderPayment & {createdAt: number})[]}>('GET',
+        `/checkout/orders/${encodeURIComponent(order.id)}/details`);
+      this.details.update(current => ({...current, [order.id]: result.paymentAttempts}));
+    } catch (error) { this.showError(error); }
   }
 
   async recover(order: Order, resume: boolean): Promise<void> {
@@ -106,8 +136,12 @@ export class OrdersComponent {
 
   paid(order: Order): boolean { return order.payment?.status === 'completed'; }
 
+  paymentStatusLabel(status: string): string {
+    return ({completed:'Paid',pending:'Payment in progress',creating:'Payment in progress',failed:'Payment ended'} as Record<string,string>)[status] ?? status;
+  }
+
   providerLabel(provider: string): string {
-    return ({esewa:'eSewa',khalti:'Khalti',paypal:'PayPal'} as Record<string,string>)[provider] ?? provider;
+    return ({esewa:'eSewa',khalti:'Khalti',paypal:'PayPal',stripe:'Credit or debit card'} as Record<string,string>)[provider] ?? provider;
   }
 
   async copyNumber(order: Order): Promise<void> {

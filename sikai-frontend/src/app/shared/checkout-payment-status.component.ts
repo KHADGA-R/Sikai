@@ -8,8 +8,8 @@ import { Component, input, output, inject } from '@angular/core';
       <strong>{{ language.translate("Payment in progress") }}</strong>
       <p>{{message() || language.translate("Check your payment status or continue to your payment provider.")}}</p>
       <div>
+        <button type="button" class="button primary" [disabled]="busy()" (click)="resume.emit()">{{ language.translate("Continue payment") }}</button>
         <button type="button" class="button outline" [disabled]="busy()" (click)="verify.emit()">{{ language.translate("Check payment status") }}</button>
-        <button type="button" class="button outline" [disabled]="busy()" (click)="resume.emit()">{{ language.translate("Continue payment") }}</button>
       </div>
     </section>
   `,

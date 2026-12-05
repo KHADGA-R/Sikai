@@ -42,14 +42,19 @@ public class CheckoutController {
     public Object quoteOrder(@PathVariable String id,@RequestParam(required=false) String billingCountry,@AuthenticationPrincipal AuthService.User user) { return payments.quoteOrder(id,user,billingCountry); }
     @GetMapping("/orders")
     public Object history(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="false") boolean paidOnly,
+                          @RequestParam(defaultValue="") String search,@RequestParam(defaultValue="all") String status,
                           @AuthenticationPrincipal AuthService.User user) {
-        return orders.history(page,paidOnly,user);
+        return orders.history(page,paidOnly,search,status,user);
     }
     @GetMapping("/orders/{id}/receipt")
     public Object receipt(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) {
         var result=orders.historyDetail(id,user);
         Db.require("completed".equals(result.get("status")),CONFLICT,"The order is not complete yet");
         return result;
+    }
+    @GetMapping("/orders/{id}/details")
+    public Object orderDetails(@PathVariable String id,@AuthenticationPrincipal AuthService.User user) {
+        return orders.historyDetail(id,user);
     }
     @GetMapping("/pending")
     public Object pending(@AuthenticationPrincipal AuthService.User user) {

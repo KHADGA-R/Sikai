@@ -155,8 +155,9 @@ Set environment variables in the terminal before starting the application.
 | `TOKEN_HOURS` | `24`; allowed range is 1 through 720 |
 | `UPLOAD_DIRECTORY` | `./uploads` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Optional first-run administrator credentials |
-| `EMAIL_ENABLED` | `false`; enable booking confirmations and reminders after configuring SMTP |
+| `EMAIL_ENABLED` | `false`; enable booking confirmations, reminders, and teacher assignment emails after configuring SMTP |
 | `EMAIL_FROM` | `no-reply@sikai.local`; replace with a verified sender |
+| `EMAIL_FRONTEND_URL` | Public Sikai web address for assignment links. Defaults to the checkout frontend URL. |
 | `SMTP_HOST`, `SMTP_PORT` | `localhost`, `587` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP credentials |
 | `SMTP_AUTH`, `SMTP_STARTTLS` | `true`, `true` |
@@ -164,6 +165,8 @@ Set environment variables in the terminal before starting the application.
 Spring Boot does not automatically read `.env` files in this project. Export variables in your shell. Docker Compose reads `.env` for its own substitutions.
 
 With SMTP enabled, the backend checks confirmed live-class bookings every 30 seconds and emails the student at the 24-hour and 15-minute marks. Bookings made after a reminder window opens are eligible for that window's reminder. Failed delivery is retried while the window remains open. The student countdown appears in **Live Classes → My bookings**.
+
+Publishing a single session from **Admin → Schedule live classes** queues an assignment email for the instructor. The session appears in the instructor's **My Classes** as soon as it is published. Use **Refresh schedule** to check email status and **Retry teacher email** to requeue a failed send while the session is upcoming.
 
 ### Local email testing
 
@@ -328,7 +331,30 @@ Use a separate **personal sandbox account** as the test buyer, not the business 
 
 The server creates an Orders v2 `CAPTURE` order with a stable `PayPal-Request-Id`, redirects to the provider's approval URL, then retrieves and captures the stored order on return. `APPROVED` alone never grants access: both the order and its exact-amount USD capture must be `COMPLETED`. Capture retries use the same idempotency key, and uncertain order creation can be recovered using its original key. Callback query tokens are never used as order references. Fulfillment happens on return or explicit status check; no background PayPal webhook/refund workflow is implemented. For production, use an approved live app and `PAYPAL_API_URL=https://api-m.paypal.com` with the sandbox profile disabled.
 
-Paid courses use eSewa, Khalti or PayPal after configuration; free courses need no payment provider. Password recovery, email verification, Google sign-in, reviews and certificates are not implemented. Messaging uses REST polling.
+### Stripe card checkout
+
+Stripe is disabled by default. For local testing, run the Stripe CLI in a separate terminal and forward the Checkout events to the backend.
+
+```powershell
+stripe listen --events checkout.session.completed,checkout.session.expired --forward-to http://localhost:8080/api/checkout/webhooks/stripe
+```
+
+In the PowerShell terminal that starts the backend, set the Stripe test API key and the signing secret printed by the listener. Restart the backend so Flyway applies the Stripe migration.
+
+```powershell
+$env:STRIPE_ENABLED = 'true'
+$env:STRIPE_SECRET_KEY = 'YOUR_STRIPE_TEST_SECRET_KEY'
+$env:STRIPE_WEBHOOK_SECRET = 'YOUR_STRIPE_CLI_SIGNING_SECRET'
+$env:PAYMENT_FRONTEND_URL = 'http://localhost:4200'
+```
+
+Choose **Credit or debit card** on a paid course or live-class order. Stripe hosts the card form and charges the server-calculated USD total. The signed webhook and the payment status check use the same fulfillment path. Expired sessions release their reservations. If a live-class card payment settles after the seat can no longer be booked, the order goes to refund review.
+
+To verify a full card refund, approve the request in **Admin → Order support**, issue the refund against the original payment in Stripe Dashboard, then click **Check Stripe refund status** in Sikai.
+
+For production, use an activated Stripe merchant account and set `STRIPE_LIVE_MODE=true` with its live API key. Configure the public HTTPS webhook endpoint in Stripe for the same events and use that endpoint's signing secret. Set `PAYMENT_FRONTEND_URL` to the deployed frontend origin. Optionally set `STRIPE_CHECKOUT_COUNTRIES` to a comma-separated subset of the billing selector. Keep all secret values on the backend.
+
+Paid courses use eSewa, Khalti, PayPal or Stripe after configuration; free courses need no payment provider. Password recovery, email verification, Google sign-in, reviews and certificates are not implemented. Messaging uses REST polling.
 
 Files are stored on local disk and served through authenticated downloads. MIME checking is an allowlist, not virus scanning. Replaced/detached/deleted binaries remain on disk for future cleanup. The connected frontend already fetches files as authenticated Blobs.
 

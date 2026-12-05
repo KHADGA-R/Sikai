@@ -141,7 +141,9 @@ public class LiveService {
 
     @Transactional public Object addPlatformSlot(String teacherId, SlotInput input, AuthService.User admin) {
         requireAdmin(admin); lock(); requireAssignedTeacher(teacherId);
-        return slotDetails(createSlot(input,teacherId,null,true));
+        String id=createSlot(input,teacherId,null,true);
+        db.update("UPDATE live_slot SET teacher_email_status='queued' WHERE id=?",id);
+        return slotDetails(id);
     }
 
     @Transactional public Object addPlatformCohort(String teacherId, CohortInput input, AuthService.User admin) {
@@ -149,9 +151,10 @@ public class LiveService {
         return createCohort(input,teacherId,true);
     }
 
-    public Object platformSchedule(AuthService.User admin) {
+    public List<Map<String,Object>> platformSchedule(AuthService.User admin) {
         requireAdmin(admin);
-        return db.list(SLOTS+" WHERE s.platform_organized=TRUE AND s.closed=FALSE AND s.end_at>? ORDER BY s.start_at,s.id",System.currentTimeMillis());
+        return db.list(SLOT_FIELDS+",s.teacher_email_status AS \"teacherEmailStatus\""+SLOT_FROM+
+            " WHERE s.platform_organized=TRUE AND s.closed=FALSE AND s.end_at>? ORDER BY s.start_at,s.id",System.currentTimeMillis());
     }
 
     public Object assignableTeachers(AuthService.User admin) {

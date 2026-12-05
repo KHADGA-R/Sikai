@@ -64,8 +64,14 @@ interface SupportOrder {
                       <a class="button outline" href="https://merchant.esewa.com.np/home" target="_blank" rel="noopener">Open eSewa merchant dashboard</a>
                       <button class="button primary" type="button" [disabled]="busy()" (click)="reconcile(order,request)">Check eSewa refund status</button>
                     </div>
+                  } @else if(order.payment?.provider === 'stripe') {
+                    <p>Issue the full refund from the original payment in Stripe, then check its status here.</p>
+                    <div class="pages">
+                      <a class="button outline" href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">Open Stripe Dashboard</a>
+                      <button class="button primary" type="button" [disabled]="busy()" (click)="reconcile(order,request)">Check Stripe refund status</button>
+                    </div>
                   } @else {
-                    <p>Review this order with the original payment provider. This workflow verifies full eSewa refunds for single-course purchases.</p>
+                    <p>Review this order with the original payment provider.</p>
                   }
                 }
               }

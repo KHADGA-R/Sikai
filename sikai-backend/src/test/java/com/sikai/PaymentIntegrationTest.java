@@ -38,6 +38,10 @@ class PaymentIntegrationTest {
     static final AtomicReference<JsonNode> paypalCreate=new AtomicReference<>();
     static final AtomicInteger captures=new AtomicInteger();
     static final Map<String,JsonNode> paypalOrders=new java.util.concurrent.ConcurrentHashMap<>();
+    static final Map<String,Map<String,String>> stripeSessions=new java.util.concurrent.ConcurrentHashMap<>();
+    static final AtomicBoolean stripeRefunded=new AtomicBoolean();
+    static final AtomicBoolean rejectStripeExpiry=new AtomicBoolean();
+    static final AtomicBoolean rejectStripeIdempotency=new AtomicBoolean();
     static HttpServer server;
     static {
         try {
@@ -45,7 +49,39 @@ class PaymentIntegrationTest {
             server.createContext("/",exchange->{
                 Object response;
                 String path=exchange.getRequestURI().getPath();
-                if(path.equals("/form/")) {
+                if(path.equals("/v1/checkout/sessions") && exchange.getRequestMethod().equals("GET")) {
+                    response=Map.of("data",stripeSessions.keySet().stream().map(ref -> stripeSession(ref,"open","unpaid")).toList(),"has_more",false);
+                } else if(path.equals("/v1/checkout/sessions")) {
+                    if (rejectStripeIdempotency.getAndSet(false)) {
+                        byte[] error="{\"error\":{\"type\":\"idempotency_error\"}}".getBytes(StandardCharsets.UTF_8);
+                        exchange.sendResponseHeaders(400,error.length);
+                        exchange.getResponseBody().write(error);
+                        exchange.close();
+                        return;
+                    }
+                    if (rejectStripeExpiry.getAndSet(false)) {
+                        byte[] error="{\"error\":{\"message\":\"The `expires_at` timestamp must be at least 30 minutes from Checkout Session creation.\"}}".getBytes(StandardCharsets.UTF_8);
+                        exchange.sendResponseHeaders(400,error.length);
+                        exchange.getResponseBody().write(error);
+                        exchange.close();
+                        return;
+                    }
+                    var form=new HashMap<String,String>();
+                    for(String entry:new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8).split("&")) {
+                        var pair=entry.split("=",2);
+                        form.put(java.net.URLDecoder.decode(pair[0],StandardCharsets.UTF_8),java.net.URLDecoder.decode(pair[1],StandardCharsets.UTF_8));
+                    }
+                    String id=form.get("client_reference_id");
+                    assertThat(exchange.getRequestHeaders().getFirst("Idempotency-Key")).isEqualTo("sikai-checkout-"+id);
+                    String ref=stripeReference(id);
+                    stripeSessions.put(ref,form);
+                    response=Map.of("id",ref,"url","https://checkout.stripe.com/c/pay/"+ref);
+                } else if(path.startsWith("/v1/checkout/sessions/")) {
+                    response=stripeSession(path.substring(path.lastIndexOf('/')+1),"open","unpaid");
+                } else if(path.equals("/v1/refunds")) {
+                    String intent=exchange.getRequestURI().getQuery().split("=")[1].split("&")[0];
+                    response=Map.of("data",stripeRefunded.get()?List.of(Map.of("id","re_test","payment_intent",intent,"status","succeeded","currency","usd","amount",1000)):List.of());
+                } else if(path.equals("/form/")) {
                     esewaStarts.incrementAndGet();
                     var form=new HashMap<String,String>();
                     for(String entry:new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8).split("&")) {
@@ -107,6 +143,11 @@ class PaymentIntegrationTest {
         registry.add("sikai.payments.paypal.client-id",()->"paypal-test-client");
         registry.add("sikai.payments.paypal.enabled",()->"true");
         registry.add("sikai.payments.paypal.client-secret",()->"paypal-test-secret");
+        registry.add("sikai.payments.stripe.api-url",()->base);
+        registry.add("sikai.payments.stripe.enabled",()->"true");
+        registry.add("sikai.payments.stripe.secret-key",()->"sk_test_fixture");
+        registry.add("sikai.payments.stripe.webhook-secret",()->"whsec_fixture");
+        registry.add("STRIPE_CHECKOUT_COUNTRIES",()->"US,DE");
     }
     @AfterAll static void stop() { server.stop(0); }
     @BeforeEach void reset() { state.set("Completed"); paid.set(new BigDecimal("100000")); starts.set(0); rejectStart.set(false); esewaStarts.set(0); paypalState.set("CREATED"); paypalCurrency.set("USD"); paypalAmount.set("10.00"); captureState.set("COMPLETED"); captures.set(0); }
@@ -157,13 +198,94 @@ class PaymentIntegrationTest {
     JsonNode start(String buyer,String order,String provider,int status) throws Exception { return call("POST","/api/checkout/orders/"+order+"/payments",buyer,Map.of("provider",provider,"expectedAmount",1000,"expectedCurrency","NPR"),status); }
     JsonNode verify(String buyer,String id,Object body,int status) throws Exception { return call("POST","/api/checkout/payments/"+id+"/verify",buyer,body,status); }
 
+    private static String stripeReference(String id) { return "cs_test_"+id.replace("-",""); }
+
+    private static Map<String,Object> stripeSession(String reference,String status,String paymentStatus) {
+        var form=stripeSessions.get(reference);
+        var session=new HashMap<String,Object>(Map.of("id",reference,"client_reference_id",form.get("client_reference_id"),"mode","payment",
+            "currency","usd","amount_total",Long.parseLong(form.get("line_items[0][price_data][unit_amount]")),
+            "livemode",false,"status",status,"payment_status",paymentStatus,"payment_intent","pi_"+reference));
+        if ("open".equals(status)) session.put("url","https://checkout.stripe.com/c/pay/"+reference);
+        return session;
+    }
+
+    private void stripeEvent(String type,Map<String,Object> session,boolean valid,int status) throws Exception {
+        byte[] body=JSON.writeValueAsBytes(Map.of("type",type,"data",Map.of("object",session)));
+        long time=java.time.Instant.now().getEpochSecond();
+        var mac=javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec("whsec_fixture".getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
+        mac.update((time+".").getBytes(StandardCharsets.UTF_8));
+        String signature=valid?HexFormat.of().formatHex(mac.doFinal(body)):"0".repeat(64);
+        mvc.perform(post("/api/checkout/webhooks/stripe").contentType(MediaType.APPLICATION_JSON)
+            .header("Stripe-Signature","t="+time+",v1="+signature).content(body)).andExpect(status().is(status));
+    }
+
+    @Test void stripeVerifiesSignedEventsBeforeEnrollmentAndReconcilesOriginalCardRefund() throws Exception {
+        stripeRefunded.set(false);
+        String buyer=register("student"),orderId=order(buyer,course());
+        String path="/api/checkout/orders/"+orderId;
+        var pay=Map.of("provider","stripe","expectedAmount",10,"expectedCurrency","USD","billingCountry","DE");
+        var payment=call("POST",path+"/payments",buyer,pay,200);
+        String id=payment.path("id").asText(),ref=stripeReference(id);
+        assertThat(payment.at("/redirect/url").asText()).startsWith("https://checkout.stripe.com/");
+        assertThat(call("POST",path+"/payments",buyer,pay,200).path("id").asText()).isEqualTo(id);
+        assertThat(stripeSessions.get(ref)).containsEntry("allowed_payment_method_types[0]","card")
+            .doesNotContainKey("payment_method_types[0]")
+            .containsEntry("adaptive_pricing[enabled]","false");
+        db.update("UPDATE checkout_payment SET status='creating',reference=NULL,redirect_json=NULL WHERE id=?",id);
+        rejectStripeIdempotency.set(true);
+        assertThat(call("POST","/api/checkout/payments/"+id+"/resume",buyer,null,200).at("/redirect/url").asText()).endsWith(ref);
+        assertThat(verify(buyer,id,Map.of("data","untrusted"),200).path("status").asText()).isEqualTo("pending");
+        var paidSession=stripeSession(ref,"complete","paid");
+        stripeEvent("checkout.session.completed",paidSession,false,400);
+        paidSession.put("amount_total",1);
+        stripeEvent("checkout.session.completed",paidSession,true,502);
+        assertThat(call("GET","/api/me/enrollments",buyer,null,200)).isEmpty();
+        paidSession.put("amount_total",1000);
+        stripeEvent("checkout.session.completed",paidSession,true,200);
+        stripeEvent("checkout.session.completed",paidSession,true,200);
+        assertThat(call("GET","/api/me/enrollments",buyer,null,200)).hasSize(1);
+        assertThat(call("GET",path+"/receipt",buyer,null,200).at("/payment/provider").asText()).isEqualTo("stripe");
+        String admin=call("POST","/api/auth/login",null,Map.of("email","orders-admin@test.example","password","LocalOrderTest123!"),200).path("token").asText();
+        String requestId=call("POST",path+"/support-requests",buyer,Map.of("kind","refund","message","Please review this purchase."),200).path("id").asText();
+        String refund="/api/admin/orders/refunds/"+requestId;
+        assertThat(call("POST",refund+"/review",admin,Map.of("approved",true),200).path("status").asText()).isEqualTo("processing");
+        stripeRefunded.set(true);
+        assertThat(call("POST",refund+"/reconcile",admin,null,200).path("status").asText()).isEqualTo("refunded");
+    }
+
+    @Test void stripeExpiryReleasesASeatAndAReplacementCheckoutBooksExactlyOnce() throws Exception {
+        String teacher=register("instructor"),buyer=register("student"),slot=paidSlot(teacher);
+        String checkout="/api/checkout/live-sessions/"+slot+"/order";
+        var details=Map.of("goals","","timezone","UTC");
+        String orderId=call("POST",checkout,buyer,details,200).path("id").asText();
+        var pay=Map.of("provider","stripe","expectedAmount",10,"expectedCurrency","USD","billingCountry","US");
+        String path="/api/checkout/orders/"+orderId+"/payments";
+        String first=call("POST",path,buyer,pay,200).path("id").asText();
+        stripeEvent("checkout.session.expired",stripeSession(stripeReference(first),"expired","unpaid"),true,200);
+        assertThat(call("GET","/api/live-classes/slots",null,null,200).findValuesAsText("id")).contains(slot);
+        call("POST",checkout,buyer,details,200);
+        rejectStripeExpiry.set(true);
+        var rejected=call("POST",path,buyer,pay,200);
+        assertThat(rejected.path("status").asText()).isEqualTo("failed");
+        assertThat(verify(buyer,rejected.path("id").asText(),Map.of(),200).path("status").asText()).isEqualTo("failed");
+        call("POST",checkout,buyer,details,200);
+        rejectStripeIdempotency.set(true);
+        assertThat(call("POST",path,buyer,pay,200).path("status").asText()).isEqualTo("failed");
+        call("POST",checkout,buyer,details,200);
+        String second=call("POST",path,buyer,pay,200).path("id").asText();
+        assertThat(second).isNotEqualTo(first);
+        stripeEvent("checkout.session.completed",stripeSession(stripeReference(second),"complete","paid"),true,200);
+        assertThat(call("GET","/api/live-classes/bookings",buyer,null,200)).hasSize(1);
+    }
+
     @Test void countryControlsPaymentMethodsAndReceiptShowsTheVerifiedCharge() throws Exception {
         String buyer = register("student"), other = register("student");
         String path = "/api/checkout/orders/" + order(buyer, course());
         var nepal = call("GET", path + "/quote?billingCountry=NP", buyer, null, 200);
         assertThat(nepal.path("providers").findValuesAsText("id")).containsExactlyInAnyOrder("esewa", "khalti");
         var us = call("GET", path + "/quote?billingCountry=US", buyer, null, 200);
-        assertThat(us.path("providers").findValuesAsText("id")).containsExactly("paypal");
+        assertThat(us.path("providers").findValuesAsText("id")).containsExactly("stripe","paypal");
         var unavailable = call("GET", path + "/quote?billingCountry=IN", buyer, null, 200);
         assertThat(unavailable.path("providers")).isEmpty();
         for (String country : List.of("BR", "CU", "IR", "KP")) {
@@ -180,6 +302,10 @@ class PaymentIntegrationTest {
         assertThat(locked.path("billingCountry").asText()).isEqualTo("NP");
         call("GET", path + "/receipt", buyer, null, 409);
         call("GET", path + "/receipt", other, null, 404);
+        call("GET", path + "/details", other, null, 404);
+        var pending=call("GET","/api/checkout/orders?status=in-progress",buyer,null,200);
+        assertThat(pending.path("total").asInt()).isEqualTo(1);
+        assertThat(pending.at("/attention/0/payment/id")).isEqualTo(payment.path("id"));
         assertThat(call("GET","/api/checkout/orders?paidOnly=true",buyer,null,200).path("orders")).isEmpty();
 
         verify(buyer, payment.path("id").asText(), Map.of(), 200);
@@ -190,6 +316,10 @@ class PaymentIntegrationTest {
         assertThat(receipt.path("items").get(0).path("enrolled").asBoolean()).isTrue();
         String number=receipt.path("orderNumber").asText();
         assertThat(number).matches("SK-[0-9]{4}-[0-9]{4}");
+        var searched=call("GET","/api/checkout/orders?status=paid&search="+number,buyer,null,200);
+        assertThat(searched.path("total").asInt()).isEqualTo(1);
+        assertThat(searched.at("/orders/0/orderNumber").asText()).isEqualTo(number);
+        assertThat(call("GET",path+"/details",buyer,null,200).at("/paymentAttempts/0/id")).isEqualTo(payment.path("id"));
         assertThat(call("GET","/api/checkout/orders?paidOnly=true",buyer,null,200).at("/orders/0/orderNumber").asText()).isEqualTo(number);
         assertThat(call("GET",path,buyer,null,200).path("orderNumber").asText()).isEqualTo(number);
         var support=Map.of("kind","refund","message","I need help with this purchase.");

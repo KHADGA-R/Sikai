@@ -18,6 +18,7 @@ export const routes: Routes = [
   { path: 'completed-courses', redirectTo: '/my-learning?view=completed', pathMatch: 'full' },
   { path: 'my-achievements', redirectTo: '/my-learning?view=certificates', pathMatch: 'full' },
   { path: 'live-classes', loadComponent: () => import('./features/live-classes.component').then(m => m.LiveClassesComponent), title: 'Live Classes | Sikai' },
+  { path: 'teaching/classes/:slotId', canActivate: [instructorGuard], data: {view: 'bookings'}, loadComponent: () => import('./features/live-classes.component').then(m => m.LiveClassesComponent), title: 'My Classes | Sikai' },
   { path: 'demo-classes', data: {demoOnly: true}, loadComponent: () => import('./features/live-classes.component').then(m => m.LiveClassesComponent), title: 'Book a free demo | Sikai' },
   { path: 'live-classes/:slotId/whiteboard', canActivate: [authGuard], loadComponent: () => import('./features/whiteboard.component').then(m => m.WhiteboardComponent), title: 'Class Whiteboard | Sikai' },
   { path: 'community', loadComponent: () => import('./features/discover.component').then(m => m.DiscoverComponent), title: 'Community | Sikai' },

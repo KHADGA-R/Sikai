@@ -2,6 +2,7 @@ package com.sikai;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.math.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,8 @@ public class PaymentService {
     private final CheckoutOrders orders;
     @Value("${PAYPAL_CHECKOUT_COUNTRIES:US,CA,GB,AU}")
     private String paypalCountries="US,CA,GB,AU";
+    @Value("${STRIPE_CHECKOUT_COUNTRIES:}")
+    private String stripeCountries="";
 
     public PaymentService(Db db,PaymentGateway gateway,ObjectMapper mapper,CheckoutOrders orders,@Value("${sikai.payments.usd-npr-rate:0}") BigDecimal rate) {
         this.db=db; this.gateway=gateway; this.mapper=mapper; this.orders=orders; this.rate=rate;
@@ -63,7 +66,7 @@ public class PaymentService {
         result.put("billingCountry",country);
         result.put("exchangeRate",rate); result.put("enrolled",courseId!=null && db.exists("SELECT user_id FROM enrollment WHERE user_id=? AND course_id=?",user.id(),courseId));
         final String market=country;
-        var providers=List.of(option("esewa","eSewa",usd,active),option("khalti","Khalti",usd,active),option("paypal","PayPal",usd,active))
+        var providers=List.of(option("stripe","Credit or debit card",usd,active),option("esewa","eSewa",usd,active),option("khalti","Khalti",usd,active),option("paypal","PayPal",usd,active))
             .stream().filter(p -> offers(market,p.get("id").toString()) ||
                 (!active.isEmpty() && p.get("id").equals(active.get(0).get("provider")))).toList();
         result.put("providers",providers);
@@ -75,10 +78,12 @@ public class PaymentService {
         return result;
     }
     private Map<String,Object> option(String key,String label,BigDecimal usd,List<Map<String,Object>> active) {
-        BigDecimal amount=key.equals("paypal")?usd:convert(usd);
-        String currency=key.equals("paypal")?"USD":"NPR";
+        BigDecimal amount=chargesUsd(key)?usd:convert(usd);
+        String currency=chargesUsd(key)?"USD":"NPR";
         if(!active.isEmpty() && key.equals(active.get(0).get("provider"))) amount=(BigDecimal)active.get(0).get("amount");
-        boolean available=gateway.available(key) && (key.equals("paypal") || rate.signum()>0) && (!key.equals("khalti") || amount.compareTo(new BigDecimal("10"))>=0);
+        boolean available=gateway.available(key) && (chargesUsd(key) || rate.signum()>0)
+            && (!key.equals("khalti") || amount.compareTo(new BigDecimal("10"))>=0)
+            && (!key.equals("stripe") || stripeAmountAllowed(amount));
         return Map.of("id",key,"label",label,"amount",amount,"currency",currency,"available",available);
     }
     private BigDecimal convert(BigDecimal usd) { return usd.multiply(rate).setScale(2,RoundingMode.HALF_UP); }
@@ -91,9 +96,17 @@ public class PaymentService {
     }
 
     private boolean offers(String country,String provider) {
+        if (provider.equals("stripe")) {
+            return gateway.available(provider) && (country==null || stripeCountries.isBlank() ||
+                Arrays.stream(stripeCountries.split(",")).map(String::trim).anyMatch(country::equalsIgnoreCase));
+        }
         if (country==null) return true;
         if (!provider.equals("paypal")) return country.equals("NP");
         return Arrays.stream(paypalCountries.split(",")).map(String::trim).anyMatch(country::equalsIgnoreCase);
+    }
+    private boolean chargesUsd(String provider) { return provider.equals("paypal") || provider.equals("stripe"); }
+    private boolean stripeAmountAllowed(BigDecimal amount) {
+        return amount.compareTo(new BigDecimal("0.50"))>=0 && amount.compareTo(new BigDecimal("999999.99"))<=0;
     }
 
     /** Commit the reservation before calling a provider, preventing duplicate starts after timeouts. */
@@ -113,22 +126,28 @@ public class PaymentService {
             Db.require(expectedCurrency.equals(payment.get("currency")),CONFLICT,"Payment currency changed. Refresh checkout to review the total");
             Db.require(((BigDecimal)payment.get("amount")).compareTo(expectedAmount)==0,CONFLICT,"A payment with a different total is already in progress. Refresh checkout to review it");
             Db.require(provider.equals(payment.get("provider")),CONFLICT,"A payment is already in progress with "+payment.get("provider")+". Check its status before changing provider");
-            if("paypal".equals(provider) && "creating".equals(payment.get("status"))) return new Reservation(payment,true);
+            if(chargesUsd(provider) && "creating".equals(payment.get("status"))) return new Reservation(payment,true);
             Db.require(!"creating".equals(payment.get("status")),CONFLICT,"Payment initiation is unresolved. Check payment status or contact support before trying another payment");
             return new Reservation(payment,false);
         }
         Db.require(offers(country,provider),BAD_REQUEST,"This payment method is unavailable for the selected billing country");
-        Db.require((provider.equals("paypal") || rate.signum()>0) && gateway.available(provider),SERVICE_UNAVAILABLE,"This payment provider or its currency pricing is not configured");
+        Db.require((chargesUsd(provider) || rate.signum()>0) && gateway.available(provider),SERVICE_UNAVAILABLE,"This payment provider or its currency pricing is not configured");
         orders.validate(orderId,user);
-        String currency=provider.equals("paypal")?"USD":"NPR";
+        String currency=chargesUsd(provider)?"USD":"NPR";
         Db.require(currency.equals(expectedCurrency),CONFLICT,"Incorrect payment currency. Refresh checkout to review the total");
-        BigDecimal amount=provider.equals("paypal")?(BigDecimal)order.get("amount"):convert((BigDecimal)order.get("amount"));
+        BigDecimal amount=chargesUsd(provider)?(BigDecimal)order.get("amount"):convert((BigDecimal)order.get("amount"));
         Db.require(amount.signum()>0,BAD_REQUEST,"Use free checkout for this course");
         Db.require(amount.compareTo(expectedAmount)==0,CONFLICT,"Checkout total changed. Refresh and review the new total");
         Db.require(!provider.equals("khalti") || amount.compareTo(new BigDecimal("10"))>=0,BAD_REQUEST,"Khalti requires at least NPR 10");
+        Db.require(!provider.equals("stripe") || stripeAmountAllowed(amount),BAD_REQUEST,"This total is outside the card payment limits");
         if(order.get("live_slot_id")==null) orders.reserveDiscount(orderId,user);
         String id=Db.id();
-        db.update("INSERT INTO checkout_payment(id,order_id,course_id,provider,amount,currency,status,created_at,billing_country) VALUES (?,?,?,?,?,?,'creating',?,?)",id,orderId,order.get("course_id"),provider,amount,currency,System.currentTimeMillis(),country);
+        long createdAt=System.currentTimeMillis();
+        db.update("INSERT INTO checkout_payment(id,order_id,course_id,provider,amount,currency,status,created_at,billing_country) VALUES (?,?,?,?,?,?,'creating',?,?)",id,orderId,order.get("course_id"),provider,amount,currency,createdAt,country);
+        if (provider.equals("stripe") && order.get("live_slot_id") instanceof String slotId) {
+            db.update("UPDATE checkout_order SET seat_hold_until=LEAST(?,(SELECT start_at FROM live_slot WHERE id=?)) WHERE id=?",
+                (createdAt+StripeGateway.SESSION_LIFETIME_MS)/1000*1000,slotId,orderId);
+        }
         return new Reservation(db.one("SELECT * FROM checkout_payment WHERE id=?",id),true);
     }
 
@@ -164,8 +183,28 @@ public class PaymentService {
     /** Verify outside transactions; the final commit rechecks ownership/state under the same user lock. */
     public PaymentGateway.Verification verify(Map<String,Object> payment,String data) {
         if("completed".equals(payment.get("status"))) return new PaymentGateway.Verification("completed",payment.get("transaction_id").toString());
+        if ("stripe".equals(payment.get("provider")) && "failed".equals(payment.get("status")) && payment.get("reference")==null) {
+            return new PaymentGateway.Verification("failed",null);
+        }
         Db.require(!"creating".equals(payment.get("status")) || "esewa".equals(payment.get("provider")),CONFLICT,"Payment initiation is unresolved. Contact support to reconcile this attempt");
         return gateway.verify(payment.get("provider").toString(),payment.get("id").toString(),Objects.toString(payment.get("reference"),""),(BigDecimal)payment.get("amount"),data);
+    }
+
+    @Transactional
+    public void settleStripeEvent(JsonNode session, StripeGateway stripe) {
+        String id=session.path("client_reference_id").asText();
+        var rows=db.list("""
+            SELECT p.reference,p.amount,u.id AS owner,u.name,u.email,u.role
+            FROM checkout_payment p JOIN checkout_order o ON o.id=p.order_id JOIN app_user u ON u.id=o.user_id
+            WHERE p.id=? AND p.provider='stripe'
+            """,id);
+        if (rows.isEmpty()) return;
+        var payment=rows.get(0);
+        String reference=stripe.sessionId(session);
+        Db.require(payment.get("reference")==null || reference.equals(payment.get("reference")),BAD_GATEWAY,"Stripe checkout reference did not match");
+        var verified=stripe.verifySession(session,id,(BigDecimal)payment.get("amount"));
+        if ("pending".equals(verified.status())) return;
+        settle(id,verified,new AuthService.User((String)payment.get("owner"),(String)payment.get("name"),(String)payment.get("email"),(String)payment.get("role")));
     }
 
     @Transactional
@@ -187,5 +226,14 @@ public class PaymentService {
         return response(owned(id,user));
     }
     public void checkSeatHold(String orderId,AuthService.User user) { orders.checkSeatHold(orderId,user); }
+    @Transactional
+    public void expireUncreatedStripePayment(String id,AuthService.User user) {
+        orders.lockScheduleFor(owned(id,user).get("order_id").toString(),user);
+        lock(user);
+        var payment=owned(id,user);
+        if ("stripe".equals(payment.get("provider")) && "creating".equals(payment.get("status")) && payment.get("reference")==null) {
+            settle(id,new PaymentGateway.Verification("failed",null),user);
+        }
+    }
     private void lock(AuthService.User user) { db.one("SELECT id FROM app_user WHERE id=? FOR UPDATE",user.id()); }
 }

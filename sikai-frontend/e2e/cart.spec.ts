@@ -80,6 +80,39 @@ test('mixed free and paid courses share one total and leave PayPal disabled', as
   expect(await enrollments.json()).toEqual([]);
 });
 
+test('credit or debit card redirects to hosted Stripe Checkout with the reviewed USD total', async ({page,request}) => {
+  const teacher = await account(request,'instructor');
+  const buyer = await account(request,'student');
+  const item = await course(request,teacher.token,'Stripe card checkout course',12.5);
+  const headers = {Authorization:'Bearer ' + buyer.token};
+  const orderResponse = await request.post('/api/checkout/orders',{headers,data:{courseId:item.id}});
+  expect(orderResponse.ok()).toBeTruthy();
+  const {id} = await orderResponse.json();
+  await page.addInitScript(token => {
+    sessionStorage.setItem('sikai.api-token',token);
+    localStorage.setItem('sikai.billing-country','US');
+  },buyer.token);
+  await page.route('**/api/checkout/orders/'+id+'/quote?*',async route => {
+    const original = await route.fetch();
+    const quote = await original.json();
+    quote.providers.unshift({id:'stripe',label:'Credit or debit card',amount:12.5,currency:'USD',available:true});
+    quote.paymentAvailable = true;
+    await route.fulfill({response:original,json:quote});
+  });
+  const destination = 'https://checkout.stripe.com/c/pay/cs_test_fixture';
+  await page.route(destination,route => route.fulfill({contentType:'text/html',body:'<h1>Hosted card checkout</h1>'}));
+  await page.route('**/api/checkout/orders/'+id+'/payments',async route => {
+    expect(route.request().postDataJSON()).toMatchObject({provider:'stripe',expectedAmount:12.5,expectedCurrency:'USD',billingCountry:'US'});
+    await route.fulfill({json:{id:'stripe-attempt',provider:'stripe',amount:12.5,currency:'USD',status:'pending',redirect:{method:'GET',url:destination,fields:{}}}});
+  });
+  await page.goto('/checkout/orders/'+id);
+  await page.getByRole('radio',{name:/Credit or debit card/}).check();
+  await page.getByRole('checkbox',{name:'I have reviewed all courses, the total, and the payment currency.'}).check();
+  await page.getByRole('button',{name:'Pay by card',exact:true}).click();
+  await expect(page).toHaveURL(destination);
+  await expect(page.getByRole('heading',{name:'Hosted card checkout'})).toBeVisible();
+});
+
 test('combined payment return unlocks every item only after backend confirmation', async ({page}) => {
   let checks = 0;
   const courses = [501, 502].map(id => ({id, title: `Nepali course ${id}`, description: 'Learn Nepali', instructor: 'Teacher', category: 'Languages', price: 10, isFree: false, level: 'BEGINNER', rating: 0, durationHours: 1, lessons: 0, emoji: 'N', accent: 'teal', published: true}));
@@ -131,7 +164,7 @@ for (const outcome of ['pending', 'failed']) {
     await page.goto('/checkout/orders/resume-order');
     await page.getByRole('button', {name: 'Continue payment'}).click();
     if (outcome === 'failed') {
-      await expect(page.getByText('The previous payment session expired or was cancelled. Review your total to start a fresh payment.')).toBeVisible();
+      await expect(page.getByText('Payment was cancelled or expired. Review your total before trying again.')).toBeVisible();
       await expect(page.getByRole('button', {name: 'Pay with eSewa'})).toBeDisabled();
       await page.getByRole('checkbox').check(); await page.getByRole('button', {name: 'Pay with eSewa'}).click();
     }

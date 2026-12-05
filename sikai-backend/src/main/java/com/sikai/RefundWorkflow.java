@@ -11,12 +11,14 @@ import static org.springframework.http.HttpStatus.*;
 public class RefundWorkflow {
     private final Db db;
     private final PaymentGateway payments;
+    private final StripeGateway stripe;
     private final TransactionTemplate transactions;
     private final NotificationService notifications;
 
-    public RefundWorkflow(Db db,PaymentGateway payments,TransactionTemplate transactions,NotificationService notifications) {
+    public RefundWorkflow(Db db,PaymentGateway payments,StripeGateway stripe,TransactionTemplate transactions,NotificationService notifications) {
         this.db=db;
         this.payments=payments;
+        this.stripe=stripe;
         this.transactions=transactions;
         this.notifications=notifications;
     }
@@ -42,7 +44,9 @@ public class RefundWorkflow {
         var payment=charge(id);
         Db.require(eligible(payment),CONFLICT,"This refund requires manual review");
         BigDecimal charged=(BigDecimal)payment.get("amount");
-        var result=payments.esewaRefundStatus((String)payment.get("payment_id"),charged);
+        var result="stripe".equals(payment.get("provider"))
+            ? stripe.refundStatus((String)payment.get("transaction_id"),charged)
+            : payments.esewaRefundStatus((String)payment.get("payment_id"),charged);
         return transactions.execute(transaction -> {
             var current=lock(id);
             if ("refunded".equals(current.get("status"))) return Map.of("status","refunded");
@@ -77,7 +81,7 @@ public class RefundWorkflow {
 
     private Map<String,Object> charge(String id) {
         return db.one("""
-            SELECT p.id AS payment_id,p.provider,p.currency,p.amount,o.user_id,o.order_number,
+            SELECT p.id AS payment_id,p.transaction_id,p.provider,p.currency,p.amount,o.user_id,o.order_number,
                    (SELECT COUNT(*) FROM checkout_order_item i WHERE i.order_id=o.id) AS item_count
             FROM order_support_request r JOIN checkout_order o ON o.id=r.order_id
             JOIN checkout_payment p ON p.order_id=o.id
@@ -87,6 +91,7 @@ public class RefundWorkflow {
     }
 
     private boolean eligible(Map<String,Object> payment) {
+        if ("stripe".equals(payment.get("provider"))) return "USD".equals(payment.get("currency")) && payment.get("transaction_id")!=null;
         return "esewa".equals(payment.get("provider")) && "NPR".equals(payment.get("currency"))
             && ((Number)payment.get("item_count")).intValue()==1;
     }

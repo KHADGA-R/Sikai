@@ -341,6 +341,8 @@ class PlatformIntegrationTest {
         assertThat(published.path("teacherId").asText()).isEqualTo(assigned);
         request("POST",teacherPath+"/slots",admin,input,409);
         assertThat(request("GET",adminPath,admin,null,200).findValuesAsText("id")).contains(slot);
+        assertThat(request("GET",adminPath,admin,null,200).findValuesAsText("teacherEmailStatus")).contains("queued");
+        request("POST",adminPath+"/slots/"+slot+"/teacher-email/retry",teacher,null,403);
         assertThat(request("GET","/api/live-classes/teacher/slots",teacher,null,200).findValuesAsText("id")).contains(slot);
         assertThat(request("GET","/api/live-classes/discovery?subject=Languages",null,null,200).findValuesAsText("slotId")).contains(slot);
         request("POST",path+"/join",admin,null,403);

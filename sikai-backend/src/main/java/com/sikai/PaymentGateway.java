@@ -24,10 +24,11 @@ public class PaymentGateway {
     public record Verification(String status, String transactionId) {}
     private final ObjectMapper mapper;
     private final PaypalGateway paypal;
+    private final StripeGateway stripe;
     private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final String esewaCode,esewaSecret,esewaForm,esewaStatus,khaltiKey,khaltiBase,frontend;
 
-    public PaymentGateway(ObjectMapper mapper,PaypalGateway paypal,
+    public PaymentGateway(ObjectMapper mapper,PaypalGateway paypal,StripeGateway stripe,
         @Value("${sikai.payments.esewa.product-code:}") String esewaCode,
         @Value("${sikai.payments.esewa.secret-key:}") String esewaSecret,
         @Value("${sikai.payments.esewa.form-url:https://rc-epay.esewa.com.np/api/epay/main/v2/form}") String esewaForm,
@@ -35,19 +36,20 @@ public class PaymentGateway {
         @Value("${sikai.payments.khalti.secret-key:}") String khaltiKey,
         @Value("${sikai.payments.khalti.api-url:https://dev.khalti.com/api/v2/}") String khaltiBase,
         @Value("${sikai.payments.frontend-url:http://localhost:4200}") String frontend) {
-        this.mapper=mapper; this.paypal=paypal; this.esewaCode=esewaCode; this.esewaSecret=esewaSecret;
+        this.mapper=mapper; this.paypal=paypal; this.stripe=stripe; this.esewaCode=esewaCode; this.esewaSecret=esewaSecret;
         this.esewaForm=esewaForm; this.esewaStatus=esewaStatus; this.khaltiKey=khaltiKey;
         this.khaltiBase=khaltiBase.endsWith("/")?khaltiBase:khaltiBase+"/";
         this.frontend=frontend.replaceAll("/+$","");
     }
 
     public boolean available(String provider) {
-        return switch(provider) { case "esewa" -> !esewaCode.isBlank() && !esewaSecret.isBlank(); case "khalti" -> !khaltiKey.isBlank(); case "paypal" -> paypal.available(); default -> false; };
+        return switch(provider) { case "esewa" -> !esewaCode.isBlank() && !esewaSecret.isBlank(); case "khalti" -> !khaltiKey.isBlank(); case "paypal" -> paypal.available(); case "stripe" -> stripe.available(); default -> false; };
     }
 
-    public Start start(String provider,String id,String orderId,String title,BigDecimal amount) {
+    public Start start(String provider,String id,String orderId,String title,BigDecimal amount,long createdAt) {
         Db.require(available(provider),SERVICE_UNAVAILABLE,"The selected payment provider is not configured");
         if(provider.equals("paypal")) return paypal.start(id,orderId,title,amount);
+        if(provider.equals("stripe")) return stripe.start(id,orderId,title,amount,createdAt);
         String callback=frontend+"/checkout/orders/"+orderId+"/payment/"+id;
         if(provider.equals("esewa")) {
             String total=amount.toPlainString();
@@ -72,6 +74,7 @@ public class PaymentGateway {
     public Verification verify(String provider,String id,String reference,BigDecimal amount,String data) {
         Db.require(available(provider),SERVICE_UNAVAILABLE,"The selected payment provider is not configured");
         if(provider.equals("paypal")) return paypal.verify(id,reference,amount);
+        if(provider.equals("stripe")) return stripe.verify(id,reference,amount);
         if(provider.equals("esewa")) {
             if(data!=null && !data.isBlank()) verifyEsewaData(data,id,amount);
             var result=esewaTransaction(id,amount);
